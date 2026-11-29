@@ -93,10 +93,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.3.1 (Build 14)",
+    appVersionLabel: String = "v1.3.5 (Build 14)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.3.1",
+    latestReleaseTag: String = "v1.3.5",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
@@ -132,18 +132,73 @@ fun SettingsTabScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Intro Summary Text
+        // Intro Summary Text & Live APK Downloads Banner
         item {
-            Text(
-                text = if (isGreek) {
-                    "Ενημερώσεις εφαρμογής, γλώσσα (EN / ΕΛ), μονάδες θερμοκρασίας (°C / °F) και μοντέλα πρόγνωσης."
-                } else {
-                    "App updates, language (EN / GR), temperature units (°C / °F), and forecast models."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.padding(horizontal = 2.dp)
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = if (isGreek) {
+                        "Ενημερώσεις εφαρμογής, γλώσσα (EN / ΕΛ), μονάδες θερμοκρασίας (°C / °F) και μοντέλα πρόγνωσης."
+                    } else {
+                        "App updates, language (EN / GR), temperature units (°C / °F), and forecast models."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.78f),
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFF102238).copy(alpha = 0.56f),
+                    border = BorderStroke(1.2.dp, CyanZephyr.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .clickable { onOpenGitHubReleaseDownload(true) }
+                        .testTag("settings_top_downloads_banner")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Zephyr Weather $appVersionLabel",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = if (isGreek) {
+                                    "GitHub Release $latestReleaseTag • $totalApkDownloads Συνολικές Λήψεις APK"
+                                } else {
+                                    "GitHub Release $latestReleaseTag • $totalApkDownloads Total APK Downloads"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = CyanGlow
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = EmeraldBreeze.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, EmeraldBreeze)
+                        ) {
+                            Text(
+                                text = if (isGreek) "⬇ Λήψη APK" else "⬇ APK ($totalApkDownloads)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = EmeraldBreeze,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // Section 1: App Language / Γλώσσα
@@ -438,7 +493,7 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 4: Weather Forecast Models (Full-width stack matching v1.3.1 screenshots)
+        // Section 4: Weather Forecast Models (Full-width stack matching v1.3.5 screenshots)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingSectionHeader(
@@ -529,148 +584,6 @@ fun SettingsTabScreen(
                                             tint = Color(0xFF071526),
                                             modifier = Modifier.size(16.dp)
                                         )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Section: App Color Palettes & Word Color Palettes
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SettingSectionHeader(
-                    icon = WeatherIcons.WbSunny,
-                    title = if (isGreek) "Παλέτα Χρωμάτων Εφαρμογής & Λέξεων" else "App Theme Palettes & Word Colors",
-                    subtitle = if (isGreek) "Προσαρμόστε τα θέματα της εφαρμογής και τα χρώματα κειμένων/λέξεων" else "Customize app background themes and word/typography color palettes"
-                )
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF102238).copy(alpha = 0.46f)),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Text(
-                            text = if (isGreek) "ΠΑΛΕΤΑ ΘΕΜΑΤΟΣ ΕΦΑΡΜΟΓΗΣ" else "APP THEME PALETTE",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = CyanGlow
-                        )
-                        AppThemeSetting.entries.forEach { theme ->
-                            val isSelected = theme == selectedTheme
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable { onSelectTheme(theme) }
-                                    .testTag("theme_card_${theme.id}"),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isSelected) Color(0xFF14355B).copy(alpha = 0.75f) else Color(0xFF0A192F).copy(alpha = 0.55f)
-                                ),
-                                border = BorderStroke(1.2.dp, if (isSelected) CyanZephyr else Color.White.copy(alpha = 0.16f))
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = theme.localizedName(language),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = theme.localizedSubtitle(language),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.7f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (isSelected) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = CyanZephyr,
-                                            modifier = Modifier.size(24.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = WeatherIcons.Check,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFF071526),
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.12f), modifier = Modifier.padding(vertical = 4.dp))
-
-                        Text(
-                            text = if (isGreek) "ΠΑΛΕΤΑ ΧΡΩΜΑΤΩΝ ΛΕΞΕΩΝ & ΚΕΙΜΕΝΩΝ" else "WORD & TYPOGRAPHY COLOR PALETTE",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = AmberSol
-                        )
-                        WordColorPalette.entries.forEach { palette ->
-                            val isSelected = palette == selectedWordPalette
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable { onSelectWordPalette(palette) }
-                                    .testTag("word_palette_card_${palette.id}"),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isSelected) Color(0xFF382306).copy(alpha = 0.75f) else Color(0xFF0A192F).copy(alpha = 0.55f)
-                                ),
-                                border = BorderStroke(1.2.dp, if (isSelected) AmberSol else Color.White.copy(alpha = 0.16f))
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = palette.localizedName(language),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) AmberSol else Color.White,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (isSelected) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = AmberSol,
-                                            modifier = Modifier.size(24.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = WeatherIcons.Check,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFF2E1A04),
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                            }
-                                        }
                                     }
                                 }
                             }
@@ -1121,10 +1034,10 @@ fun SettingsTabScreen(
         item {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = if (isGreek) {
-                "## 🌤️ Zephyr Weather v1.3.1 (Build 14) — Επίσημη Έκδοση\n\n" +
+                "## 🌤️ Zephyr Weather v1.3.5 (Build 14) — Επίσημη Έκδοση\n\n" +
                     "[![Total APK Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total)]"
             } else {
-                "## 🌤️ Zephyr Weather v1.3.1 (Build 14) — Official Release\n\n" +
+                "## 🌤️ Zephyr Weather v1.3.5 (Build 14) — Official Release\n\n" +
                     "[![Total APK Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total)]"
             }
 

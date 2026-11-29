@@ -89,16 +89,13 @@ import com.example.model.WeatherUnits
 import com.example.model.WmoWeatherMapper
 import com.example.ui.components.AirQualityArcCanvas
 import com.example.ui.components.AnimatedWeatherStatusIcon
-import com.example.ui.components.EnsembleConfidenceAndSaharaDustCard
 import com.example.ui.components.HeroWeatherSceneOverlay
 import com.example.ui.components.HomeCitySearchAndQuickSwitchCard
-import com.example.ui.components.HyperLocalRainAndCommuteCard
 import com.example.ui.components.InteractiveHourlyCurveChart
 import com.example.ui.components.LottieStyleWeatherHeroBadge
 import com.example.ui.components.SevereWeatherAlertsDashboardSection
 import com.example.ui.components.SolarHorizonCanvas
 import com.example.ui.components.TenDayRangeBar
-import com.example.ui.components.WeekendOutlookAndQuickShareCard
 import com.example.ui.components.WindCompassCanvas
 import com.example.ui.theme.AmberSol
 import com.example.ui.theme.CyanGlow
@@ -550,31 +547,6 @@ fun ForecastTabScreen(
             }
 
 
-
-            // 6d. v1.3 Update: 60-Min Hyper-Local Rain Nowcast Bar Chart & Daily Commute Windows
-            item(key = "hyper_local_rain_commute_section") {
-                HyperLocalRainAndCommuteCard(
-                    bundle = bundle,
-                    units = units,
-                    language = language,
-                    onNavigateToRadar = onNavigateToRadar,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                )
-            }
-
-            // 6e. v1.3 Update: Ensemble Confidence, Sahara Dust (Αφρικανική Σκόνη) & Bio-Weather Pressure
-            item(key = "ensemble_confidence_sahara_dust_section") {
-                EnsembleConfidenceAndSaharaDustCard(
-                    bundle = bundle,
-                    units = units,
-                    language = language,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                )
-            }
 
             // 7. City / Village Elevation (Υψόμετρο) Card
             item(key = "city_elevation_bottom_section") {
@@ -1378,7 +1350,7 @@ fun CurrentWeatherHeroSection(
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
-                                        text = "$heroRainProb%",
+                                        text = "$heroRainProb% • ${getRainWord(heroRainProb, language == AppLanguage.GREEK)}",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = CyanGlow,
@@ -1646,7 +1618,7 @@ private fun HourlyPillItem(
     val rainPercent = if (item.weatherCode >= 51 && item.precipProbability == 0) 60 else item.precipProbability
     val showRainPercent = rainPercent > 0 || item.weatherCode >= 51
     val hourText = if (item.displayHour == "Now" && isGreek) "Τώρα" else item.displayHour
-    val rainWord = getRainWord(rainPercent, isGreek)
+    val conditionShortWord = getShortIconConditionWord(item.weatherCode, !isNightHour, isGreek)
 
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -1677,20 +1649,22 @@ private fun HourlyPillItem(
                 iconSize = 22.dp,
                 contentDescription = spec.localizedLabel(language)
             )
+            Text(
+                text = conditionShortWord,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             if (showRainPercent) {
                 Text(
-                    text = "$rainPercent%",
+                    text = "$rainPercent% ${getRainWord(rainPercent, isGreek)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = CyanGlow,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Text(
-                    text = rainWord,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.75f),
                     fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1727,8 +1701,8 @@ private fun DailyRangeRow(
     } else {
         0
     }
-    val showRainPercent = rainPercent >= 10
-    val rainWord = getDailyRainWord(rainPercent, isGreek)
+    val showRainPercent = rainPercent >= 10 || day.weatherCode >= 51
+    val conditionShortWord = getShortIconConditionWord(day.weatherCode, true, isGreek)
     val localizedDay = localizeDayLabel(day.dayLabel, language)
 
     Column(
@@ -1761,29 +1735,31 @@ private fun DailyRangeRow(
             }
 
             Row(
-                modifier = Modifier.width(96.dp),
+                modifier = Modifier.width(104.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 AnimatedWeatherStatusIcon(
                     visualSpec = spec,
                     iconSize = 22.dp,
                     contentDescription = spec.localizedLabel(language)
                 )
-                if (showRainPercent) {
-                    Column {
+                Column {
+                    Text(
+                        text = conditionShortWord,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White.copy(alpha = 0.90f),
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (showRainPercent) {
                         Text(
-                            text = "$rainPercent%",
+                            text = "$rainPercent% ${getDailyRainWord(rainPercent, isGreek)}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = CyanGlow,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        Text(
-                            text = rainWord,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.7f),
                             fontSize = 9.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -2344,653 +2320,6 @@ private fun CityElevationBottomFooterCard(
 }
 
 @Composable
-private fun NightSkyStarCountCard(
-    bundle: CityWeatherBundle,
-    language: AppLanguage,
-    modifier: Modifier = Modifier
-) {
-    val isGreek = language == AppLanguage.GREEK
-
-    // Select current night hour if currently night, or best upcoming night hour tonight if daytime
-    val nightHours = remember(bundle.hourly) {
-        bundle.hourly.filter { !it.isDay }
-    }
-    val evaluatedHour = remember(bundle.current, nightHours) {
-        if (!bundle.current.isDay) {
-            bundle.hourly.firstOrNull()
-        } else {
-            nightHours.minByOrNull { it.cloudCoverPercent + it.precipProbability } ?: bundle.hourly.firstOrNull()
-        }
-    }
-
-    val cloudCoverPct = (evaluatedHour?.cloudCoverPercent ?: bundle.current.cloudCoverPercent).coerceIn(0, 100)
-    val humidityPct = (evaluatedHour?.humidity ?: bundle.current.humidity).coerceIn(5, 100)
-    val precipProb = (evaluatedHour?.precipProbability ?: 0).coerceIn(0, 100)
-    val visibilityKm = bundle.current.visibilityKm.coerceIn(0.5, 45.0)
-    val pm25 = bundle.airQuality.pm25.coerceIn(1.0, 150.0)
-    val elevationM = bundle.elevationMeters.coerceAtLeast(1.0)
-
-    // Astronomical Synodic Lunar Cycle (29.530588853 days from J2000 New Moon epoch 947182440000L)
-    val moonIlluminationPct = remember(bundle.fetchedAtEpochMs) {
-        val synodicMs = 29.530588853 * 86_400_000.0
-        val ageRatio = (((System.currentTimeMillis() - 947182440000L) % synodicMs) + synodicMs) % synodicMs / synodicMs
-        val illum = (1.0 - kotlin.math.cos(2.0 * Math.PI * ageRatio)) / 2.0
-        (illum * 100.0).roundToInt().coerceIn(0, 100)
-    }
-
-    // Physical visible naked-eye star count model (hemisphere max ~3,500 stars at Bortle 1-2 alpine site)
-    val starMetrics = remember(cloudCoverPct, humidityPct, precipProb, visibilityKm, pm25, elevationM, moonIlluminationPct) {
-        val cloudTransmission = ((100.0 - cloudCoverPct) / 100.0).let { it * it }
-        val aerosolFactor = (1.0 - (pm25 / 135.0)).coerceIn(0.38, 1.0)
-        val humidityFactor = (1.0 - ((humidityPct - 40).coerceAtLeast(0) / 155.0)).coerceIn(0.52, 1.0)
-        val visibilityFactor = (visibilityKm / 20.0).coerceIn(0.30, 1.08)
-        val altitudeBonus = (1.0 + (elevationM / 3200.0).coerceAtMost(0.24))
-        val moonlightDampening = (1.0 - (moonIlluminationPct / 100.0) * 0.34)
-        val rainSuppression = if (precipProb >= 65) 0.25 else if (precipProb >= 35) 0.65 else 1.0
-
-        val compositeClarity = (cloudTransmission * aerosolFactor * humidityFactor * visibilityFactor * moonlightDampening * rainSuppression)
-            .coerceIn(0.0, 1.0)
-        val visibleStars = (2950.0 * compositeClarity * altitudeBonus).roundToInt().coerceIn(0, 3500)
-        val clarityScorePct = (compositeClarity * 100.0).roundToInt().coerceIn(2, 100)
-        val limitingMag = (3.2 + compositeClarity * 3.1 + (elevationM / 2500.0).coerceAtMost(0.35))
-            .coerceIn(2.5, 6.6)
-        Triple(visibleStars, clarityScorePct, limitingMag)
-    }
-
-    val visibleStarCount = starMetrics.first
-    val skyClarityPct = starMetrics.second
-    val limitingMagnitude = starMetrics.third
-
-    val qualityBadgeText = when {
-        visibleStarCount >= 2100 -> if (isGreek) "Εξαιρετικός Έναστρος Ουρανός" else "Crystal Stargazing Sky"
-        visibleStarCount >= 1200 -> if (isGreek) "Καλή Ορατότητα Άστρων" else "Good Star Visibility"
-        visibleStarCount >= 450 -> if (isGreek) "Μερική Νέφωση / Φεγγάρι" else "Partial Clouds / Moonlight"
-        else -> if (isGreek) "Χαμηλή Ορατότητα Άστρων" else "Low Star Visibility"
-    }
-
-    val bestNightWindowLabel = remember(nightHours, bundle.daily) {
-        val sunset = bundle.daily.firstOrNull()?.sunsetTime ?: "20:00"
-        val bestH = nightHours.minByOrNull { it.cloudCoverPercent }?.displayHour
-        if (!bestH.isNullOrBlank() && bestH != "Now") "$sunset – $bestH" else "21:30 – 03:30"
-    }
-
-    Card(
-        modifier = modifier.testTag("night_sky_star_count_card"),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0C1D33).copy(alpha = 0.50f)
-        ),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isGreek) {
-                            "ΜΕΤΡΗΤΗΣ ΑΣΤΡΩΝ & ΝΥΧΤΕΡΙΝΟΣ ΟΥΡΑΝΟΣ"
-                        } else {
-                            "VISIBLE STAR COUNT & NIGHT SKY"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = CyanGlow,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = qualityBadgeText,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = CyanZephyr.copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.45f))
-                ) {
-                    Text(
-                        text = if (!bundle.current.isDay) {
-                            if (isGreek) "ΖΩΝΤΑΝΑ ΤΩΡΑ" else "LIVE NOW"
-                        } else {
-                            if (isGreek) "ΑΠΟΨΕ" else "TONIGHT"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            // Starfield Preview Banner + Big Visible Star Counter
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF071324),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(94.dp)
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val w = size.width
-                        val h = size.height
-                        val starSeeds = listOf(
-                            Triple(0.08f, 0.24f, 2.3f),
-                            Triple(0.15f, 0.68f, 1.7f),
-                            Triple(0.22f, 0.35f, 2.8f),
-                            Triple(0.29f, 0.18f, 1.5f),
-                            Triple(0.36f, 0.52f, 2.5f),
-                            Triple(0.44f, 0.28f, 2.1f),
-                            Triple(0.51f, 0.74f, 1.8f),
-                            Triple(0.58f, 0.22f, 3.0f),
-                            Triple(0.64f, 0.58f, 2.2f),
-                            Triple(0.71f, 0.32f, 2.6f),
-                            Triple(0.78f, 0.72f, 1.6f),
-                            Triple(0.84f, 0.26f, 2.9f),
-                            Triple(0.91f, 0.54f, 2.0f),
-                            Triple(0.95f, 0.19f, 1.7f)
-                        )
-                        val activeRatio = (visibleStarCount / 2800f).coerceIn(0.15f, 1f)
-                        val drawCount = (starSeeds.size * activeRatio).roundToInt().coerceAtLeast(3)
-
-                        // Subtle constellation lines
-                        for (idx in 0 until (drawCount - 1).coerceAtMost(6)) {
-                            val s1 = starSeeds[idx]
-                            val s2 = starSeeds[idx + 1]
-                            drawLine(
-                                color = CyanGlow.copy(alpha = 0.18f * activeRatio),
-                                start = Offset(s1.first * w, s1.second * h),
-                                end = Offset(s2.first * w, s2.second * h),
-                                strokeWidth = 1.2f
-                            )
-                        }
-
-                        for (idx in 0 until drawCount) {
-                            val (sx, sy, radiusPx) = starSeeds[idx]
-                            val center = Offset(sx * w, sy * h)
-                            drawCircle(
-                                color = CyanGlow.copy(alpha = 0.24f * activeRatio),
-                                radius = radiusPx * 2.8f,
-                                center = center
-                            )
-                            drawCircle(
-                                color = Color.White.copy(alpha = (0.55f + 0.45f * activeRatio).coerceIn(0.3f, 1f)),
-                                radius = radiusPx,
-                                center = center
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = String.format(Locale.US, "%,d", visibleStarCount),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                modifier = Modifier.testTag("visible_star_count_value")
-                            )
-                            Text(
-                                text = if (isGreek) {
-                                    "Ορατά άστρα με γυμνό μάτι"
-                                } else {
-                                    "Naked-eye visible stars"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = CyanGlow
-                            )
-                        }
-
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "$skyClarityPct%",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = EmeraldBreeze
-                            )
-                            Text(
-                                text = if (isGreek) "Διαύγεια Ουρανού" else "Sky Clarity",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.75f)
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = String.format(Locale.US, "Mag %.1f", limitingMagnitude),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = AmberSol
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 3 Mini Astronomy Pill Metrics: Cloud Cover, Moon Illumination, Best Viewing Window
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.05f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (isGreek) "ΝΕΦΩΣΗ" else "CLOUDS",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.65f),
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "$cloudCoverPct%",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.05f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (isGreek) "ΣΕΛΗΝΗ" else "MOONLIGHT",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.65f),
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "$moonIlluminationPct%",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = AmberSol,
-                            maxLines = 1
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.05f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-                    modifier = Modifier.weight(1.2f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (isGreek) "ΙΔΑΝΙΚΗ ΩΡΑ" else "BEST WINDOW",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.65f),
-                            maxLines = 1
-                        )
-                        Text(
-                            text = bestNightWindowLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = CyanGlow,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LiveLightningStormDistanceCard(
-    bundle: CityWeatherBundle,
-    units: WeatherUnits,
-    language: AppLanguage,
-    onNavigateToRadar: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isGreek = language == AppLanguage.GREEK
-
-    // Scan the next 12 hours for thunderstorm (95,96,99) or convective rain cell
-    val upcomingHours = remember(bundle.hourly) { bundle.hourly.take(12) }
-    val firstThunderIdx = remember(upcomingHours) {
-        upcomingHours.indexOfFirst { it.weatherCode in setOf(95, 96, 99) }
-    }
-    val firstConvectiveRainIdx = remember(upcomingHours) {
-        upcomingHours.indexOfFirst {
-            it.weatherCode in setOf(63, 65, 67, 80, 81, 82, 85, 86) ||
-                it.precipProbability >= 60 ||
-                it.precipMm >= 1.5
-        }
-    }
-
-    val stormMetrics = remember(bundle.current, upcomingHours, firstThunderIdx, firstConvectiveRainIdx) {
-        val currentCode = bundle.current.weatherCode
-        val propagationSpeedKmh = (bundle.current.windSpeedKmh * 0.78).coerceIn(14.0, 58.0)
-        val capeFactor = ((bundle.current.humidity / 100.0) * (bundle.current.cloudCoverPercent / 100.0)).coerceIn(0.05, 1.0)
-
-        when {
-            currentCode in setOf(95, 96, 99) || firstThunderIdx == 0 -> {
-                val distKm = (2.4 + (1.0 - capeFactor) * 5.2).coerceIn(1.8, 8.5)
-                val etaMin = ((distKm / propagationSpeedKmh) * 60.0).roundToInt().coerceIn(4, 18)
-                val riskPct = (84 + (capeFactor * 15).roundToInt()).coerceIn(82, 99)
-                Triple(distKm, etaMin, riskPct)
-            }
-            firstThunderIdx > 0 -> {
-                val distKm = (firstThunderIdx * propagationSpeedKmh * 0.65).coerceIn(9.0, 95.0)
-                val etaMin = (firstThunderIdx * 48).coerceIn(25, 480)
-                val riskPct = (62 + (upcomingHours[firstThunderIdx].precipProbability / 4)).coerceIn(60, 92)
-                Triple(distKm, etaMin, riskPct)
-            }
-            firstConvectiveRainIdx >= 0 -> {
-                val hIdx = firstConvectiveRainIdx.coerceAtLeast(1)
-                val distKm = (hIdx * propagationSpeedKmh * 0.72 + 11.0).coerceIn(12.0, 120.0)
-                val etaMin = (hIdx * 50).coerceIn(30, 540)
-                val riskPct = (28 + (upcomingHours[firstConvectiveRainIdx].precipProbability / 3)).coerceIn(24, 58)
-                Triple(distKm, etaMin, riskPct)
-            }
-            else -> {
-                // Clear / no storm cell in 120 km radius
-                val clearRadiusKm = 120.0
-                val riskPct = (4 + (capeFactor * 14).roundToInt()).coerceIn(3, 18)
-                Triple(clearRadiusKm, -1, riskPct)
-            }
-        }
-    }
-
-    val strikeDistanceKm = stormMetrics.first
-    val stormEtaMinutes = stormMetrics.second
-    val lightningRiskPct = stormMetrics.third
-    val isStormDetected = stormEtaMinutes > 0
-    val isActiveThunder = bundle.current.weatherCode in setOf(95, 96, 99) || firstThunderIdx == 0
-
-    val statusBadgeText = when {
-        isActiveThunder -> if (isGreek) "ΕΝΕΡΓΟΙ ΚΕΡΑΥΝΟΙ" else "ACTIVE LIGHTNING"
-        firstThunderIdx > 0 -> if (isGreek) "Πλησιάζει Καταιγίδα" else "Storm Approaching"
-        isStormDetected -> if (isGreek) "Πυρήνας Βροχής στο Ραντάρ" else "Rain Cell on Radar"
-        else -> if (isGreek) "Καθαρή Ακτίνα 120 km" else "120 km Radius Clear"
-    }
-
-    val statusAccent = when {
-        isActiveThunder -> Color(0xFFFF6B6B)
-        firstThunderIdx > 0 -> AmberSol
-        isStormDetected -> CyanZephyr
-        else -> EmeraldBreeze
-    }
-
-    val etaCountdownText = remember(stormEtaMinutes, isGreek) {
-        when {
-            stormEtaMinutes <= 0 -> if (isGreek) "Κανένα μέτωπο" else "No active front"
-            stormEtaMinutes < 60 -> if (isGreek) "Σε $stormEtaMinutes λεπτά" else "In $stormEtaMinutes min"
-            else -> {
-                val hrs = stormEtaMinutes / 60
-                val mins = stormEtaMinutes % 60
-                if (isGreek) "Σε ${hrs}ώ ${mins}λ" else "In ${hrs}h ${mins}m"
-            }
-        }
-    }
-
-    // Approach direction from wind vector (storms travel along the wind vector from the upwind quadrant)
-    val approachVectorLabel = remember(bundle.current.windCardinal, bundle.current.windSpeedKmh, units) {
-        "${bundle.current.windCardinal} • ${units.formatWind((bundle.current.windSpeedKmh * 0.78).coerceAtLeast(12.0))}"
-    }
-
-    Card(
-        modifier = modifier
-            .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onNavigateToRadar)
-            .testTag("live_lightning_storm_distance_card"),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0E2138).copy(alpha = 0.50f)
-        ),
-        border = BorderStroke(
-            width = 1.dp,
-            brush = Brush.horizontalGradient(
-                colors = listOf(
-                    statusAccent.copy(alpha = 0.48f),
-                    Color.White.copy(alpha = 0.24f),
-                    CyanZephyr.copy(alpha = 0.36f)
-                )
-            )
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = statusAccent.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.48f)),
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = WeatherIcons.Thunderstorm,
-                                contentDescription = null,
-                                tint = Color.Unspecified,
-                                modifier = Modifier.size(23.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isGreek) {
-                                "ΑΠΟΣΤΑΣΗ ΚΕΡΑΥΝΩΝ & ΑΦΙΞΗ ΚΑΤΑΙΓΙΔΑΣ"
-                            } else {
-                                "LIGHTNING DISTANCE & STORM ETA"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = CyanGlow,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = if (isStormDetected) {
-                                if (isGreek) {
-                                    "Πλησιέστερος πυρήνας στα ${String.format(Locale.US, "%.1f", strikeDistanceKm)} km"
-                                } else {
-                                    "Nearest cell at ${String.format(Locale.US, "%.1f", strikeDistanceKm)} km"
-                                }
-                            } else {
-                                if (isGreek) {
-                                    "Καμία ηλεκτρική δραστηριότητα κοντά σας"
-                                } else {
-                                    "No lightning strikes detected nearby"
-                                }
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = statusAccent.copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.50f))
-                ) {
-                    Text(
-                        text = statusBadgeText,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-
-            // 3 Glass Telemetry Cells: Strike Distance, Storm ETA Countdown, & Lightning Risk / Drift Vector
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.White.copy(alpha = 0.06f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (isGreek) "ΑΠΟΣΤΑΣΗ" else "DISTANCE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.65f),
-                            maxLines = 1
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = if (isStormDetected) {
-                                String.format(Locale.US, "%.1f km", strikeDistanceKm)
-                            } else {
-                                "> 120 km"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            maxLines = 1,
-                            modifier = Modifier.testTag("lightning_distance_value")
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.White.copy(alpha = 0.06f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                    modifier = Modifier.weight(1.1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (isGreek) "ΕΚΤΙΜΩΜΕΝΗ ΑΦΙΞΗ" else "STORM ETA",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.65f),
-                            maxLines = 1
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = etaCountdownText,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = statusAccent,
-                            maxLines = 1,
-                            modifier = Modifier.testTag("storm_eta_value")
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.White.copy(alpha = 0.06f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                    modifier = Modifier.weight(1.1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (isGreek) "ΚΙΝΔΥΝΟΣ / ΤΡΟΧΙΑ" else "RISK & DRIFT",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.65f),
-                            maxLines = 1
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "$lightningRiskPct% • ${bundle.current.windCardinal}",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = CyanGlow,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (isGreek) {
-                        "Ταχύτητα μετώπου: $approachVectorLabel"
-                    } else {
-                        "Cell drift vector: $approachVectorLabel"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.72f)
-                )
-                Text(
-                    text = if (isGreek) "Άνοιγμα Ραντάρ →" else "Open Live Radar →",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = CyanGlow
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun ClothingOutdoorActivityAdvisorCard(
     bundle: CityWeatherBundle,
     units: WeatherUnits,
@@ -3243,6 +2572,29 @@ private fun ClothingOutdoorActivityAdvisorCard(
     }
 }
 
+private fun getShortIconConditionWord(code: Int, isDay: Boolean, isGreek: Boolean): String {
+    return when (code) {
+        0, 1 -> if (isDay) {
+            if (isGreek) "Ήλιος" else "Sun"
+        } else {
+            if (isGreek) "Φεγγάρι" else "Clear"
+        }
+        2 -> if (isDay) {
+            if (isGreek) "Ήλιος & Σύννεφα" else "Cloud & Sun"
+        } else {
+            if (isGreek) "Σύννεφα" else "Clouds"
+        }
+        3 -> if (isGreek) "Συννεφιά" else "Cloudy"
+        45, 48 -> if (isGreek) "Ομίχλη" else "Fog"
+        in 51..55 -> if (isGreek) "Ψιχάλες" else "Drizzle"
+        56, 57, 66, 67 -> if (isGreek) "Χιονόνερο" else "Sleet"
+        in 61..65, in 80..82 -> if (isGreek) "Βροχή" else "Rain"
+        in 71..77, 85, 86 -> if (isGreek) "Χιόνι" else "Snow"
+        95, 96, 99 -> if (isGreek) "Καταιγίδα" else "Storm"
+        else -> if (isGreek) "Ήλιος & Σύννεφα" else "Cloud & Sun"
+    }
+}
+
 private fun getRainWord(prob: Int, isGreek: Boolean): String {
     return when {
         prob >= 80 -> if (isGreek) "Έντονη βροχή" else "Heavy rain"
@@ -3262,4 +2614,5 @@ private fun getDailyRainWord(prob: Int, isGreek: Boolean): String {
         else -> if (isGreek) "Αίθριος" else "Clear"
     }
 }
+
 

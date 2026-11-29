@@ -220,7 +220,7 @@ object WeatherIcons {
     }
 
     /**
-     * 2b. FOGGY & MIST (Ομίχλη & Πάχνη) — Soft Diffused Cloud Dome + Layered Horizontal Mist Ribbons.
+     * 2b. FOGGY & MIST (Ομίχλη & Πάχνη) — Warm Diffused Sun Corona + Sculpted 3-Layer Cloud Dome + Smooth Horizontal Mist Ribbons.
      */
     val Foggy: ImageVector by lazy {
         ImageVector.Builder(
@@ -230,6 +230,23 @@ object WeatherIcons {
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
+            // Diffused warm solar glow behind upper-left fog cloud
+            path(fill = SolidColor(Color(0xFFF59E0B).copy(alpha = 0.32f))) {
+                moveTo(7.4f, 1.4f)
+                curveTo(4.75f, 1.4f, 2.6f, 3.55f, 2.6f, 6.2f)
+                curveTo(2.6f, 8.85f, 4.75f, 11.0f, 7.4f, 11.0f)
+                curveTo(10.05f, 11.0f, 12.2f, 8.85f, 12.2f, 6.2f)
+                curveTo(12.2f, 3.55f, 10.05f, 1.4f, 7.4f, 1.4f)
+                close()
+            }
+            path(fill = SolidColor(Color(0xFFFBBF24))) {
+                moveTo(7.4f, 2.7f)
+                curveTo(5.47f, 2.7f, 3.9f, 4.27f, 3.9f, 6.2f)
+                curveTo(3.9f, 8.13f, 5.47f, 9.7f, 7.4f, 9.7f)
+                curveTo(9.33f, 9.7f, 10.9f, 8.13f, 10.9f, 6.2f)
+                curveTo(10.9f, 4.27f, 9.33f, 2.7f, 7.4f, 2.7f)
+                close()
+            }
             // Soft silver-blue upper cloud shadow
             path(fill = SolidColor(Color(0xFF94A3B8))) {
                 moveTo(18.6f, 8.4f)
@@ -242,16 +259,28 @@ object WeatherIcons {
                 curveTo(22.0f, 9.5f, 20.5f, 8.5f, 18.6f, 8.4f)
                 close()
             }
-            // Crisp misty-white cloud top
+            // Crisp misty-white cloud mid-layer
             path(fill = SolidColor(Color(0xFFE2E8F0))) {
-                moveTo(18.4f, 7.8f)
-                curveTo(17.7f, 5.0f, 15.2f, 3.0f, 12.1f, 3.0f)
-                curveTo(9.6f, 3.0f, 7.4f, 4.3f, 6.3f, 6.4f)
-                curveTo(4.1f, 6.7f, 2.5f, 8.5f, 2.5f, 10.7f)
-                curveTo(2.5f, 12.1f, 3.6f, 13.2f, 5.1f, 13.2f)
+                moveTo(18.4f, 7.9f)
+                curveTo(17.7f, 5.1f, 15.2f, 3.1f, 12.1f, 3.1f)
+                curveTo(9.6f, 3.1f, 7.4f, 4.4f, 6.3f, 6.5f)
+                curveTo(4.1f, 6.8f, 2.5f, 8.6f, 2.5f, 10.8f)
+                curveTo(2.5f, 12.2f, 3.6f, 13.4f, 5.1f, 13.4f)
                 horizontalLineTo(18.5f)
-                curveTo(20.2f, 13.2f, 21.5f, 11.9f, 21.5f, 10.3f)
-                curveTo(21.5f, 8.8f, 20.1f, 7.9f, 18.4f, 7.8f)
+                curveTo(20.2f, 13.4f, 21.5f, 12.1f, 21.5f, 10.5f)
+                curveTo(21.5f, 9.0f, 20.1f, 8.0f, 18.4f, 7.9f)
+                close()
+            }
+            // Pure snow-white sunlit cloud top dome
+            path(fill = SolidColor(Color.White)) {
+                moveTo(18.1f, 7.5f)
+                curveTo(17.5f, 4.9f, 15.1f, 3.0f, 12.1f, 3.0f)
+                curveTo(9.7f, 3.0f, 7.6f, 4.2f, 6.5f, 6.2f)
+                curveTo(4.4f, 6.5f, 2.9f, 8.2f, 2.9f, 10.3f)
+                curveTo(2.9f, 11.6f, 3.9f, 12.7f, 5.3f, 12.7f)
+                horizontalLineTo(18.2f)
+                curveTo(19.8f, 12.7f, 21.0f, 11.5f, 21.0f, 10.0f)
+                curveTo(21.0f, 8.6f, 19.7f, 7.6f, 18.1f, 7.5f)
                 close()
             }
             // Three layered horizontal fog/mist ribbons below the cloud
