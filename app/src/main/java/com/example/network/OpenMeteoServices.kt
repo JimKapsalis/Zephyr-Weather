@@ -332,4 +332,105 @@ object NetworkModule {
             .build()
             .create(GeoLocationLookupService::class.java)
     }
+
+    val openWeatherMapService: OpenWeatherMapApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://api.openweathermap.org/")
+            .client(okHttpClient)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(OpenWeatherMapApiService::class.java)
+    }
 }
+
+@JsonClass(generateAdapter = true)
+data class OpenWeatherMapCurrentResponse(
+    val coord: OpenWeatherCoordDto? = null,
+    val weather: List<OpenWeatherWeatherDto>? = emptyList(),
+    val main: OpenWeatherMainDto? = null,
+    val visibility: Int? = 10000,
+    val wind: OpenWeatherWindDto? = null,
+    val rain: OpenWeatherRainDto? = null,
+    val snow: OpenWeatherSnowDto? = null,
+    val clouds: OpenWeatherCloudsDto? = null,
+    val dt: Long = 0L,
+    val sys: OpenWeatherSysDto? = null,
+    val timezone: Int = 0,
+    val name: String? = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class OpenWeatherCoordDto(val lon: Double = 0.0, val lat: Double = 0.0)
+
+@JsonClass(generateAdapter = true)
+data class OpenWeatherWeatherDto(
+    val id: Int = 800,
+    val main: String = "Clear",
+    val description: String = "clear sky",
+    val icon: String = "01d"
+)
+
+@JsonClass(generateAdapter = true)
+data class OpenWeatherMainDto(
+    val temp: Double = 20.0,
+    @Json(name = "feels_like") val feelsLike: Double = 20.0,
+    val pressure: Int = 1013,
+    val humidity: Int = 50
+)
+
+@JsonClass(generateAdapter = true)
+data class OpenWeatherWindDto(
+    val speed: Double = 3.0,
+    val deg: Int = 180,
+    val gust: Double? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class OpenWeatherRainDto(
+    @Json(name = "1h") val rain1h: Double? = null,
+    @Json(name = "3h") val rain3h: Double? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class OpenWeatherSnowDto(
+    @Json(name = "1h") val snow1h: Double? = null,
+    @Json(name = "3h") val snow3h: Double? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class OpenWeatherCloudsDto(val all: Int = 0)
+
+@JsonClass(generateAdapter = true)
+data class OpenWeatherSysDto(
+    val sunrise: Long = 0L,
+    val sunset: Long = 0L,
+    val country: String? = ""
+)
+
+fun mapOwmIdToWmoCode(id: Int): Int {
+    return when (id) {
+        in 200..232 -> 95
+        in 300..321 -> 51
+        in 500..504 -> 61
+        511 -> 66
+        in 520..531 -> 80
+        in 600..622 -> 71
+        in 701..781 -> 45
+        800 -> 0
+        801 -> 1
+        802 -> 2
+        in 803..804 -> 3
+        else -> 2
+    }
+}
+
+interface OpenWeatherMapApiService {
+    @GET("data/2.5/weather")
+    suspend fun getCurrentWeather(
+        @Query("lat") lat: Double,
+        @Query("lon") lon: Double,
+        @Query("appid") appid: String,
+        @Query("units") units: String = "metric"
+    ): OpenWeatherMapCurrentResponse
+}
+

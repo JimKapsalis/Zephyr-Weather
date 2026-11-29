@@ -391,7 +391,10 @@ fun ZephyrWeatherApp(
         viewModel.selectTab(WeatherNavTab.FORECAST)
     }
 
-    MyApplicationTheme(themeSetting = state.selectedTheme) {
+    MyApplicationTheme(
+        themeSetting = state.selectedTheme,
+        wordColorPalette = state.selectedWordPalette
+    ) {
         com.example.ui.components.ProvideSharedWeatherIconAnimation {
         val currentLoadingState = state.loadingState
         val activeBundle = state.primaryBundle ?: (currentLoadingState as? LoadingState.Success)?.bundle
@@ -817,6 +820,7 @@ fun ZephyrWeatherApp(
                                 bundle = state.primaryBundle,
                                 selectedProvider = state.selectedProvider,
                                 selectedTheme = state.selectedTheme,
+                                selectedWordPalette = state.selectedWordPalette,
                                 refreshInterval = state.refreshInterval,
                                 batterySaverSyncEnabled = state.batterySaverSyncEnabled,
                                 units = state.units,
@@ -826,6 +830,7 @@ fun ZephyrWeatherApp(
                                 onSelectLanguage = { viewModel.setAppLanguage(it) },
                                 onSelectProvider = { viewModel.setWeatherProvider(it) },
                                 onSelectTheme = { viewModel.setAppTheme(it) },
+                                onSelectWordPalette = { viewModel.setWordColorPalette(it) },
                                 onSelectRefreshInterval = { viewModel.setRefreshInterval(it) },
                                 onToggleBatterySaverSync = { viewModel.toggleBatterySaverSync() },
                                 onToggleTemperatureUnit = { viewModel.toggleTemperatureUnit() },

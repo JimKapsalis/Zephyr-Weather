@@ -184,6 +184,30 @@ enum class AppThemeSetting(
         subtitle = "Pure pitch AMOLED black with silver monochrome",
         subtitleEl = "Απόλυτο μαύρο AMOLED για μέγιστη εξοικονόμηση ενέργειας",
         primaryHex = 0xFF94A3B8
+    ),
+    EMERALD_AURORA(
+        id = "emerald_aurora",
+        displayName = "Emerald Aurora",
+        displayNameEl = "Σμαραγδένιο Σέλας",
+        subtitle = "Deep emerald forest teal, mint glows, and vibrant green",
+        subtitleEl = "Βαθύ σμαραγδένιες αποχρώσεις, μέντα και ζωντανό πράσινο",
+        primaryHex = 0xFF34D399
+    ),
+    SUNSET_CRIMSON(
+        id = "sunset_crimson",
+        displayName = "Sunset Crimson",
+        displayNameEl = "Πορφυρό Ηλιοβασίλεμα",
+        subtitle = "Intense crimson red, glowing magenta, and fiery orange",
+        subtitleEl = "Έντονο πορφυρό, λαμπερό φούξια και φλογερό πορτοκαλί",
+        primaryHex = 0xFFFB7185
+    ),
+    CYBERPUNK_NEON(
+        id = "cyberpunk_neon",
+        displayName = "Cyberpunk Neon",
+        displayNameEl = "Cyberpunk Neon",
+        subtitle = "Electric violet, neon pink, and cyber cyan highlights",
+        subtitleEl = "Ηλεκτρικό βιολετί, νέον ροζ και κυβερνοχώρου κυανό",
+        primaryHex = 0xFFE879F9
     );
 
     fun localizedName(lang: AppLanguage): String =
@@ -191,6 +215,47 @@ enum class AppThemeSetting(
 
     fun localizedSubtitle(lang: AppLanguage): String =
         if (lang == AppLanguage.GREEK) subtitleEl else subtitle
+}
+
+enum class WordColorPalette(
+    val id: String,
+    val displayName: String,
+    val displayNameEl: String,
+    val accentHex: Long
+) {
+    STANDARD_WHITE(
+        id = "standard_white",
+        displayName = "Pure White & Cyan Words",
+        displayNameEl = "Καθαρό Λευκό & Κυανές Λέξεις",
+        accentHex = 0xFF38BDF8
+    ),
+    GOLDEN_AMBER(
+        id = "golden_amber",
+        displayName = "Golden Amber Words",
+        displayNameEl = "Χρυσαφένιες Λέξεις",
+        accentHex = 0xFFFBBF24
+    ),
+    EMERALD_GLOW(
+        id = "emerald_glow",
+        displayName = "Emerald Mint Words",
+        displayNameEl = "Σμαραγδένιες Λέξεις Μέντας",
+        accentHex = 0xFF34D399
+    ),
+    CRIMSON_FIRE(
+        id = "crimson_fire",
+        displayName = "Crimson Sunset Words",
+        displayNameEl = "Πορφυρές Λέξεις",
+        accentHex = 0xFFFB7185
+    ),
+    CYBERPUNK_NEON(
+        id = "cyberpunk_neon",
+        displayName = "Cyberpunk Violet Words",
+        displayNameEl = "Cyberpunk Βιολετί Λέξεις",
+        accentHex = 0xFFE879F9
+    );
+
+    fun localizedName(lang: AppLanguage): String =
+        if (lang == AppLanguage.GREEK) displayNameEl else displayName
 }
 
 enum class AutoRefreshInterval(
@@ -461,7 +526,7 @@ object WmoWeatherMapper {
                 labelEl = "Ομίχλη & Πάχνη",
                 summary = "Low horizontal mist ribbons and atmospheric fog reducing distant visibility.",
                 summaryEl = "Πέπλο ομίχλης και υδρατμοί στην ατμόσφαιρα με περιορισμένη ορατότητα.",
-                icon = WeatherIcons.Foggy,
+                icon = if (isDay) WeatherIcons.FogWithSun else WeatherIcons.Foggy,
                 iconTint = Color(0xFFBAE6FD),
                 gradientTop = if (isDay) Color(0xFF1B2D3E) else Color(0xFF060E1C),
                 gradientMid = if (isDay) Color(0xFF334A5E) else Color(0xFF112036),
@@ -501,7 +566,7 @@ object WmoWeatherMapper {
                 particleEffect = SkyParticleEffect.RAIN,
                 isNight = nightMode
             )
-            56, 66, 71, 73, 77, 85 -> WeatherVisualSpec(
+             56, 66, 71, 73, 77, 85 -> WeatherVisualSpec(
                 code = code,
                 label = when (code) {
                     56, 66 -> "Freezing Sleet & Snow"
@@ -519,7 +584,7 @@ object WmoWeatherMapper {
                 },
                 summary = "Winter snow clouds blankets the mountains and towns with crisp crystalline snowflakes.",
                 summaryEl = "Χειμερινά σύννεφα χιονιού με κρυστάλλινες νιφάδες και χιονόπτωση στην περιοχή.",
-                icon = WeatherIcons.SnowCloud,
+                icon = if (isDay && code in setOf(71, 77, 85)) WeatherIcons.SnowWithSun else WeatherIcons.SnowCloud,
                 iconTint = Color(0xFF7DD3FC),
                 gradientTop = if (isDay) Color(0xFF122C4A) else Color(0xFF040C1C),
                 gradientMid = if (isDay) Color(0xFF214A75) else Color(0xFF0E2240),

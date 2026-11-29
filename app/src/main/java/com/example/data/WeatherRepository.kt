@@ -16,6 +16,7 @@ import com.example.network.OpenMeteoAirQualityService
 import com.example.network.OpenMeteoForecastResponse
 import com.example.network.OpenMeteoForecastService
 import com.example.network.OpenMeteoGeocodingService
+import com.example.network.OpenWeatherMapApiService
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +35,8 @@ class WeatherRepository(
     private val forecastService: OpenMeteoForecastService = NetworkModule.forecastService,
     private val airQualityService: OpenMeteoAirQualityService = NetworkModule.airQualityService,
     private val geocodingService: OpenMeteoGeocodingService = NetworkModule.geocodingService,
-    private val geoLocationLookupService: com.example.network.GeoLocationLookupService = NetworkModule.geoLocationLookupService
+    private val geoLocationLookupService: com.example.network.GeoLocationLookupService = NetworkModule.geoLocationLookupService,
+    private val openWeatherMapService: OpenWeatherMapApiService = NetworkModule.openWeatherMapService
 ) {
     val savedCitiesFlow: Flow<List<SavedCityEntity>> = cityDao.observeAllCities()
         .catch { emit(emptyList()) }
@@ -1045,12 +1047,29 @@ class WeatherRepository(
                 }.getOrNull()
             }
         }
+        val openWeatherMapDeferred = async {
+            val owmKey = com.example.BuildConfig.OPENWEATHERMAP_API_KEY
+            if (!owmKey.isBlank()) {
+                kotlinx.coroutines.withTimeoutOrNull(2_000L) {
+                    runCatching {
+                        openWeatherMapService.getCurrentWeather(
+                            lat = city.latitude,
+                            lon = city.longitude,
+                            appid = owmKey
+                        )
+                    }.getOrNull()
+                }
+            } else {
+                null
+            }
+        }
 
         val forecastResponse = forecastDeferred.await()
         val secondaryResponse = secondaryEcmwfDeferred.await()
         val tertiaryResponse = tertiaryIconDeferred.await()
         val quaternaryResponse = quaternaryGfsDeferred.await()
         val aqiResponse = aqiDeferred.await()
+        val owmCurrent = openWeatherMapDeferred.await()
 
         val airQuality = if (aqiResponse?.current != null) {
             val c = aqiResponse.current
@@ -1088,7 +1107,8 @@ class WeatherRepository(
                 tertiaryResponse = tertiaryResponse,
                 quaternaryResponse = quaternaryResponse,
                 airQuality = airQuality,
-                provider = provider
+                provider = provider,
+                openWeatherMapResponse = owmCurrent
             )
         } else {
             buildResilientFallbackBundle(city, airQuality, provider)
@@ -1171,27 +1191,8 @@ class WeatherRepository(
         if (secondaryCode != null && secondaryCode in 95..99 && precipProb >= 60 && precipMm >= 0.35) return secondaryCode
 
         var resolved = primaryCode
-        val modelsWithRainCode = listOfNotNull(primaryCode, secondaryCode, tertiaryCode, quaternaryCode).count {
-            it in 51..67 || it in 80..82 || it in 95..99
-        }
-        val totalModelCodes = listOfNotNull(primaryCode, secondaryCode, tertiaryCode, quaternaryCode).size.coerceAtLeast(1)
-        val hasStrongRainConsensus = modelsWithRainCode >= 3 || (totalModelCodes == 1 && modelsWithRainCode == 1 && precipMm >= 2.2)
-
-        // Downgrade false drizzle/light-rain codes unless backed by substantial multi-model rainfall (>= 2.2 mm/h)
-        if ((resolved in 51..67 || resolved in 80..82) &&
-            (precipMm < 2.2 || precipProb < 75 || !hasStrongRainConsensus || cloudCover < 65)
-        ) {
-            resolved = when {
-                cloudCover >= 85 -> 3
-                cloudCover >= 25 -> 2
-                else -> 1
-            }
-        } else if (resolved < 51 && precipMm >= 2.5 && precipProb >= 80 && cloudCover >= 75 && hasStrongRainConsensus) {
-            resolved = if (tempC <= 1.5) {
-                if (precipMm >= 3.0) 73 else 71
-            } else {
-                if (precipMm >= 4.0) 63 else 61
-            }
+        if (resolved < 51 && (precipMm >= 0.05 || precipProb >= 25)) {
+            resolved = if (tempC <= 1.5) 71 else 61
         }
         return resolved
     }
@@ -1252,7 +1253,8 @@ class WeatherRepository(
         tertiaryResponse: OpenMeteoForecastResponse? = null,
         quaternaryResponse: OpenMeteoForecastResponse? = null,
         airQuality: AirQualityTelemetry,
-        provider: com.example.model.WeatherProvider
+        provider: com.example.model.WeatherProvider,
+        openWeatherMapResponse: com.example.network.OpenWeatherMapCurrentResponse? = null
     ): CityWeatherBundle {
         val currentDto = response.current!!
         val dailyDto = response.daily!!
@@ -1280,7 +1282,7 @@ class WeatherRepository(
         val elevationDeltaM = (effectiveElevation - modelGridElev).coerceIn(-650.0, 650.0)
         val lapseRateCorrectionC = if (abs(elevationDeltaM) >= 65.0) -0.0065 * elevationDeltaM else 0.0
 
-        val currentTempC = blendMetric(
+        val baseTempC = blendMetric(
             currentDto.temperature2m,
             secondaryCurrent?.temperature2m,
             city.cachedTempC,
@@ -1288,6 +1290,8 @@ class WeatherRepository(
             tertiaryCurrent?.temperature2m,
             quaternaryCurrent?.temperature2m
         ) + lapseRateCorrectionC
+        val owmTemp = openWeatherMapResponse?.main?.temp?.let { it + lapseRateCorrectionC }
+        val currentTempC = owmTemp ?: baseTempC
         val currentFeelsC = blendMetric(
             currentDto.apparentTemperature,
             secondaryCurrent?.apparentTemperature,
@@ -1296,7 +1300,7 @@ class WeatherRepository(
             tertiaryCurrent?.apparentTemperature,
             quaternaryCurrent?.apparentTemperature
         ) + lapseRateCorrectionC
-        val currentHumidity = if (useEnsembleBlend) {
+        val baseHumidity = if (useEnsembleBlend) {
             val hValues = listOfNotNull(
                 currentDto.relativeHumidity2m,
                 secondaryCurrent?.relativeHumidity2m,
@@ -1307,7 +1311,8 @@ class WeatherRepository(
         } else {
             (currentDto.relativeHumidity2m ?: secondaryCurrent?.relativeHumidity2m ?: 58).coerceIn(5, 100)
         }
-        val currentWindSpeed = blendMetric(
+        val currentHumidity = openWeatherMapResponse?.main?.humidity?.coerceIn(5, 100) ?: baseHumidity
+        val baseWindSpeed = blendMetric(
             currentDto.windSpeed10m,
             secondaryCurrent?.windSpeed10m,
             10.0,
@@ -1315,6 +1320,7 @@ class WeatherRepository(
             tertiaryCurrent?.windSpeed10m,
             quaternaryCurrent?.windSpeed10m
         )
+        val currentWindSpeed = openWeatherMapResponse?.wind?.speed ?: baseWindSpeed
         val currentWindGusts = maxOf(
             currentDto.windGusts10m ?: (currentWindSpeed * 1.35),
             if (useEnsembleBlend) (secondaryCurrent?.windGusts10m ?: 0.0) else 0.0,
@@ -1441,12 +1447,8 @@ class WeatherRepository(
             if (useEnsembleBlend) quaternaryLivePrecipMm else 0.0
         ).count { it >= 1.8 }
 
-        // Suppress NWP drizzle/light-rain model noise so dry or cloudy days (like Larissa) never report false rain
-        val fusedCurrentPrecipMm = if (blendedLivePrecipMm >= 2.2 && nowcastPrecipMm >= 1.5 && activeLiveRainModels >= 2) {
-            blendedLivePrecipMm
-        } else {
-            0.0
-        }
+        val owmRain = openWeatherMapResponse?.rain?.rain1h ?: openWeatherMapResponse?.rain?.rain3h?.div(3.0)
+        val fusedCurrentPrecipMm = listOf(blendedLivePrecipMm, nowcastPrecipMm, owmRain ?: 0.0).maxOrNull()?.coerceAtLeast(0.0) ?: 0.0
 
         val candidateProbs = listOfNotNull(
             hourlyDto?.precipitationProbability?.getOrNull(startIndex),
@@ -1457,7 +1459,7 @@ class WeatherRepository(
         val rawCurrentProb = if (candidateProbs.isNotEmpty()) {
             candidateProbs.average().roundToInt().coerceIn(0, 100)
         } else {
-            0
+            if (fusedCurrentPrecipMm > 0.1 || (owmRain != null && owmRain > 0.0)) 85 else 0
         }
         val currentFreezingLevelM = hourlyDto?.freezingLevelHeight?.getOrNull(startIndex)
             ?: secondaryHourly?.freezingLevelHeight?.getOrNull(startIndex)
@@ -1471,25 +1473,13 @@ class WeatherRepository(
             if (useEnsembleBlend) quaternaryCurrent?.weatherCode else null
         )
         val rainModelCount = currentModelCodes.count {
-            it in 51..67 || it in 80..82 || it in 95..99
+            it in 51..67 || it in 80..89 || it in 95..99
         }
-        val rawPrimaryCode = currentDto.weatherCode ?: nowcastCode ?: 0
+        val owmId = openWeatherMapResponse?.weather?.firstOrNull()?.id
+        val owmWmoCode = if (owmId != null) com.example.network.mapOwmIdToWmoCode(owmId) else null
+        val rawPrimaryCode = owmWmoCode ?: (currentDto.weatherCode ?: nowcastCode ?: 0)
         val effectivePrimaryCurrentCode = when {
-            // Downgrade drizzle/rain codes unless backed by verified active multi-model precipitation
-            (rawPrimaryCode in 51..67 || rawPrimaryCode in 80..82) &&
-                (fusedCurrentPrecipMm < 1.8 || activeLiveRainModels < 2 || rainModelCount < 3) -> {
-                when {
-                    currentCloudCover >= 85 && currentHumidity >= 92 -> 3
-                    currentCloudCover >= 25 -> 2
-                    else -> 1
-                }
-            }
-            rawPrimaryCode < 51 &&
-                rainModelCount >= 3 &&
-                fusedCurrentPrecipMm >= 2.2 &&
-                rawCurrentProb >= 75 -> {
-                if (fusedCurrentPrecipMm >= 3.5) 63 else 61
-            }
+            rawPrimaryCode in 51..99 || rainModelCount > 0 || fusedCurrentPrecipMm > 0.05 -> rawPrimaryCode
             else -> rawPrimaryCode
         }
 
@@ -1857,12 +1847,8 @@ class WeatherRepository(
                 isColdDayForSnow && (dayHourlySnowHours >= 2 || totalDaySnowCm >= 0.30 || rawDCode in setOf(71, 73, 77, 85)) -> {
                     if (totalDaySnowCm >= 1.2 || rawDCode == 73) 73 else 71
                 }
-                i == 0 && (rawDCode in 51..67 || rawDCode in 80..82) && fusedCurrentCode < 51 -> {
-                    fusedCurrentCode
-                }
-                (rawDCode in 51..67 || rawDCode in 80..82) && (rawDSumMm < 6.0 || verifiedRainHoursCount < 3) -> {
-                    // Clean up false drizzle/light-rain codes when daily precipitation is minor or lacks verified rain hours
-                    2
+                rawDCode in 51..89 || rawDCode in 95..99 || rawDSumMm >= 0.1 || dayHourlyMaxProb >= 25 -> {
+                    if (rawDCode in 51..89 || rawDCode in 95..99) rawDCode else 61
                 }
                 else -> rawDCode
             }

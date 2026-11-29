@@ -83,7 +83,6 @@ fun CitiesTabScreen(
     modifier: Modifier = Modifier
 ) {
     val pullToRefreshState = rememberPullToRefreshState()
-    var selectedCitiesPillTab by remember { mutableStateOf(0) }
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -93,8 +92,8 @@ fun CitiesTabScreen(
             PullToRefreshDefaults.Indicator(
                 state = pullToRefreshState,
                 isRefreshing = isRefreshing,
-                containerColor = M3CardSurface,
-                color = M3PeriwinkleAction,
+                containerColor = Color(0xFF0E223A),
+                color = CyanGlow,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .testTag("cities_pull_to_refresh_indicator")
@@ -111,18 +110,6 @@ fun CitiesTabScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 116.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 0. Top Material You Segmented Pill Switcher
-            item(key = "cities_segmented_pill_header") {
-                MaterialYouSegmentedPillBar(
-                    selectedIndex = selectedCitiesPillTab,
-                    leftLabel = if (language == AppLanguage.GREEK) "Προτεινόμενα" else "Recommended",
-                    rightLabel = if (language == AppLanguage.GREEK) "Όλοι οι σταθμοί" else "All stations",
-                    onSelectIndex = { selectedCitiesPillTab = it },
-                    leftTag = "cities_segmented_pill_recommended",
-                    rightTag = "cities_segmented_pill_all"
-                )
-            }
-
             // 1. Live Global Geocoding Search Field
             item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

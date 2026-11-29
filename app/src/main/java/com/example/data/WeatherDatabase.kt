@@ -17,6 +17,7 @@ import com.example.model.AppThemeSetting
 import com.example.model.AutoRefreshInterval
 import com.example.model.WeatherProvider
 import com.example.model.WeatherUnits
+import com.example.model.WordColorPalette
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "saved_cities")
@@ -156,6 +157,17 @@ class WeatherPreferences(context: Context) {
 
     fun saveTheme(theme: AppThemeSetting) {
         prefs.edit(commit = true) { putString(KEY_THEME, theme.id) }
+    }
+
+    fun loadWordPalette(): WordColorPalette {
+        val id = runCatching {
+            prefs.getString(KEY_WORD_PALETTE, WordColorPalette.STANDARD_WHITE.id)
+        }.getOrNull()
+        return WordColorPalette.entries.find { it.id == id } ?: WordColorPalette.STANDARD_WHITE
+    }
+
+    fun saveWordPalette(palette: WordColorPalette) {
+        prefs.edit(commit = true) { putString(KEY_WORD_PALETTE, palette.id) }
     }
 
     fun loadRefreshInterval(): AutoRefreshInterval {
@@ -304,6 +316,7 @@ class WeatherPreferences(context: Context) {
         private const val KEY_APP_LANGUAGE = "app_language_v3"
         private const val KEY_PROVIDER = "weather_provider_multimodel_default_v5"
         private const val KEY_THEME = "app_theme"
+        private const val KEY_WORD_PALETTE = "pref_word_palette"
         private const val KEY_REFRESH_INTERVAL = "refresh_interval"
         private const val KEY_BATTERY_SAVER = "battery_saver_sync"
         private const val KEY_EMY_ALERTS = "emy_alerts_enabled"

@@ -284,6 +284,58 @@ object WeatherIcons {
         }.build()
     }
 
+    /**
+     * 2c. FOG WITH SUN (Ήλιος με Ομίχλη) — Radiant Golden Sun peeking behind Cloud with Mist Ribbons.
+     */
+    val FogWithSun: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "FogWithSun",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color(0xFFF59E0B)),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(7.5f, 1.5f); lineTo(7.5f, 3.2f)
+                moveTo(1.5f, 7.5f); lineTo(3.2f, 7.5f)
+                moveTo(3.2f, 3.2f); lineTo(4.5f, 4.5f)
+                moveTo(11.8f, 3.2f); lineTo(10.5f, 4.5f)
+            }
+            path(fill = SolidColor(Color(0xFFF59E0B))) {
+                moveTo(7.5f, 4.0f)
+                curveTo(5.5f, 4.0f, 3.8f, 5.7f, 3.8f, 7.7f)
+                curveTo(3.8f, 9.7f, 5.5f, 11.4f, 7.5f, 11.4f)
+                curveTo(9.5f, 11.4f, 11.2f, 9.7f, 11.2f, 7.7f)
+                curveTo(11.2f, 5.7f, 9.5f, 4.0f, 7.5f, 4.0f)
+                close()
+            }
+            path(fill = SolidColor(Color(0xFFE2E8F0))) {
+                moveTo(18.5f, 10.5f)
+                curveTo(17.8f, 7.8f, 15.4f, 5.8f, 12.5f, 5.8f)
+                curveTo(10.1f, 5.8f, 8.0f, 7.1f, 6.9f, 9.1f)
+                curveTo(4.7f, 9.4f, 3.0f, 11.2f, 3.0f, 13.5f)
+                curveTo(3.0f, 15.9f, 5.0f, 17.8f, 7.5f, 17.8f)
+                horizontalLineTo(18.2f)
+                curveTo(20.3f, 17.8f, 22.0f, 16.1f, 22.0f, 14.0f)
+                curveTo(22.0f, 12.1f, 20.4f, 10.6f, 18.5f, 10.5f)
+                close()
+            }
+            path(
+                stroke = SolidColor(Color(0xFFBAE6FD)),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(4.0f, 20.0f)
+                curveTo(7.0f, 19.2f, 11.0f, 20.8f, 15.0f, 20.0f)
+                curveTo(17.5f, 19.5f, 19.5f, 20.3f, 21.0f, 20.0f)
+            }
+        }.build()
+    }
+
     val FilterDrama: ImageVector by lazy { PartlySunny }
     val Cloud: ImageVector by lazy { PartlySunny }
 
@@ -436,6 +488,59 @@ object WeatherIcons {
                 curveTo(17.59f, 20.3f, 17.9f, 19.99f, 17.9f, 19.6f)
                 curveTo(17.9f, 19.21f, 17.59f, 18.9f, 17.2f, 18.9f)
                 close()
+            }
+        }.build()
+    }
+
+    /**
+     * 3d. SNOW WITH SUN (Ήλιος με Χιόνι) — Radiant Golden Sun peeking behind Cloud with Crystalline Snowflakes.
+     */
+    val SnowWithSun: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "SnowWithSun",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color(0xFFF59E0B)),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(7.5f, 1.5f); lineTo(7.5f, 3.2f)
+                moveTo(1.5f, 7.5f); lineTo(3.2f, 7.5f)
+                moveTo(3.2f, 3.2f); lineTo(4.5f, 4.5f)
+                moveTo(11.8f, 3.2f); lineTo(10.5f, 4.5f)
+            }
+            path(fill = SolidColor(Color(0xFFF59E0B))) {
+                moveTo(7.5f, 4.0f)
+                curveTo(5.5f, 4.0f, 3.8f, 5.7f, 3.8f, 7.7f)
+                curveTo(3.8f, 9.7f, 5.5f, 11.4f, 7.5f, 11.4f)
+                curveTo(9.5f, 11.4f, 11.2f, 9.7f, 11.2f, 7.7f)
+                curveTo(11.2f, 5.7f, 9.5f, 4.0f, 7.5f, 4.0f)
+                close()
+            }
+            path(fill = SolidColor(Color(0xFFBAE6FD))) {
+                moveTo(18.5f, 10.5f)
+                curveTo(17.8f, 7.8f, 15.4f, 5.8f, 12.5f, 5.8f)
+                curveTo(10.1f, 5.8f, 8.0f, 7.1f, 6.9f, 9.1f)
+                curveTo(4.7f, 9.4f, 3.0f, 11.2f, 3.0f, 13.5f)
+                curveTo(3.0f, 15.9f, 5.0f, 17.8f, 7.5f, 17.8f)
+                horizontalLineTo(18.2f)
+                curveTo(20.3f, 17.8f, 22.0f, 16.1f, 22.0f, 14.0f)
+                curveTo(22.0f, 12.1f, 20.4f, 10.6f, 18.5f, 10.5f)
+                close()
+            }
+            path(
+                stroke = SolidColor(Color(0xFF7DD3FC)),
+                strokeLineWidth = 1.6f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(8.0f, 19.0f); lineTo(8.0f, 22.5f)
+                moveTo(6.5f, 20.75f); lineTo(9.5f, 20.75f)
+                moveTo(14.0f, 19.0f); lineTo(14.0f, 22.5f)
+                moveTo(12.5f, 20.75f); lineTo(15.5f, 20.75f)
             }
         }.build()
     }
