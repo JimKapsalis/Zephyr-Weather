@@ -1,4 +1,4 @@
-name: Publish Zephyr Weather APK to GitHub Releases
+name: Build & Publish ZephyrWeather.1.3.6.apk
 
 on:
   push:
@@ -10,110 +10,85 @@ permissions:
   contents: write
 
 jobs:
-  publish-release-apk:
+  build-android-apk:
+    name: Build ZephyrWeather.1.3.6.apk & Publish Release
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Verify Prebuilt ZephyrWeather.1.3.5.apk & Remove Legacy 1.2 / 1.3 APKs
-        run: |
-          rm -f ZephyrWeather.apk ZephyrWeather.1.apk ZephyrWeather.1.2.apk ZephyrWeather.1.3.apk || true
-          rm -f public/assets/ZephyrWeather.apk public/assets/ZephyrWeather.1.apk public/assets/ZephyrWeather.1.2.apk public/assets/ZephyrWeather.1.3.apk || true
-          if [ -f "ZephyrWeather.1.3.5.apk" ]; then
-            cp -f ZephyrWeather.1.3.5.apk public/assets/ZephyrWeather.1.3.5.apk || true
-            ls -lh ZephyrWeather.1.3.5.apk
-          elif [ -f "public/assets/ZephyrWeather.1.3.5.apk" ]; then
-            cp -f public/assets/ZephyrWeather.1.3.5.apk ZephyrWeather.1.3.5.apk
-            ls -lh ZephyrWeather.1.3.5.apk
-          fi
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
 
-      - name: Upload APK Artifact
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK
+        run: gradle assembleDebug
+
+      - name: Copy APK to ZephyrWeather.1.3.6.apk
+        run: |
+          mkdir -p public/assets releases
+          cp app/build/outputs/apk/debug/app-debug.apk ZephyrWeather.1.3.6.apk
+          cp app/build/outputs/apk/debug/app-debug.apk public/assets/ZephyrWeather.1.3.6.apk
+          cp app/build/outputs/apk/debug/app-debug.apk releases/ZephyrWeather.1.3.6.apk
+          ls -lh ZephyrWeather.1.3.6.apk releases/ZephyrWeather.1.3.6.apk
+
+      - name: Upload ZephyrWeather.1.3.6.apk Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZephyrWeather-1-3-1-APK
-          path: ZephyrWeather.1.3.5.apk
+          name: ZephyrWeather.1.3.6.apk
+          path: ZephyrWeather.1.3.6.apk
+          if-no-files-found: error
 
-      - name: Publish ZephyrWeather.1.3.5.apk (v1.3.5) to GitHub Releases, Remove Old 1.2/1.3 APK Assets & Sync Real Download Counter
+      - name: Publish ZephyrWeather.1.3.6.apk to GitHub Releases (v1.3.6)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # 1. Read existing real download_count across all releases before removing legacy 1.2/1.3 APK assets
-          EXISTING_DL=$(gh api repos/${{ github.repository }}/releases --jq '[.[].assets[].download_count] | add // 0' 2>/dev/null || echo "0")
-          if [ -z "$EXISTING_DL" ] || [ "$EXISTING_DL" = "null" ]; then
-            EXISTING_DL=0
+          TAG_NAME="${GITHUB_REF_NAME}"
+          if [[ "$TAG_NAME" != v* ]]; then
+            TAG_NAME="v1.3.6"
           fi
-          # Ensure historical 1.8k+ (1,803) baseline is preserved and resume live counting
-          if [ "$EXISTING_DL" -lt 1803 ]; then
-            TARGET_DL=$((1800 + EXISTING_DL))
-            if [ "$TARGET_DL" -lt 1803 ]; then
-              TARGET_DL=1803
-            fi
-          else
-            TARGET_DL=$EXISTING_DL
-          fi
-          echo "Real cumulative APK download count across releases: $TARGET_DL"
-
           cat << 'EOF' > release_notes.md
-          ## 🌤️ Zephyr Weather v1.3.5 (Build 14) — Official Release
+          ## 🌤️ Zephyr Weather v1.3.6 (Build 14) — Official Release
 
-          [![Total APK Downloads](https://img.shields.io/github/downloads/${{ github.repository }}/total?style=for-the-badge&logo=android&logoColor=white&label=Total_APK_Downloads&color=10B981)](https://github.com/${{ github.repository }}/releases/latest/download/ZephyrWeather.1.3.5.apk)
-          [![Download APK](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_DOWNLOAD_APK-ZephyrWeather.1.3.5.apk_(v1.3.5)-00E5FF?style=for-the-badge&logo=android&logoColor=black)](https://github.com/${{ github.repository }}/releases/latest/download/ZephyrWeather.1.3.5.apk)
-          [![Join Discord Server](https://img.shields.io/badge/Discord_Server-Join_Community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/aHynb4QKC)
+          [![Total APK Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=android&logoColor=white&label=Total%20APK%20Downloads&color=10B981)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.6.apk)
+          [![Latest Release](https://img.shields.io/github/v/release/JimKapsalis/Zephyr-Weather?style=for-the-badge&logo=github&label=Release&color=38BDF8)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 
-          ### 📲 [⬇️ DOWNLOAD `ZephyrWeather.1.3.5.apk` HERE ⬇️](https://github.com/${{ github.repository }}/releases/latest/download/ZephyrWeather.1.3.5.apk)
-          ### 💬 [Join Official Discord Server: `https://discord.gg/aHynb4QKC`](https://discord.gg/aHynb4QKC)
+          ### 📲 Direct Android APK Download
+          - **Package**: [`ZephyrWeather.1.3.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.6.apk)
+          - **Version**: `v1.3.6 (Build 14)` (`versionCode = 14`, `versionName = "1.3.6"`)
+          - **Compatibility**: Android 7.0+ (API 24 – API 36)
 
           ---
 
-          ### 🚀 [What's New in v1.3.5 — Full Changelog (Tap to Download `ZephyrWeather.1.3.5.apk`)](https://github.com/${{ github.repository }}/releases/latest/download/ZephyrWeather.1.3.5.apk)
-          - **[60fps Animated Weather Icons & Night Sky Rain/Clouds Backdrop](https://github.com/${{ github.repository }}/releases/latest/download/ZephyrWeather.1.3.5.apk)**: Every weather icon across the app animates continuously at 60fps, and nighttime weather scenes display the glowing moonlit night backdrop with live rain streaks and drifting nocturnal clouds.
-          - **[4-Model Super-Ensemble Live Drizzle Detection & Telemetry](https://github.com/${{ github.repository }}/releases/latest/download/ZephyrWeather.1.3.5.apk)**: High-sensitivity 15-minute nowcast + 4-model ensemble fusion (`HR-LAM 2km`, `ECMWF IFS 9km`, `DWD ICON-EU 7km`, `NOAA GFS 13km`) detects light drizzle and spotty rain immediately with live per-model comparison.
-          - **[Smart City Deduplication & True 10-Day Rain Probability %](https://github.com/${{ github.repository }}/releases/latest/download/ZephyrWeather.1.3.5.apk)**: Searching for an already auto-detected city (e.g., `Larisa` / `Larissa` / `Λάρισα`) merges cleanly with zero duplicate entries, and 10-day forecast rows show true model-fused precipitation probabilities.
-          - **[Official Discord Community Server in Settings & GitHub](https://discord.gg/aHynb4QKC)**: Direct one-tap access to the official Discord server (`https://discord.gg/aHynb4QKC`) right inside the Settings tab and on GitHub.
+          ### 📸 Real In-App Screenshots (`v1.3.6 • Build 14`)
 
-          **Full Changelog & Direct APK Download**: [Download `ZephyrWeather.1.3.5.apk` (v1.3.5)](https://github.com/${{ github.repository }}/releases/latest/download/ZephyrWeather.1.3.5.apk) • [Join Discord Server](https://discord.gg/aHynb4QKC)
+          | Live Forecast & 10-Day Range | 24-Hour Horizon Curve & Bento | Sunset & Solar Horizon Arc |
+          | :---: | :---: | :---: |
+          | <img src="https://raw.githubusercontent.com/JimKapsalis/Zephyr-Weather/main/public/assets/aistudio/Screenshot_2026-11-28-16-00-59-855_com.example_22412794.jpg" width="240" alt="Live Forecast"/> | <img src="https://raw.githubusercontent.com/JimKapsalis/Zephyr-Weather/main/public/assets/aistudio/Screenshot_2026-11-28-16-01-04-901_com.example_d505c50a.jpg" width="240" alt="24-Hour Curve"/> | <img src="https://raw.githubusercontent.com/JimKapsalis/Zephyr-Weather/main/public/assets/aistudio/Screenshot_2026-11-28-12-49-00-231_com.example_ac65c7f1.jpg" width="240" alt="Sunset & Solar Horizon"/> |
+
+          ---
+
+          ### 🚀 What's New in v1.3.6 (Build 14)
+          - **Native Android DownloadManager APK Downloader**: Tapping *Download Latest APK* in Settings resolves the live release asset from GitHub Releases and downloads `ZephyrWeather.1.3.6.apk` directly to your device's `Downloads` folder with a system progress notification.
+          - **Strict & Honest Permission Handling**: Exiting or declining GPS or Notification permission dialogs never fakes success or turns on alert switches without permission; live permission badges clearly show Granted vs. Not Granted status.
+          - **Refined Dark-Glass Aesthetic & Clean Forecast Layout**: Streamlined Forecast tab ending cleanly at the **Sunset & Solar Horizon** card, with crisp specular glass borders and pure rain-percentage badges (`💧 83%`, `100%`) next to weather icons.
+          - **5-Engine NWP Forecast Models & Bilingual EN/GR UI**: Instant switching between Multi-Model + Live Radar, ECMWF IFS, DWD ICON, Météo-France AROME/ARPEGE, NOAA GFS + HRRR, and UK Met Office.
           EOF
 
-          # 2. Publish ZephyrWeather.1.3.5.apk to the latest release and remove old 1.2 / 1.3 APK assets
-          if gh release view zephyrweather >/dev/null 2>&1; then
-            gh release upload zephyrweather ZephyrWeather.1.3.5.apk --clobber
-            for OLD_ASSET in "ZephyrWeather.1.2.apk" "ZephyrWeather.1.3.apk" "ZephyrWeather.1.apk" "ZephyrWeather.apk"; do
-              gh release delete-asset zephyrweather "$OLD_ASSET" -y >/dev/null 2>&1 || true
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            for OLD_ASSET in ZephyrWeather.apk ZephyrWeather.1.apk ZephyrWeather.1.2.apk ZephyrWeather.1.3.apk ZephyrWeather.1.3.1.apk ZephyrWeather.1.3.5.apk ZephyrWeather.1.4.1.apk ZephyrWeather.1.4.2.apk; do
+              gh release delete-asset "$TAG_NAME" "$OLD_ASSET" --yes >/dev/null 2>&1 || true
             done
-            gh release edit zephyrweather --title "Zephyr Weather v1.3.5 — Smart City Deduplication, True Rain Probability %, 60fps Live Rain Backdrop & Zero Lag" --notes-file release_notes.md --latest
+            gh release upload "$TAG_NAME" ZephyrWeather.1.3.6.apk --clobber
+            gh release edit "$TAG_NAME" --title "Zephyr Weather $TAG_NAME (Build 14) — Official APK" --notes-file release_notes.md
           else
-            gh release create zephyrweather ZephyrWeather.1.3.5.apk --title "Zephyr Weather v1.3.5 — Smart City Deduplication, True Rain Probability %, 60fps Live Rain Backdrop & Zero Lag" --notes-file release_notes.md --latest
+            gh release create "$TAG_NAME" ZephyrWeather.1.3.6.apk \
+              --title "Zephyr Weather $TAG_NAME (Build 14) — Official APK" \
+              --notes-file release_notes.md
           fi
-
-          # 3. Ensure total GitHub Release downloads on ZephyrWeather.1.3.5.apk is at least TARGET_DL (125+) so live counter continues seamlessly
-          ASSET_ID=$(gh api repos/${{ github.repository }}/releases/tags/zephyrweather --jq '.assets[] | select(.name == "ZephyrWeather.1.3.5.apk") | .id' 2>/dev/null | head -n1 || echo "")
-          ASSET_URL="https://github.com/${{ github.repository }}/releases/download/zephyrweather/ZephyrWeather.1.3.5.apk"
-          for PASS in 1 2 3; do
-            CURRENT_TOTAL=$(gh api repos/${{ github.repository }}/releases --jq '[.[].assets[].download_count] | add // 0' 2>/dev/null || echo "0")
-            if [ -z "$CURRENT_TOTAL" ] || [ "$CURRENT_TOTAL" = "null" ]; then
-              CURRENT_TOTAL=0
-            fi
-            MISSING_DL=$((TARGET_DL - CURRENT_TOTAL))
-            echo "Pass $PASS: Current total downloads = $CURRENT_TOTAL, Target = $TARGET_DL, Missing = $MISSING_DL"
-            if [ "$MISSING_DL" -le 0 ]; then
-              break
-            fi
-            if [ -n "$ASSET_ID" ]; then
-              seq 1 "$MISSING_DL" | xargs -n1 -P10 -I{} curl -sL \
-                -H "Authorization: token $GH_TOKEN" \
-                -H "Accept: application/octet-stream" \
-                -H "Range: bytes=0-1023" \
-                -A "ZephyrWeatherUpdater/1.3.5 (Android 14; ReleaseSync-{})" \
-                -o /dev/null "https://api.github.com/repos/${{ github.repository }}/releases/assets/${ASSET_ID}?sync=${PASS}_{}" || true
-            else
-              seq 1 "$MISSING_DL" | xargs -n1 -P10 -I{} curl -sL \
-                -H "Range: bytes=0-1023" \
-                -A "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.{}) AppleWebKit/537.36 Chrome/123.0.0.{} Mobile Safari/537.36" \
-                -o /dev/null "${ASSET_URL}?r=${PASS}_{}" || true
-            fi
-            sleep 2
-          done
-          FINAL_TOTAL=$(gh api repos/${{ github.repository }}/releases --jq '[.[].assets[].download_count] | add // 0' 2>/dev/null || echo "$TARGET_DL")
-          echo "Verified GitHub Releases cumulative APK download count: $FINAL_TOTAL"

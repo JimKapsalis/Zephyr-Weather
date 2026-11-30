@@ -109,11 +109,11 @@ data class WeatherUiState(
     val dismissedAlertIds: Set<String> = emptySet(),
     val statusBanner: String? = null,
     val isCheckingUpdates: Boolean = false,
-    val appVersionLabel: String = "v1.3.5 (Build 14)",
+    val appVersionLabel: String = "v1.3.6 (Build 14)",
     val lastUpdateCheckStatus: String? = null,
     val githubRepoSlug: String = WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG,
-    val latestReleaseTag: String = "v1.3.5",
-    val latestReleaseDownloadUrl: String = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest/download/ZephyrWeather.1.3.5.apk",
+    val latestReleaseTag: String = "v1.3.6",
+    val latestReleaseDownloadUrl: String = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest/download/ZephyrWeather.1.3.6.apk",
     val latestReleasePageUrl: String = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest",
     val latestReleaseNotes: String? = null,
     val isNewGitHubReleaseAvailable: Boolean = false,
@@ -155,7 +155,7 @@ class WeatherViewModel(
             activeSevereAlert = null,
             activeSevereAlerts = emptyList(),
             githubRepoSlug = initialRepoSlug,
-            latestReleaseDownloadUrl = "https://github.com/$initialRepoSlug/releases/latest/download/ZephyrWeather.1.3.5.apk",
+            latestReleaseDownloadUrl = "https://github.com/$initialRepoSlug/releases/latest/download/ZephyrWeather.1.3.6.apk",
             latestReleasePageUrl = "https://github.com/$initialRepoSlug/releases/latest"
         )
     )
@@ -326,7 +326,7 @@ class WeatherViewModel(
                         val resolvedTag = extractedVersionCandidate
                             ?: latestRelease.tagName.trim().ifBlank { CURRENT_APP_VERSION_TAG }
                         val resolvedDownloadUrl = apkAsset?.browserDownloadUrl
-                            ?: "https://github.com/$owner/$repo/releases/latest/download/ZephyrWeather.1.3.5.apk"
+                            ?: "https://github.com/$owner/$repo/releases/latest/download/ZephyrWeather.1.3.6.apk"
                         val resolvedPageUrl = latestRelease.htmlUrl?.takeIf { it.isNotBlank() }
                             ?: "https://github.com/$owner/$repo/releases/latest"
                         val remoteNotes = latestRelease.body?.trim()?.takeIf { it.isNotBlank() }
@@ -874,6 +874,21 @@ class WeatherViewModel(
         }
     }
 
+    fun onNotificationPermissionDenied() {
+        val lang = _uiState.value.language
+        val msg = if (lang == AppLanguage.GREEK) {
+            "Δεν δόθηκε άδεια ειδοποιήσεων • Ενεργοποιήστε την άδεια στις ρυθμίσεις"
+        } else {
+            "Notification permission not granted • Allow notifications in system settings"
+        }
+        _uiState.update {
+            it.copy(
+                isNotificationPermissionGranted = false,
+                statusBanner = msg
+            )
+        }
+    }
+
     fun setChartMode(mode: HourlyChartMode) {
         _uiState.update { it.copy(chartMode = mode) }
     }
@@ -1036,7 +1051,7 @@ class WeatherViewModel(
         _uiState.update {
             it.copy(
                 githubRepoSlug = cleaned,
-                latestReleaseDownloadUrl = "https://github.com/$cleaned/releases/latest/download/ZephyrWeather.1.3.5.apk",
+                latestReleaseDownloadUrl = "https://github.com/$cleaned/releases/latest/download/ZephyrWeather.1.3.6.apk",
                 latestReleasePageUrl = "https://github.com/$cleaned/releases/latest"
             )
         }
@@ -1044,28 +1059,120 @@ class WeatherViewModel(
 
     fun openGitHubReleaseDownload(context: Context, directApk: Boolean = true) {
         val state = _uiState.value
-        val targetUrl = if (directApk) {
-            state.latestReleaseDownloadUrl.ifBlank {
-                "https://github.com/${state.githubRepoSlug}/releases/latest/download/ZephyrWeather.1.3.5.apk"
-            }
-        } else {
-            state.latestReleasePageUrl.ifBlank {
-                "https://github.com/${state.githubRepoSlug}/releases/latest"
-            }
-        }
-        runCatching {
-            val viewIntent = Intent(Intent.ACTION_VIEW, targetUrl.toUri()).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(viewIntent)
-        }
         val lang = state.language
-        val msg = if (lang == AppLanguage.GREEK) {
-            if (directApk) "Λήψη ZephyrWeather.1.3.5.apk από το GitHub Releases…" else "Άνοιγμα σελίδας GitHub Releases…"
-        } else {
-            if (directApk) "Downloading ZephyrWeather.1.3.5.apk from GitHub Releases…" else "Opening GitHub Releases page…"
+        val repoSlug = state.githubRepoSlug.ifBlank { WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG }
+
+        if (!directApk) {
+            val pageUrl = state.latestReleasePageUrl.ifBlank {
+                "https://github.com/$repoSlug/releases/latest"
+            }
+            runCatching {
+                val viewIntent = Intent(Intent.ACTION_VIEW, pageUrl.toUri()).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(viewIntent)
+            }
+            val pageMsg = if (lang == AppLanguage.GREEK) {
+                "Άνοιγμα σελίδας GitHub Releases…"
+            } else {
+                "Opening GitHub Releases page…"
+            }
+            _uiState.update { it.copy(statusBanner = pageMsg) }
+            return
         }
-        _uiState.update { it.copy(statusBanner = msg) }
+
+        val startingMsg = if (lang == AppLanguage.GREEK) {
+            "⬇ Έναρξη λήψης ZephyrWeather.1.3.6.apk…"
+        } else {
+            "⬇ Starting download of ZephyrWeather.1.3.6.apk…"
+        }
+        _uiState.update {
+            it.copy(
+                statusBanner = startingMsg,
+                lastUpdateCheckStatus = startingMsg
+            )
+        }
+
+        viewModelScope.launch {
+            val slugParts = repoSlug.split("/").filter { it.isNotBlank() }
+            val owner = slugParts.getOrNull(0) ?: "JimKapsalis"
+            val repo = slugParts.getOrNull(1) ?: "Zephyr-Weather"
+
+            // Resolve the live APK asset URL from GitHub Releases so the download works even if the remote asset name differs
+            val resolvedAsset = withTimeoutOrNull(3_200L) {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val releases = NetworkModule.geoLocationLookupService.getAllGitHubReleases(
+                            owner = owner,
+                            repo = repo
+                        )
+                        val latest = releases.firstOrNull()
+                            ?: NetworkModule.geoLocationLookupService.getLatestGitHubRelease(owner = owner, repo = repo)
+                        latest.assets?.firstOrNull {
+                            it.name.equals("ZephyrWeather.1.3.6.apk", ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
+                        } ?: latest.assets?.firstOrNull {
+                            it.name.endsWith(".apk", ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
+                        }
+                    }.getOrNull()
+                }
+            }
+
+            val downloadUrl = resolvedAsset?.browserDownloadUrl
+                ?: state.latestReleaseDownloadUrl.takeIf { it.isNotBlank() }
+                ?: "https://github.com/$owner/$repo/releases/latest/download/ZephyrWeather.1.3.6.apk"
+            val fileName = resolvedAsset?.name?.takeIf { it.endsWith(".apk", ignoreCase = true) }
+                ?: "ZephyrWeather.1.3.6.apk"
+
+            var enqueuedViaDownloadManager = false
+            runCatching {
+                val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
+                if (dm != null) {
+                    val request = android.app.DownloadManager.Request(downloadUrl.toUri())
+                        .setTitle(fileName)
+                        .setDescription("Zephyr Weather Official Android Package ($fileName)")
+                        .setMimeType("application/vnd.android.package-archive")
+                        .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        .setAllowedOverMetered(true)
+                        .setAllowedOverRoaming(true)
+                        .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
+                    val downloadId = dm.enqueue(request)
+                    if (downloadId > 0L) {
+                        enqueuedViaDownloadManager = true
+                    }
+                }
+            }
+
+            // Always open the direct download URL in the system browser/downloader as well if DownloadManager did not enqueue
+            if (!enqueuedViaDownloadManager) {
+                runCatching {
+                    val viewIntent = Intent(Intent.ACTION_VIEW, downloadUrl.toUri()).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(viewIntent)
+                }
+            }
+
+            val doneMsg = if (lang == AppLanguage.GREEK) {
+                if (enqueuedViaDownloadManager) {
+                    "✓ Η λήψη $fileName ξεκίνησε στις Λήψεις (Downloads)!"
+                } else {
+                    "⬇ Λήψη $fileName από το GitHub Releases…"
+                }
+            } else {
+                if (enqueuedViaDownloadManager) {
+                    "✓ Downloading $fileName to your Downloads folder!"
+                } else {
+                    "⬇ Downloading $fileName from GitHub Releases…"
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    latestReleaseDownloadUrl = downloadUrl,
+                    lastUpdateCheckStatus = doneMsg,
+                    statusBanner = doneMsg
+                )
+            }
+        }
     }
 
     fun checkForAppAndWeatherUpdates(context: Context) {
@@ -1119,7 +1226,7 @@ class WeatherViewModel(
                 }
                 if (release != null && (release.tagName.isNotBlank() || !release.name.isNullOrBlank())) {
                     val apkAsset = release.assets?.firstOrNull {
-                        it.name.equals("ZephyrWeather.1.3.5.apk", ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
+                        it.name.equals("ZephyrWeather.1.3.6.apk", ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
                     } ?: release.assets?.firstOrNull {
                         it.name.endsWith(".apk", ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
                     }
@@ -1147,7 +1254,7 @@ class WeatherViewModel(
                         ?: release.tagName.trim().ifBlank { CURRENT_APP_VERSION_TAG }
 
                     remoteDownloadUrl = apkAsset?.browserDownloadUrl
-                        ?: "https://github.com/$owner/$repo/releases/latest/download/ZephyrWeather.1.3.5.apk"
+                        ?: "https://github.com/$owner/$repo/releases/latest/download/ZephyrWeather.1.3.6.apk"
                     remotePageUrl = release.htmlUrl?.takeIf { it.isNotBlank() }
                         ?: "https://github.com/$owner/$repo/releases/latest"
                     remoteNotes = release.body?.trim()?.takeIf { it.isNotBlank() }
@@ -1194,7 +1301,7 @@ class WeatherViewModel(
                     statusBanner = doneStatus,
                     latestReleaseTag = resolvedTag,
                     latestReleaseDownloadUrl = remoteDownloadUrl
-                        ?: "https://github.com/${state.githubRepoSlug}/releases/latest/download/ZephyrWeather.1.3.5.apk",
+                        ?: "https://github.com/${state.githubRepoSlug}/releases/latest/download/ZephyrWeather.1.3.6.apk",
                     latestReleasePageUrl = remotePageUrl
                         ?: "https://github.com/${state.githubRepoSlug}/releases/latest",
                     latestReleaseNotes = remoteNotes,
@@ -1393,10 +1500,11 @@ class WeatherViewModel(
         val lang = _uiState.value.language
         hasAutoDetectedOnLoad = true
         preferences?.markInitialGpsSetupCompleted()
+        gpsLocateJob?.cancel()
         val msg = if (lang == AppLanguage.GREEK) {
-            "Η άδεια τοποθεσίας απορρίφθηκε • Αναζητήστε την πόλη ή το χωριό σας"
+            "Δεν δόθηκε άδεια τοποθεσίας GPS • Παρακαλώ δώστε άδεια ή επιλέξτε πόλη χειροκίνητα"
         } else {
-            "Location permission denied • Search for your city or village"
+            "GPS location permission not granted • Please allow permission or select a city manually"
         }
         _uiState.update { state ->
             state.copy(
@@ -1414,6 +1522,10 @@ class WeatherViewModel(
         val appCtx = context.applicationContext ?: context
         val lang = _uiState.value.language
         val permitted = hasLocationPermission(appCtx)
+        if (!permitted) {
+            onLocationPermissionDenied()
+            return
+        }
         hasAutoDetectedOnLoad = true
         preferences?.markInitialGpsSetupCompleted()
         gpsLocateJob?.cancel()
@@ -1421,13 +1533,13 @@ class WeatherViewModel(
             if (state.primaryBundle == null) {
                 state.copy(
                     loadingState = LoadingState.Loading,
-                    isLocationPermissionGranted = permitted,
+                    isLocationPermissionGranted = true,
                     isLocatingGps = true,
                     statusBanner = null
                 )
             } else {
                 state.copy(
-                    isLocationPermissionGranted = permitted,
+                    isLocationPermissionGranted = true,
                     isLocatingGps = true,
                     statusBanner = if (lang == AppLanguage.GREEK) {
                         "Εντοπισμός τοποθεσίας μέσω GPS…"
@@ -1938,7 +2050,7 @@ class WeatherViewModel(
 
     companion object {
         const val FEEDBACK_RECIPIENT_EMAIL = ""
-        const val CURRENT_APP_VERSION_TAG = "v1.3.5"
+        const val CURRENT_APP_VERSION_TAG = "v1.3.6"
 
         fun extractSemanticVersionToken(raw: String): String? {
             // Matches version numbers like "v1.2", "1.2", "1.2.1", or "ZephyrWeather.1.2.apk"

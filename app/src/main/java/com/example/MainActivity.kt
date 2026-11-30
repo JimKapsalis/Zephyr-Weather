@@ -238,17 +238,18 @@ fun ZephyrWeatherApp(
             } else {
                 viewModel.onNotificationPermissionGranted(context)
             }
-        } else if (pendingTestAlertAfterNotifPermission) {
-            pendingTestAlertAfterNotifPermission = false
-            // Still update in-app alert cards and open system notification settings if blocked
-            viewModel.triggerLiveSevereWeatherAlertTest(context)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                runCatching {
-                    val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else {
+            viewModel.onNotificationPermissionDenied()
+            if (pendingTestAlertAfterNotifPermission) {
+                pendingTestAlertAfterNotifPermission = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    runCatching {
+                        val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(settingsIntent)
                     }
-                    context.startActivity(settingsIntent)
                 }
             }
         }
@@ -339,7 +340,7 @@ fun ZephyrWeatherApp(
                 )
                 locationPermissionLauncher.launch(perms)
             }.onFailure {
-                viewModel.detectGpsLocation(context)
+                viewModel.onLocationPermissionDenied()
             }
         }
     }
@@ -373,6 +374,28 @@ fun ZephyrWeatherApp(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> viewModel.onAppForegroundChanged(true)
+                Lifecycle.Event.ON_RESUME -> {
+                    val hasFine = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    val hasCoarse = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    val hasNotif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                    } else {
+                        true
+                    }
+                    viewModel.updatePermissions(
+                        locationGranted = hasFine || hasCoarse,
+                        notificationGranted = hasNotif
+                    )
+                }
                 Lifecycle.Event.ON_STOP -> viewModel.onAppForegroundChanged(false)
                 else -> {}
             }
@@ -519,8 +542,8 @@ fun ZephyrWeatherApp(
                             // Location Setup / Search Quick Button
                             Surface(
                                 shape = CircleShape,
-                                color = EmeraldBreeze.copy(alpha = 0.20f),
-                                border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.55f)),
+                                color = Color.White.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                                 modifier = Modifier
                                     .padding(end = 6.dp)
                                     .size(34.dp)
@@ -532,7 +555,7 @@ fun ZephyrWeatherApp(
                                     Icon(
                                         imageVector = WeatherIcons.MyLocation,
                                         contentDescription = "Setup Location",
-                                        tint = EmeraldBreeze,
+                                        tint = if (state.isLocationPermissionGranted) EmeraldBreeze else CyanGlow,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -540,8 +563,8 @@ fun ZephyrWeatherApp(
                             // Language Quick Toggle Pill (EN / ΕΛ)
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = Color.White.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                color = Color.White.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                                 modifier = Modifier
                                     .padding(end = 6.dp)
                                     .clip(RoundedCornerShape(50))
@@ -560,8 +583,8 @@ fun ZephyrWeatherApp(
                             // Unit Toggle Pill Button (°C / °F)
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = AmberSol.copy(alpha = 0.22f),
-                                border = BorderStroke(1.dp, AmberSol.copy(alpha = 0.55f)),
+                                color = Color.White.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                                 modifier = Modifier
                                     .padding(end = 8.dp)
                                     .clip(RoundedCornerShape(50))
@@ -572,7 +595,7 @@ fun ZephyrWeatherApp(
                                     text = if (state.units.useFahrenheit) "°F" else "°C",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = AmberSol,
+                                    color = Color.White,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                 )
                             }
@@ -610,6 +633,7 @@ fun ZephyrWeatherApp(
                             LocationSetupSearchingScreen(
                                 language = state.language,
                                 isLocatingGps = state.isLocatingGps,
+                                isLocationPermissionGranted = state.isLocationPermissionGranted,
                                 searchQuery = state.searchQuery,
                                 searchResults = state.searchResults,
                                 isSearching = state.isSearching,
@@ -682,6 +706,7 @@ fun ZephyrWeatherApp(
                                                 LocationSetupSearchingScreen(
                                                     language = state.language,
                                                     isLocatingGps = state.isLocatingGps,
+                                                    isLocationPermissionGranted = state.isLocationPermissionGranted,
                                                     searchQuery = state.searchQuery,
                                                     searchResults = state.searchResults,
                                                     isSearching = state.isSearching,
@@ -780,6 +805,7 @@ fun ZephyrWeatherApp(
                                         LocationSetupSearchingScreen(
                                             language = state.language,
                                             isLocatingGps = state.isLocatingGps,
+                                            isLocationPermissionGranted = state.isLocationPermissionGranted,
                                             searchQuery = state.searchQuery,
                                             searchResults = state.searchResults,
                                             isSearching = state.isSearching,
@@ -827,6 +853,9 @@ fun ZephyrWeatherApp(
                                 language = state.language,
                                 emyAlertsEnabled = state.emyAlertsEnabled,
                                 rainAlertsEnabled = state.rainAlertsEnabled,
+                                isLocationPermissionGranted = state.isLocationPermissionGranted,
+                                isNotificationPermissionGranted = state.isNotificationPermissionGranted,
+                                onNotificationPermissionDenied = { viewModel.onNotificationPermissionDenied() },
                                 onSelectLanguage = { viewModel.setAppLanguage(it) },
                                 onSelectProvider = { viewModel.setWeatherProvider(it) },
                                 onSelectTheme = { viewModel.setAppTheme(it) },
@@ -1040,17 +1069,8 @@ fun ZephyrBottomNavBar(
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = Color(0xFF0A192E).copy(alpha = 0.86f),
-            border = BorderStroke(
-                width = 1.1.dp,
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        CyanZephyr.copy(alpha = 0.45f),
-                        Color.White.copy(alpha = 0.25f),
-                        AmberSol.copy(alpha = 0.40f)
-                    )
-                )
-            ),
+            color = Color(0xFF0A1628).copy(alpha = 0.88f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
             shadowElevation = 0.dp,
             tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
@@ -1068,12 +1088,12 @@ fun ZephyrBottomNavBar(
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = if (isSelected) {
-                            Color(0xFF1A355B).copy(alpha = 0.85f)
+                            Color.White.copy(alpha = 0.12f)
                         } else {
                             Color.Transparent
                         },
                         border = if (isSelected) {
-                            BorderStroke(1.1.dp, AmberSol.copy(alpha = 0.65f))
+                            BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
                         } else {
                             null
                         },
@@ -1128,6 +1148,7 @@ private data class NavigationItemData(
 fun LocationSetupSearchingScreen(
     language: AppLanguage,
     isLocatingGps: Boolean,
+    isLocationPermissionGranted: Boolean = false,
     searchQuery: String,
     searchResults: List<SavedCityEntity>,
     isSearching: Boolean,
@@ -1205,31 +1226,21 @@ fun LocationSetupSearchingScreen(
         // 1. Atmospheric Hero Onboarding Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(30.dp),
+            shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(
-                containerColor = Color(0xFF0E223A).copy(alpha = 0.48f)
+                containerColor = Color(0xFF0C1829).copy(alpha = 0.66f)
             ),
-            border = BorderStroke(
-                width = 1.2.dp,
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.35f),
-                        CyanZephyr.copy(alpha = 0.55f),
-                        EmeraldBreeze.copy(alpha = 0.45f),
-                        AmberSol.copy(alpha = 0.45f)
-                    )
-                )
-            )
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Image(
                     painter = painterResource(id = R.drawable.img_atmosphere_hero),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    alpha = 0.25f,
+                    alpha = 0.22f,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(30.dp))
+                        .clip(RoundedCornerShape(28.dp))
                 )
                 Box(
                     modifier = Modifier
@@ -1237,9 +1248,9 @@ fun LocationSetupSearchingScreen(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.10f),
-                                    Color(0xFF0E294B).copy(alpha = 0.36f),
-                                    Color(0xFF081426).copy(alpha = 0.58f)
+                                    Color.White.copy(alpha = 0.06f),
+                                    Color(0xFF0E294B).copy(alpha = 0.34f),
+                                    Color(0xFF081426).copy(alpha = 0.62f)
                                 )
                             )
                         )
@@ -1254,7 +1265,7 @@ fun LocationSetupSearchingScreen(
                 ) {
                     // Animated Radar / Weather Beacon
                     Box(
-                        modifier = Modifier.size(96.dp),
+                        modifier = Modifier.size(92.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1262,11 +1273,11 @@ fun LocationSetupSearchingScreen(
                             val r1 = maxR * (0.38f + 0.62f * pulseProgress)
                             val r2 = maxR * (0.38f + 0.62f * ((pulseProgress + 0.5f) % 1f))
                             drawCircle(
-                                color = CyanZephyr.copy(alpha = (1f - pulseProgress) * 0.42f),
+                                color = CyanZephyr.copy(alpha = (1f - pulseProgress) * 0.35f),
                                 radius = r1
                             )
                             drawCircle(
-                                color = EmeraldBreeze.copy(alpha = (1f - ((pulseProgress + 0.5f) % 1f)) * 0.38f),
+                                color = EmeraldBreeze.copy(alpha = (1f - ((pulseProgress + 0.5f) % 1f)) * 0.30f),
                                 radius = r2
                             )
                             drawCircle(
@@ -1277,7 +1288,7 @@ fun LocationSetupSearchingScreen(
                         Surface(
                             shape = CircleShape,
                             color = Color(0xFF14355B),
-                            border = BorderStroke(1.5.dp, CyanGlow),
+                            border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.28f)),
                             modifier = Modifier.size(50.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -1293,18 +1304,37 @@ fun LocationSetupSearchingScreen(
 
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = CyanZephyr.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.40f))
+                        color = if (isLocationPermissionGranted) {
+                            EmeraldBreeze.copy(alpha = 0.16f)
+                        } else {
+                            AmberSol.copy(alpha = 0.16f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (isLocationPermissionGranted) {
+                                EmeraldBreeze.copy(alpha = 0.45f)
+                            } else {
+                                AmberSol.copy(alpha = 0.45f)
+                            }
+                        )
                     ) {
                         Text(
                             text = if (isGreek) {
-                                "ΖΩΝΤΑΝΟΣ ΚΑΙΡΟΣ • ΠΟΛΕΙΣ, ΧΩΡΙΑ & ΥΨΟΜΕΤΡΟ"
+                                if (isLocationPermissionGranted) {
+                                    "ΑΔΕΙΑ ΤΟΠΟΘΕΣΙΑΣ GPS: ΕΝΕΡΓΗ"
+                                } else {
+                                    "ΑΠΑΙΤΕΙΤΑΙ ΑΔΕΙΑ ΤΟΠΟΘΕΣΙΑΣ GPS"
+                                }
                             } else {
-                                "LIVE WEATHER • CITIES, VILLAGES & ELEVATION"
+                                if (isLocationPermissionGranted) {
+                                    "GPS LOCATION PERMISSION: GRANTED"
+                                } else {
+                                    "GPS LOCATION PERMISSION REQUIRED"
+                                }
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = CyanGlow,
+                            color = if (isLocationPermissionGranted) EmeraldBreeze else AmberSol,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }

@@ -78,6 +78,9 @@ fun SettingsTabScreen(
     language: AppLanguage = AppLanguage.ENGLISH,
     emyAlertsEnabled: Boolean,
     rainAlertsEnabled: Boolean,
+    isLocationPermissionGranted: Boolean = false,
+    isNotificationPermissionGranted: Boolean = false,
+    onNotificationPermissionDenied: () -> Unit = {},
     onSelectLanguage: (AppLanguage) -> Unit = {},
     onSelectProvider: (WeatherProvider) -> Unit,
     onSelectTheme: (AppThemeSetting) -> Unit,
@@ -93,10 +96,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.3.5 (Build 14)",
+    appVersionLabel: String = "v1.3.6 (Build 14)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.3.5",
+    latestReleaseTag: String = "v1.3.6",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
@@ -109,20 +112,32 @@ fun SettingsTabScreen(
     val context = LocalContext.current
     val isGreek = language == AppLanguage.GREEK
 
-    var hasNotificationPermission by remember {
+    var hasNotificationPermission by remember(isNotificationPermissionGranted) {
         mutableStateOf(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                isNotificationPermissionGranted ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             } else {
                 true
             }
         )
     }
+    var pendingAlertToggleAfterPermission by remember { mutableStateOf<String?>(null) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasNotificationPermission = granted
+        val pending = pendingAlertToggleAfterPermission
+        pendingAlertToggleAfterPermission = null
+        if (granted) {
+            when (pending) {
+                "emy" -> if (!emyAlertsEnabled) onToggleEmyAlerts()
+                "rain" -> if (!rainAlertsEnabled) onToggleRainAlerts()
+            }
+        } else {
+            onNotificationPermissionDenied()
+        }
     }
 
     LazyColumn(
@@ -132,73 +147,18 @@ fun SettingsTabScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Intro Summary Text & Live APK Downloads Banner
+        // Intro Summary Text
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = if (isGreek) {
-                        "Ενημερώσεις εφαρμογής, γλώσσα (EN / ΕΛ), μονάδες θερμοκρασίας (°C / °F) και μοντέλα πρόγνωσης."
-                    } else {
-                        "App updates, language (EN / GR), temperature units (°C / °F), and forecast models."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.78f),
-                    modifier = Modifier.padding(horizontal = 2.dp)
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color(0xFF102238).copy(alpha = 0.56f),
-                    border = BorderStroke(1.2.dp, CyanZephyr.copy(alpha = 0.45f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .clickable { onOpenGitHubReleaseDownload(true) }
-                        .testTag("settings_top_downloads_banner")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Zephyr Weather $appVersionLabel",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = if (isGreek) {
-                                    "GitHub Release $latestReleaseTag • $totalApkDownloads Συνολικές Λήψεις APK"
-                                } else {
-                                    "GitHub Release $latestReleaseTag • $totalApkDownloads Total APK Downloads"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = CyanGlow
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = EmeraldBreeze.copy(alpha = 0.22f),
-                            border = BorderStroke(1.dp, EmeraldBreeze)
-                        ) {
-                            Text(
-                                text = if (isGreek) "⬇ Λήψη APK" else "⬇ APK ($totalApkDownloads)",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = EmeraldBreeze,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            Text(
+                text = if (isGreek) {
+                    "Ενημερώσεις εφαρμογής, γλώσσα (EN / ΕΛ), μονάδες θερμοκρασίας (°C / °F) και μοντέλα πρόγνωσης."
+                } else {
+                    "App updates, language (EN / GR), temperature units (°C / °F), and forecast models."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.78f),
+                modifier = Modifier.padding(horizontal = 2.dp)
+            )
         }
 
         // Section 1: App Language / Γλώσσα
@@ -306,7 +266,7 @@ fun SettingsTabScreen(
                     colors = CardDefaults.cardColors(
                         containerColor = Color(0xFF102238).copy(alpha = 0.46f)
                     ),
-                    border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.45f))
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
                 ) {
                     Column(
                         modifier = Modifier
@@ -335,6 +295,17 @@ fun SettingsTabScreen(
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color.White.copy(alpha = 0.72f)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = if (isLocationPermissionGranted) {
+                                        if (isGreek) "Άδεια Τοποθεσίας GPS: Ενεργή" else "GPS Location Permission: Granted"
+                                    } else {
+                                        if (isGreek) "Άδεια Τοποθεσίας GPS: Δεν δόθηκε (Πατήστε GPS)" else "GPS Location Permission: Not Granted (Tap GPS)"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isLocationPermissionGranted) EmeraldBreeze else AmberSol
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
@@ -735,12 +706,14 @@ fun SettingsTabScreen(
                                 )
                             }
                             Switch(
-                                checked = emyAlertsEnabled,
-                                onCheckedChange = {
-                                    if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                checked = emyAlertsEnabled && hasNotificationPermission,
+                                onCheckedChange = { wantEnabled ->
+                                    if (wantEnabled && !hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        pendingAlertToggleAfterPermission = "emy"
                                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        onToggleEmyAlerts()
                                     }
-                                    onToggleEmyAlerts()
                                 },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
@@ -778,14 +751,27 @@ fun SettingsTabScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color.White.copy(alpha = 0.72f)
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = if (hasNotificationPermission) {
+                                        if (isGreek) "Άδεια Ειδοποιήσεων: Ενεργή" else "Notification Permission: Granted"
+                                    } else {
+                                        if (isGreek) "Άδεια Ειδοποιήσεων: Δεν δόθηκε" else "Notification Permission: Not Granted"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (hasNotificationPermission) EmeraldBreeze else AmberSol
+                                )
                             }
                             Switch(
-                                checked = rainAlertsEnabled,
-                                onCheckedChange = {
-                                    if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                checked = rainAlertsEnabled && hasNotificationPermission,
+                                onCheckedChange = { wantEnabled ->
+                                    if (wantEnabled && !hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        pendingAlertToggleAfterPermission = "rain"
                                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        onToggleRainAlerts()
                                     }
-                                    onToggleRainAlerts()
                                 },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
@@ -1030,14 +1016,14 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (matching Screenshot 3 & Screenshot_2026-11-28-16-26-41-349)
+        // Section 8: GitHub Releases App Updater (matching Screenshot 3 & Build 14)
         item {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = if (isGreek) {
-                "## 🌤️ Zephyr Weather v1.3.5 (Build 14) — Επίσημη Έκδοση\n\n" +
+                "## 🌤️ Zephyr Weather v1.3.6 (Build 14) — Επίσημη Έκδοση\n\n" +
                     "[![Total APK Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total)]"
             } else {
-                "## 🌤️ Zephyr Weather v1.3.5 (Build 14) — Official Release\n\n" +
+                "## 🌤️ Zephyr Weather v1.3.6 (Build 14) — Official Release\n\n" +
                     "[![Total APK Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total)]"
             }
 

@@ -657,14 +657,15 @@ class ExampleRobolectricTest {
 
     @Test
     fun `export debug apk and offline html installer to project root for zip download`() {
-        assertEquals("v1.3.5", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals("v1.3.5", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.3.5.apk"))
+        assertEquals("v1.3.6", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals("v1.3.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.3.6.apk"))
         assertEquals("v1.5", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.5 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5", "v1.3.5"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.apk", "v1.3.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.3.5", "v1.3.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.5.apk", "v1.3.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.3.5"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5", "v1.3.6"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.apk", "v1.3.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.3.6", "v1.3.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.6.apk", "v1.3.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.5.apk", "v1.3.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.3.6"))
 
         // Verify GPS Auto-Detected Larissa and Searched Larisa / Λάρισα are recognized as the same city (preventing duplicates)
         val gpsLarissa = SavedCityEntity(
@@ -703,20 +704,24 @@ class ExampleRobolectricTest {
 
         val rootDir = java.io.File("/app/applet").takeIf { it.exists() } ?: java.io.File("..").canonicalFile
         val assetsDir = java.io.File(rootDir, "public/assets")
+        val releasesDir = java.io.File(rootDir, "releases")
         assetsDir.mkdirs()
+        releasesDir.mkdirs()
 
-        // Always delete old APKs from root and public/assets
+        // Always delete old APKs from root, public/assets, and releases
         listOf(
             "ZephyrWeather.apk",
             "ZephyrWeather.1.apk",
             "ZephyrWeather.1.2.apk",
             "ZephyrWeather.1.3.apk",
             "ZephyrWeather.1.3.1.apk",
+            "ZephyrWeather.1.3.5.apk",
             "ZephyrWeather.1.4.1.apk",
             "ZephyrWeather.1.4.2.apk"
         ).forEach { oldName ->
             java.io.File(rootDir, oldName).delete()
             java.io.File(assetsDir, oldName).delete()
+            java.io.File(releasesDir, oldName).delete()
         }
 
         // Copy real Android app screenshots from public/assets/aistudio to public/assets
@@ -731,13 +736,17 @@ class ExampleRobolectricTest {
         val sourceApk = candidates.firstOrNull { it.exists() && it.length() > 100_000L }
         if (sourceApk != null) {
             val apkBytes = sourceApk.readBytes()
-            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.3.5.apk")
+            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.3.6.apk")
             rootApk.writeBytes(apkBytes)
             assertTrue(rootApk.exists() && rootApk.length() > 100_000L)
 
-            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.3.5.apk")
+            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.3.6.apk")
             assetsApk.writeBytes(apkBytes)
             assertTrue(assetsApk.exists() && assetsApk.length() > 100_000L)
+
+            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.3.6.apk")
+            releasesApk.writeBytes(apkBytes)
+            assertTrue(releasesApk.exists() && releasesApk.length() > 100_000L)
         }
     }
 

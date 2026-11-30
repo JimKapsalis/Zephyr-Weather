@@ -545,31 +545,6 @@ fun ForecastTabScreen(
                         .padding(horizontal = 16.dp)
                 )
             }
-
-
-
-            // 7. City / Village Elevation (Υψόμετρο) Card
-            item(key = "city_elevation_bottom_section") {
-                CityElevationBottomFooterCard(
-                    bundle = bundle,
-                    language = language,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                )
-            }
-
-            // 8. Bottom Clothing & Outdoor Activity Advisor Card
-            item(key = "clothing_outdoor_advisor_bottom_section") {
-                ClothingOutdoorActivityAdvisorCard(
-                    bundle = bundle,
-                    units = units,
-                    language = language,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                )
-            }
         }
     }
 }
@@ -844,16 +819,7 @@ fun CircularObservatoryDashboardCard(
         colors = CardDefaults.cardColors(
             containerColor = Color(0xFF102238).copy(alpha = 0.48f)
         ),
-        border = BorderStroke(
-            width = 1.dp,
-            brush = Brush.horizontalGradient(
-                colors = listOf(
-                    AmberSol.copy(alpha = 0.48f),
-                    Color.White.copy(alpha = 0.28f),
-                    CyanZephyr.copy(alpha = 0.36f)
-                )
-            )
-        )
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
     ) {
         Box(
             modifier = Modifier
@@ -1350,7 +1316,7 @@ fun CurrentWeatherHeroSection(
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
-                                        text = "$heroRainProb% • ${getRainWord(heroRainProb, language == AppLanguage.GREEK)}",
+                                        text = "$heroRainProb%",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = CyanGlow,
@@ -1618,7 +1584,6 @@ private fun HourlyPillItem(
     val rainPercent = if (item.weatherCode >= 51 && item.precipProbability == 0) 60 else item.precipProbability
     val showRainPercent = rainPercent > 0 || item.weatherCode >= 51
     val hourText = if (item.displayHour == "Now" && isGreek) "Τώρα" else item.displayHour
-    val conditionShortWord = getShortIconConditionWord(item.weatherCode, !isNightHour, isGreek)
 
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -1628,14 +1593,14 @@ private fun HourlyPillItem(
             color = if (isSelected) CyanZephyr else Color.White.copy(alpha = 0.12f)
         ),
         modifier = Modifier
-            .width(88.dp)
+            .width(78.dp)
             .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Text(
                 text = hourText,
@@ -1644,30 +1609,25 @@ private fun HourlyPillItem(
                 maxLines = 1,
                 softWrap = false
             )
-            AnimatedWeatherStatusIcon(
-                visualSpec = spec,
-                iconSize = 22.dp,
-                contentDescription = spec.localizedLabel(language)
-            )
-            Text(
-                text = conditionShortWord,
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (showRainPercent) {
-                Text(
-                    text = "$rainPercent% ${getRainWord(rainPercent, isGreek)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = CyanGlow,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                AnimatedWeatherStatusIcon(
+                    visualSpec = spec,
+                    iconSize = 20.dp,
+                    contentDescription = spec.localizedLabel(language)
                 )
+                if (showRainPercent) {
+                    Text(
+                        text = "$rainPercent%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CyanGlow,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
             Text(
                 text = units.formatTemp(item.tempC, includeUnit = false),
@@ -1692,7 +1652,6 @@ private fun DailyRangeRow(
     language: AppLanguage,
     onToggleExpand: () -> Unit
 ) {
-    val isGreek = language == AppLanguage.GREEK
     val spec = WmoWeatherMapper.resolve(day.weatherCode, isDay = true)
     val rainPercent = if (day.maxPrecipProb > 0) {
         day.maxPrecipProb
@@ -1702,7 +1661,6 @@ private fun DailyRangeRow(
         0
     }
     val showRainPercent = rainPercent >= 10 || day.weatherCode >= 51
-    val conditionShortWord = getShortIconConditionWord(day.weatherCode, true, isGreek)
     val localizedDay = localizeDayLabel(day.dayLabel, language)
 
     Column(
@@ -1735,7 +1693,7 @@ private fun DailyRangeRow(
             }
 
             Row(
-                modifier = Modifier.width(104.dp),
+                modifier = Modifier.width(86.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -1744,27 +1702,15 @@ private fun DailyRangeRow(
                     iconSize = 22.dp,
                     contentDescription = spec.localizedLabel(language)
                 )
-                Column {
+                if (showRainPercent) {
                     Text(
-                        text = conditionShortWord,
+                        text = "$rainPercent%",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = 0.90f),
-                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CyanGlow,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = false
                     )
-                    if (showRainPercent) {
-                        Text(
-                            text = "$rainPercent% ${getDailyRainWord(rainPercent, isGreek)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = CyanGlow,
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
             }
 
@@ -2206,413 +2152,3 @@ private fun uvCategoryDescription(uv: Double, language: AppLanguage): String =
             else -> "Very High UV • Avoid direct sun"
         }
     }
-
-@Composable
-private fun CityElevationBottomFooterCard(
-    bundle: CityWeatherBundle,
-    language: AppLanguage,
-    modifier: Modifier = Modifier
-) {
-    val isGreek = language == AppLanguage.GREEK
-    val elevMeters = bundle.elevationMeters.coerceAtLeast(1.0).roundToInt()
-    val terrainZoneLabel = when {
-        elevMeters >= 1100 -> if (isGreek) "Αλπική / Υψηλή Ορεινή Ζώνη" else "Alpine / High Mountain Zone"
-        elevMeters >= 600 -> if (isGreek) "Ορεινή Ζώνη" else "Mountainous Zone"
-        elevMeters >= 250 -> if (isGreek) "Ημιορεινή Ζώνη" else "Semi-Mountainous Zone"
-        else -> if (isGreek) "Πεδινή / Παραθαλάσσια Ζώνη" else "Lowland / Coastal Zone"
-    }
-    val regionLabel = listOf(bundle.regionName, bundle.countryName)
-        .filter { it.isNotBlank() }
-        .distinct()
-        .joinToString(", ")
-
-    Card(
-        modifier = modifier.testTag("city_elevation_bottom_card"),
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0E2036).copy(alpha = 0.48f)
-        ),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = CyanZephyr.copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.45f)),
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = WeatherIcons.LocationOn,
-                            contentDescription = if (isGreek) "Υψόμετρο" else "Elevation",
-                            tint = CyanGlow,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isGreek) {
-                            "ΥΨΟΜΕΤΡΟ ΤΟΠΟΘΕΣΙΑΣ • ${bundle.cityName}"
-                        } else {
-                            "LOCATION ELEVATION • ${bundle.cityName}"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = CyanGlow,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = if (regionLabel.isNotBlank()) "$terrainZoneLabel • $regionLabel" else terrainZoneLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.74f),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = EmeraldBreeze.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.45f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "$elevMeters m",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Text(
-                        text = if (isGreek) "Υψόμετρο" else "Altitude",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = EmeraldBreeze,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ClothingOutdoorActivityAdvisorCard(
-    bundle: CityWeatherBundle,
-    units: WeatherUnits,
-    language: AppLanguage,
-    modifier: Modifier = Modifier
-) {
-    val isGreek = language == AppLanguage.GREEK
-    val feelsC = bundle.current.feelsLikeC
-    val windKmh = bundle.current.windSpeedKmh
-    val uv = bundle.current.uvIndex
-    val aqi = bundle.airQuality.europeanAqi
-
-    // Evaluate rain probability over the next 6 hours
-    val next6hPeakRainProb = remember(bundle.hourly) {
-        bundle.hourly.take(6).maxOfOrNull { it.precipProbability } ?: 0
-    }
-    val isCurrentlyRaining = bundle.current.weatherCode in setOf(51, 53, 55, 61, 63, 65, 67, 80, 81, 82, 95, 96, 99) ||
-        bundle.current.precipitationMm >= 0.4
-
-    // 1. Outfit Recommendation
-    val outfitTitle = when {
-        feelsC <= 3.0 -> if (isGreek) "Βαρύ Χειμερινό Μπουφάν & Γάντια" else "Heavy Winter Coat & Thermal Layers"
-        feelsC <= 11.0 -> if (isGreek) "Ζεστό Μπουφάν ή Παλτό" else "Warm Jacket or Insulated Coat"
-        feelsC <= 17.5 -> if (isGreek) "Ελαφρύ Μπουφάν ή Φούτερ" else "Light Jacket or Hoodie"
-        feelsC <= 24.5 -> if (isGreek) "Άνετο T-Shirt / Ελαφρύ Πουκάμισο" else "Breathable T-Shirt & Light Layers"
-        else -> if (isGreek) "Καλοκαιρινά Δροσερά Ρούχα" else "Light Summer Breathable Clothing"
-    }
-
-    // 2. Umbrella / Rain Gear Badge
-    val umbrellaAdvice = when {
-        isCurrentlyRaining || next6hPeakRainProb >= 65 -> if (isGreek) "Απαραίτητη Ομπρέλα ($next6hPeakRainProb%)" else "Bring Umbrella ($next6hPeakRainProb%)"
-        next6hPeakRainProb >= 35 -> if (isGreek) "Πιθανή Ψιχάλα • Αδιάβροχο" else "Light Rain Chance • Pack Shell"
-        else -> if (isGreek) "Δεν Χρειάζεται Ομπρέλα" else "No Umbrella Needed"
-    }
-
-    // 3. UV & Wind Protection Badge
-    val uvProtectionAdvice = when {
-        uv >= 6.0 -> if (isGreek) "Γυαλιά Ηλίου & Αντηλιακό SPF 50" else "Sunglasses & SPF 50 Sunscreen"
-        uv >= 3.0 -> if (isGreek) "Γυαλιά Ηλίου & SPF 30" else "UV Sunglasses & SPF 30"
-        windKmh >= 32.0 -> if (isGreek) "Αντιανεμικό (${units.formatWind(windKmh)})" else "Windbreaker (${units.formatWind(windKmh)})"
-        else -> if (isGreek) "Χαμηλό UV • Άνετες Συνθήκες" else "Low UV • Comfortable Outdoors"
-    }
-
-    // 4. Find Best Outdoor Running / Walking Hour in the next 12 hours
-    val bestOutdoorHour = remember(bundle.hourly) {
-        bundle.hourly.take(12).minByOrNull { h ->
-            val tempPenalty = kotlin.math.abs(h.feelsLikeC - 18.5) * 2.2
-            val rainPenalty = h.precipProbability * 1.4
-            val windPenalty = (h.windSpeedKmh - 18.0).coerceAtLeast(0.0) * 1.1
-            tempPenalty + rainPenalty + windPenalty
-        }
-    }
-
-    val bestActivityWindowText = remember(bestOutdoorHour, units, isGreek) {
-        if (bestOutdoorHour != null) {
-            val hLabel = if (bestOutdoorHour.displayHour == "Now" && isGreek) "Τώρα" else bestOutdoorHour.displayHour
-            "$hLabel (${units.formatTemp(bestOutdoorHour.tempC)})"
-        } else {
-            if (isGreek) "Τώρα" else "Now"
-        }
-    }
-
-    val outdoorScorePct = remember(feelsC, next6hPeakRainProb, windKmh, aqi) {
-        val tempScore = (100.0 - kotlin.math.abs(feelsC - 19.0) * 2.8).coerceIn(25.0, 100.0)
-        val rainFactor = (1.0 - (next6hPeakRainProb / 145.0)).coerceIn(0.25, 1.0)
-        val windFactor = (1.0 - ((windKmh - 22.0).coerceAtLeast(0.0) / 85.0)).coerceIn(0.45, 1.0)
-        val aqiFactor = (1.0 - ((aqi - 40).coerceAtLeast(0) / 220.0)).coerceIn(0.50, 1.0)
-        (tempScore * rainFactor * windFactor * aqiFactor).roundToInt().coerceIn(18, 99)
-    }
-
-    Card(
-        modifier = modifier.testTag("clothing_outdoor_advisor_card"),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0E2138).copy(alpha = 0.50f)
-        ),
-        border = BorderStroke(
-            width = 1.dp,
-            brush = Brush.horizontalGradient(
-                colors = listOf(
-                    EmeraldBreeze.copy(alpha = 0.45f),
-                    Color.White.copy(alpha = 0.25f),
-                    AmberSol.copy(alpha = 0.40f)
-                )
-            )
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = EmeraldBreeze.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.48f)),
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = WeatherIcons.WbSunny,
-                                contentDescription = null,
-                                tint = Color.Unspecified,
-                                modifier = Modifier.size(23.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isGreek) {
-                                "ΣΥΜΒΟΥΛΟΣ ΕΝΔΥΣΗΣ & ΕΞΩΤΕΡΙΚΩΝ ΔΡΑΣΤΗΡΙΟΤΗΤΩΝ"
-                            } else {
-                                "CLOTHING & OUTDOOR ACTIVITY ADVISOR"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = EmeraldBreeze,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = outfitTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = EmeraldBreeze.copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.45f))
-                ) {
-                    Text(
-                        text = if (isGreek) "Άνεση $outdoorScorePct%" else "Comfort $outdoorScorePct%",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-
-            // 3 Quick Glass Advisor Badges: Umbrella, UV/Wind Gear, Best Walk/Run Hour
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.White.copy(alpha = 0.06f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (isGreek) "ΟΜΠΡΕΛΑ" else "UMBRELLA",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.65f),
-                            maxLines = 1
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = umbrellaAdvice,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isCurrentlyRaining || next6hPeakRainProb >= 55) CyanGlow else Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.White.copy(alpha = 0.06f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (isGreek) "ΠΡΟΣΤΑΣΙΑ" else "UV & WIND",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.65f),
-                            maxLines = 1
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = uvProtectionAdvice,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = AmberSol,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.White.copy(alpha = 0.06f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (isGreek) "ΙΔΑΝΙΚΗ ΩΡΑ ΕΞΩ" else "BEST OUTDOOR HR",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.65f),
-                            maxLines = 1
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = bestActivityWindowText,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = EmeraldBreeze,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("best_outdoor_hour_value")
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun getShortIconConditionWord(code: Int, isDay: Boolean, isGreek: Boolean): String {
-    return when (code) {
-        0, 1 -> if (isDay) {
-            if (isGreek) "Ήλιος" else "Sun"
-        } else {
-            if (isGreek) "Φεγγάρι" else "Clear"
-        }
-        2 -> if (isDay) {
-            if (isGreek) "Ήλιος & Σύννεφα" else "Cloud & Sun"
-        } else {
-            if (isGreek) "Σύννεφα" else "Clouds"
-        }
-        3 -> if (isGreek) "Συννεφιά" else "Cloudy"
-        45, 48 -> if (isGreek) "Ομίχλη" else "Fog"
-        in 51..55 -> if (isGreek) "Ψιχάλες" else "Drizzle"
-        56, 57, 66, 67 -> if (isGreek) "Χιονόνερο" else "Sleet"
-        in 61..65, in 80..82 -> if (isGreek) "Βροχή" else "Rain"
-        in 71..77, 85, 86 -> if (isGreek) "Χιόνι" else "Snow"
-        95, 96, 99 -> if (isGreek) "Καταιγίδα" else "Storm"
-        else -> if (isGreek) "Ήλιος & Σύννεφα" else "Cloud & Sun"
-    }
-}
-
-private fun getRainWord(prob: Int, isGreek: Boolean): String {
-    return when {
-        prob >= 80 -> if (isGreek) "Έντονη βροχή" else "Heavy rain"
-        prob >= 50 -> if (isGreek) "Αναμένεται βροχή" else "Rain likely"
-        prob >= 25 -> if (isGreek) "Πιθανότητα βροχής" else "Chance of showers"
-        prob > 0 -> if (isGreek) "Τοπικές ψεκάδες" else "Light chance"
-        else -> if (isGreek) "Ξηρό" else "Dry"
-    }
-}
-
-private fun getDailyRainWord(prob: Int, isGreek: Boolean): String {
-    return when {
-        prob >= 80 -> if (isGreek) "Καταιγίδες" else "Storms"
-        prob >= 50 -> if (isGreek) "Βροχή" else "Rain"
-        prob >= 25 -> if (isGreek) "Όμβροι" else "Showers"
-        prob > 0 -> if (isGreek) "Ψεκάδες" else "Light"
-        else -> if (isGreek) "Αίθριος" else "Clear"
-    }
-}
-
-
