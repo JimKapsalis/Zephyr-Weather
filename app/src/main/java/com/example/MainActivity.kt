@@ -542,8 +542,8 @@ fun ZephyrWeatherApp(
                             // Location Setup / Search Quick Button
                             Surface(
                                 shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.10f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                                color = EmeraldBreeze.copy(alpha = 0.22f),
+                                border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.55f)),
                                 modifier = Modifier
                                     .padding(end = 6.dp)
                                     .size(34.dp)
@@ -555,7 +555,7 @@ fun ZephyrWeatherApp(
                                     Icon(
                                         imageVector = WeatherIcons.MyLocation,
                                         contentDescription = "Setup Location",
-                                        tint = if (state.isLocationPermissionGranted) EmeraldBreeze else CyanGlow,
+                                        tint = EmeraldBreeze,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -563,8 +563,8 @@ fun ZephyrWeatherApp(
                             // Language Quick Toggle Pill (EN / ΕΛ)
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = Color.White.copy(alpha = 0.10f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                                color = CyanZephyr.copy(alpha = 0.22f),
+                                border = BorderStroke(1.dp, CyanGlow.copy(alpha = 0.48f)),
                                 modifier = Modifier
                                     .padding(end = 6.dp)
                                     .clip(RoundedCornerShape(50))
@@ -583,8 +583,8 @@ fun ZephyrWeatherApp(
                             // Unit Toggle Pill Button (°C / °F)
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = Color.White.copy(alpha = 0.10f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                                color = Color.White.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, AmberSol.copy(alpha = 0.55f)),
                                 modifier = Modifier
                                     .padding(end = 8.dp)
                                     .clip(RoundedCornerShape(50))
@@ -595,7 +595,7 @@ fun ZephyrWeatherApp(
                                     text = if (state.units.useFahrenheit) "°F" else "°C",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
+                                    color = AmberSol,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                 )
                             }
@@ -1069,8 +1069,16 @@ fun ZephyrBottomNavBar(
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = Color(0xFF0A1628).copy(alpha = 0.88f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+            color = Color(0xFF0A182B).copy(alpha = 0.62f),
+            border = BorderStroke(
+                width = 1.1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        AmberSol.copy(alpha = 0.55f),
+                        CyanGlow.copy(alpha = 0.45f)
+                    )
+                )
+            ),
             shadowElevation = 0.dp,
             tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
@@ -1084,16 +1092,30 @@ fun ZephyrBottomNavBar(
             ) {
                 items.forEach { item ->
                     val isSelected = activeTab == item.tab
+                    val activeIndicatorBrush = when (item.tab) {
+                        WeatherNavTab.FORECAST -> Brush.horizontalGradient(listOf(AmberSol, CyanGlow))
+                        WeatherNavTab.RADAR -> Brush.horizontalGradient(listOf(CyanGlow, EmeraldBreeze))
+                        WeatherNavTab.CITIES -> Brush.horizontalGradient(listOf(EmeraldBreeze, AmberSol))
+                        WeatherNavTab.SETTINGS -> Brush.horizontalGradient(listOf(CyanGlow, AmberSol))
+                    }
 
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(22.dp),
                         color = if (isSelected) {
-                            Color.White.copy(alpha = 0.12f)
+                            Color.White.copy(alpha = 0.14f)
                         } else {
                             Color.Transparent
                         },
                         border = if (isSelected) {
-                            BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                            BorderStroke(
+                                width = 1.1.dp,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        AmberSol.copy(alpha = 0.72f),
+                                        CyanGlow.copy(alpha = 0.62f)
+                                    )
+                                )
+                            )
                         } else {
                             null
                         },
@@ -1101,7 +1123,7 @@ fun ZephyrBottomNavBar(
                         tonalElevation = 0.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(22.dp))
                             .clickable { onSelectTab(item.tab) }
                             .testTag(item.tag)
                     ) {
@@ -1121,11 +1143,21 @@ fun ZephyrBottomNavBar(
                                 text = item.label,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.72f),
+                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.80f),
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (isSelected) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .width(20.dp)
+                                        .height(3.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(activeIndicatorBrush)
+                                )
+                            }
                         }
                     }
                 }

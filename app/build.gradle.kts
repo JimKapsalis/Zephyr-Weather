@@ -171,3 +171,27 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
 }
+
+tasks.matching { it.name == "assembleDebug" || it.name == "packageDebug" }.configureEach {
+  doLast {
+    val apkCandidates = listOf(
+      file("${layout.buildDirectory.get().asFile}/outputs/apk/debug/app-debug.apk"),
+      file("${rootDir}/app/build/outputs/apk/debug/app-debug.apk"),
+      file("${rootDir}/.build-outputs/app-debug.apk")
+    )
+    val builtApk = apkCandidates.firstOrNull { it.exists() && it.length() > 100_000L }
+    if (builtApk != null) {
+      val releasesDir = file("${rootDir}/releases").apply { mkdirs() }
+      val assetsDir = file("${rootDir}/public/assets").apply { mkdirs() }
+      builtApk.copyTo(file("${rootDir}/ZephyrWeather.1.3.6.apk"), overwrite = true)
+      builtApk.copyTo(file("${releasesDir}/ZephyrWeather.1.3.6.apk"), overwrite = true)
+      builtApk.copyTo(file("${assetsDir}/ZephyrWeather.1.3.6.apk"), overwrite = true)
+    }
+    val launcherPng = file("${rootDir}/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png")
+    if (launcherPng.exists()) {
+      val assetsDir = file("${rootDir}/public/assets").apply { mkdirs() }
+      launcherPng.copyTo(file("${assetsDir}/app_icon.png"), overwrite = true)
+    }
+  }
+}
+

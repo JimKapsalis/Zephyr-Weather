@@ -819,7 +819,16 @@ fun CircularObservatoryDashboardCard(
         colors = CardDefaults.cardColors(
             containerColor = Color(0xFF102238).copy(alpha = 0.48f)
         ),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+        border = BorderStroke(
+            width = 1.1.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    AmberSol.copy(alpha = 0.50f),
+                    Color(0xFFEC4899).copy(alpha = 0.40f),
+                    CyanGlow.copy(alpha = 0.35f)
+                )
+            )
+        )
     ) {
         Box(
             modifier = Modifier
@@ -2070,47 +2079,29 @@ private fun QuickMetricBentoCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0E223A).copy(alpha = 0.82f)
+            containerColor = Color(0xFF102238).copy(alpha = 0.46f)
         ),
-        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.55f))
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            accent.copy(alpha = 0.22f),
-                            Color(0xFF0A192F).copy(alpha = 0.65f)
-                        )
-                    )
-                )
                 .padding(16.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = accent.copy(alpha = 0.25f),
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.60f)),
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = title,
-                            tint = accent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = accent,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.72f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2119,7 +2110,7 @@ private fun QuickMetricBentoCard(
             Text(
                 text = primaryValue,
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -2128,7 +2119,7 @@ private fun QuickMetricBentoCard(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.85f),
+                color = Color.White.copy(alpha = 0.70f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
