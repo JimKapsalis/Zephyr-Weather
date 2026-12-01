@@ -1280,7 +1280,10 @@ class WeatherViewModel(
             }
 
             val currentLang = _uiState.value.language
-            val resolvedTag = remoteTag ?: CURRENT_APP_VERSION_TAG
+            val isRemoteSameOrNewer = remoteTag != null && (
+                hasNewerRelease || remoteTag.equals(CURRENT_APP_VERSION_TAG, ignoreCase = true)
+            )
+            val resolvedTag = if (isRemoteSameOrNewer) remoteTag!! else CURRENT_APP_VERSION_TAG
             val doneStatus = if (hasNewerRelease) {
                 if (currentLang == AppLanguage.GREEK) {
                     "🚀 Νέα έκδοση διαθέσιμη στο GitHub Releases: $resolvedTag ($resolvedTotalDownloads λήψεις)! Πατήστε «Λήψη Τελευταίου APK»."
@@ -1304,7 +1307,7 @@ class WeatherViewModel(
                         ?: "https://github.com/${state.githubRepoSlug}/releases/latest/download/ZephyrWeather.1.3.6.apk",
                     latestReleasePageUrl = remotePageUrl
                         ?: "https://github.com/${state.githubRepoSlug}/releases/latest",
-                    latestReleaseNotes = remoteNotes,
+                    latestReleaseNotes = if (isRemoteSameOrNewer) remoteNotes else null,
                     isNewGitHubReleaseAvailable = hasNewerRelease,
                     totalApkDownloads = resolvedTotalDownloads,
                     animationTriggerKey = state.animationTriggerKey + 1

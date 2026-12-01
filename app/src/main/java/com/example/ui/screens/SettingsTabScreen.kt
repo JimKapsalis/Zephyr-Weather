@@ -1020,11 +1020,19 @@ fun SettingsTabScreen(
         item {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = if (isGreek) {
-                "## 🌤️ Zephyr Weather v1.3.6 (Build 14) — Επίσημη Έκδοση\n\n" +
-                    "[![Total APK Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total)]"
+                "## 🌤️ Zephyr Weather v1.3.6 (Build 14) — Επίσημη Έκδοση\n" +
+                    "• Εγγενής Λήψη APK (Android DownloadManager): Άμεση λήψη του ZephyrWeather.1.3.6.apk στον φάκελο Downloads με ειδοποίηση προόδου.\n" +
+                    "• Αυστηρός Έλεγχος Αδειών (GPS & Ειδοποιήσεις): Ζωντανός έλεγχος ON_RESUME ώστε η έξοδος χωρίς άδεια να μην εμφανίζει ψευδώς ενεργή τοποθεσία ή ειδοποιήσεις.\n" +
+                    "• Καθαρή Ένδειξη Πιθανότητας Βροχής (%): Εμφάνιση μόνο του ποσοστού βροχής (π.χ. 83%, 100%) δίπλα στα εικονίδια καιρού.\n" +
+                    "• Καθαρή Διάταξη Πρόγνωσης & Dark-Glass UI: Αφαίρεση περιττών καρτών κάτω από τη Δύση & Ηλιακό Ορίζοντα και καθαρά περιγράμματα 1.dp.\n" +
+                    "• 5 Μετεωρολογικά Μοντέλα: Multi-Model + Live Radar, ECMWF IFS 0.25°, DWD ICON, Météo-France AROME/ARPEGE, NOAA GFS + HRRR & UKMO."
             } else {
-                "## 🌤️ Zephyr Weather v1.3.6 (Build 14) — Official Release\n\n" +
-                    "[![Total APK Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total)]"
+                "## 🌤️ Zephyr Weather v1.3.6 (Build 14) — Official Release\n" +
+                    "• Native APK Downloader (Android DownloadManager): Direct download of ZephyrWeather.1.3.6.apk to Downloads with system progress notification.\n" +
+                    "• Strict Permission Verification (GPS & Notifications): Real-time ON_RESUME checks so dismissing permission dialogs never fakes active status.\n" +
+                    "• Clean Rain Probability Badges (%): Displays only pure rain percentages (e.g. 83%, 100%) next to weather icons.\n" +
+                    "• Streamlined Forecast Layout & Dark-Glass UI: Removed extra telemetry cards below Sunset & Solar Horizon and refined 1.dp glass borders.\n" +
+                    "• 5 NWP Forecast Models: Multi-Model + Live Radar, ECMWF IFS 0.25°, DWD ICON, Météo-France AROME/ARPEGE, NOAA GFS + HRRR & UKMO."
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1147,7 +1155,7 @@ fun SettingsTabScreen(
                                     text = latestReleaseNotes?.takeIf { it.isNotBlank() } ?: defaultChangelog,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.White.copy(alpha = 0.90f),
-                                    maxLines = 4,
+                                    maxLines = 16,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }

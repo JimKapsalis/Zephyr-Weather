@@ -73,13 +73,26 @@
 
 ---
 
-## 📋 Changelog — `v1.3.6 (Build 14)`
+## 📋 Full Changelog (`v1.3.6 • Build 14` & Release History)
 
-- **Updated version to `v1.3.6 (Build 14)`** (`versionCode = 14`, `versionName = "1.3.6"`, `ZephyrWeather.1.3.6.apk`) across Gradle, ViewModel, Settings Updater, GitHub Actions workflow, and `/releases/ZephyrWeather.1.3.6.apk`.
-- **Upgraded In-App APK Downloader**: Integrated Android `DownloadManager` with live GitHub Releases asset resolution so tapping *Download Latest APK* or *Tap to Download APK* reliably downloads the APK straight into the device's `Downloads` folder.
-- **Fixed Location & Notification Permission Flows**: Declining or exiting the system permission dialog no longer bypasses GPS permission via IP or marks notification switches as active without permission.
-- **Refined Dark-Glass Styling**: Replaced multi-colored gradient card borders with crisp 1.dp specular glass hairlines and removed all extra telemetry cards below the **Sunset & Solar Horizon** card.
-- **Authentic In-App Screenshots**: Embedded real Android device screenshots from `./public/assets/aistudio/` across the repository and release documentation.
+> Full release notes: [`CHANGELOG.md`](./CHANGELOG.md) • [`releases/RELEASE_NOTES_v1.3.6.md`](./releases/RELEASE_NOTES_v1.3.6.md)
+
+### `v1.3.6 (Build 14)` — Latest Official Release
+- **APK Asset Published in `releases/` & `public/assets/`**: Bundled `ZephyrWeather.1.3.6.apk` (`versionCode = 14`, `versionName = "1.3.6"`) inside [`releases/ZephyrWeather.1.3.6.apk`](./releases/ZephyrWeather.1.3.6.apk), [`public/assets/ZephyrWeather.1.3.6.apk`](./public/assets/ZephyrWeather.1.3.6.apk), and [`ZephyrWeather.1.3.6.apk`](./ZephyrWeather.1.3.6.apk).
+- **Working Native Android `DownloadManager` APK Downloader**: Tapping *Download Latest APK* or the *Release Changelog* card in Settings dynamically resolves the GitHub Releases `.apk` asset and downloads `ZephyrWeather.1.3.6.apk` directly into your device's `Downloads` folder with a system progress notification.
+- **Strict GPS & Notification Permission Verification (`ON_RESUME`)**: Declining or exiting the system permission dialog no longer bypasses GPS permission via IP fallback or turns notification switches ON without permission; live **Granted / Not Granted** badges display real-time permission status.
+- **Clean Rain Percentage Badges (`%`)**: Displays only the rain probability percentage (`83%`, `100%`, `17%`) next to weather icons across the Hero badge, 24-Hour Horizon pills, and 10-Day Forecast rows.
+- **Streamlined Forecast Layout & Refined Dark-Glass UI**: Replaced multi-colored gradient card borders with crisp `1.dp` specular glass hairlines and removed all extra telemetry cards below the **Sunset & Solar Horizon** card.
+- **Complete In-App & Repository Changelog + Real Screenshots**: Updated the in-app **Release Changelog (`v1.3.6`)** card in Settings and embedded authentic Android device screenshots from `./public/assets/aistudio/`.
+
+### `v1.3.5 (Build 13)`
+- Added 5-model NWP forecast engine selector (Multi-Model + Live Radar, ECMWF IFS 0.25°, DWD ICON, Météo-France AROME/ARPEGE, NOAA GFS + HRRR, and UK Met Office) and Saved Cities quick-switch pills.
+
+### `v1.3.1 (Build 12)`
+- Added live RainViewer + Open-Meteo Doppler precipitation radar with animated timeline playback (`-90m` to `+30m` nowcast), bilingual Greek/English toggle, and Greek elevation microclimate lapse-rate corrections.
+
+### `v1.2.0 (Build 8)` & `v1.0.0 (Build 1)`
+- Added interactive 24-Hour Horizon Bezier curve, 4-card Environmental Bento Grid, Sunset & Solar Horizon trajectory arc, Android Glance Home Screen Widgets, and Room offline cache.
 
 ---
 
