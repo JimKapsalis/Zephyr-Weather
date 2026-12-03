@@ -12,16 +12,19 @@ All notable changes to **Zephyr Weather** are documented in this file.
 - **Bundled Release Folder**: [`releases/ZephyrWeather.1.3.8.apk`](./releases/ZephyrWeather.1.3.8.apk)
 - **Root APK Bundle**: [`ZephyrWeather.1.3.8.apk`](./ZephyrWeather.1.3.8.apk)
 
-### ⚡ 60/120fps Smooth Scrolling & Rendering Overhaul
-- **Zero Per-Frame Skia Shader Allocations**: Replaced per-frame `Brush.radialGradient`, `Brush.verticalGradient`, `Brush.horizontalGradient`, and `floatArrayOf` allocations inside `drawRealisticVolumetricCloud`, `WeatherParticleSystem` (`CLOUDS`, `FOG`, `SNOW`, `SNOW_STORM`), and `AnimatedWeatherStatusIcon` with zero-allocation concentric layered primitives and pre-allocated constant arrays.
-- **GPU Offscreen Sky Caching**: Cached static sky gradients, photographic sky layers, celestial bodies, and 3-layer alpine horizons inside `WeatherSkyBackdrop` using `CompositingStrategy.Offscreen` so scrolling `LazyColumn` cards never re-rasterizes the full-screen sky.
-- **Memoized Glass Surfaces & Weather Specs**: Cached `RoundedCornerShape`, `BorderStroke`, and gradient `Brush` instances in `ZephyrGlassCard`, `ZephyrIconBadge`, and `ZephyrTelemetryBar`, plus memoized `WmoWeatherMapper.resolve(...)` inside hourly pills, 10-Day rows, and saved city cards.
+### 🔋 Zero-Lag Instant Open & Ultra-Low-Power Background Sync
+- **Persistent Full-Bundle Disk Cache (`WeatherBundleDiskCache`)**: Atomically persists full live `CityWeatherBundle` snapshots to app-private storage during both foreground and background syncs so opening Zephyr renders real up-to-date weather on frame 1 with zero startup loading lag or synthetic preview flashes.
+- **Doze-Batched Flex `JobScheduler` Sync**: Upgraded background periodic sync to use API 24+ flex intervals (`setPeriodic(interval, flex)`), Battery Saver awareness (`30 min` cadence + battery-not-low constraint), lightweight 2-model background fetches, 30m/2h AQI caching, and tight HTTP/2 socket pooling (`ConnectionPool(4, 30s)`) to slash radio wake battery drain.
+- **Zero Main-Thread Disk Stalls**: Converted all `WeatherPreferences` writes to non-blocking `apply()`, guarded legacy DB cleanup with a one-time flag, deferred cold-start network work past opening frames, and throttled GitHub release checks to once every 12 hours.
 
-### 🎞️ Animated Icons & Ultra-Transparent Navigation Bar
-- **GPU-Animated Icons Everywhere**: Enabled smooth draw-phase animations with natural per-icon stagger across all 10-Day forecast rows, 24-Hour hourly pills, Hero badges, and Saved City cards driven from one shared `LocalSharedWeatherIconPhase` ticker (0 extra coroutines, 0 recompositions).
-- **Animated Bottom Navigation Bar Icons**: Added bespoke GPU motion (floating sun-cloud, scanning radar pulse, drifting city skyline, rotating settings gear), spring selection bounce, and active glow halo for all 4 navigation tabs.
-- **Ultra-Transparent Frosted-Glass Floating Dock**: Reduced `ZephyrBottomNavBar` container opacity (`0.28f`) with a delicate specular glass sheen and luminous amber-cyan rim so the live sky and scrolling cards glide clearly underneath.
-- **Upgraded Glassmorphism & Local Typography**: Bundled Greek-safe `Manrope` and `Inter` fonts (`res/font/`), refined atmospheric color tokens, and precision Bento telemetry gauge bars.
+### 🎯 Precision 4-Model Ensemble & Meteorological Fixes
+- **4-Model Parallel Consensus + 15-Minute Nowcast**: Fuses Open-Meteo Best-Match, **ECMWF IFS 0.25°**, **DWD ICON Seamless**, and **NOAA GFS Seamless** with 15-minute live precipitation nowcasting across current, hourly, and 10-day forecasts.
+- **Meteorological Accuracy Upgrades**: Added circular wind-direction vector averaging, 3-hour barometric pressure tendency (`Rising ↑` / `Steady →` / `Falling ↓`), corrected wind unit conversions, nighttime `UV = 0` clamping, unbiased cloud-cover & gust consensus, and dew point comfort ratings.
+
+### 💎 Bold Filled Typography, Balanced Hero & 60/120fps Motion
+- **Bold, Filled Words & Numbers**: Fixed static font-weight synthesis for bundled `Manrope` and `Inter` fonts and boosted text contrast across Forecast, Bento telemetry cards, Radar, and Cities so every word and number reads solid and crisp.
+- **Clean, Balanced Layout**: Refined hero temperature sizing and removed cluttered model tags from the hero card while keeping full multi-model accuracy active under the hood.
+- **Zero Per-Frame Skia Shader Allocations & GPU Offscreen Sky Caching**: Locked 60/120fps scrolling with zero per-frame `Brush`/`FloatArray` allocations, `CompositingStrategy.Offscreen` sky caching, memoized glass surfaces, GPU-animated weather & navigation icons, and an ultra-transparent frosted-glass floating dock.
 
 ---
 

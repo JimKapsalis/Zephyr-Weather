@@ -1501,57 +1501,6 @@ fun CurrentWeatherHeroSection(
                     modifier = Modifier.testTag("hero_condition_description")
                 )
 
-                if (bundle != null && bundle.isLiveNetwork) {
-                    Spacer(modifier = Modifier.height(9.dp))
-                    val precisionText = remember(
-                        bundle.activeModelCount,
-                        bundle.activeModelsSummary,
-                        bundle.ensembleSpreadTempC,
-                        bundle.current.cloudCoverPercent,
-                        bundle.current.pressureTrend,
-                        language
-                    ) {
-                        val spreadPart = if (bundle.activeModelCount > 1) {
-                            val spreadVal = String.format(Locale.US, "%.1f", bundle.ensembleSpreadTempC)
-                            " • ±$spreadVal°"
-                        } else ""
-                        val modelPart = if (language == AppLanguage.GREEK && bundle.activeModelCount > 1) {
-                            "Σύντηξη ${bundle.activeModelCount} Μοντέλων"
-                        } else {
-                            bundle.activeModelsSummary
-                        }
-                        "$modelPart$spreadPart • ${bundle.current.localizedPressureTrend(language)}"
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = EmeraldBreeze.copy(alpha = 0.14f),
-                        border = BorderStroke(0.9.dp, EmeraldBreeze.copy(alpha = 0.40f)),
-                        modifier = Modifier.testTag("hero_ensemble_accuracy_badge")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(EmeraldBreeze)
-                            )
-                            Text(
-                                text = precisionText,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
                 if (bundle != null && bundle.rainOutlook.hasRainInNext48h) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Surface(

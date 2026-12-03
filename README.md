@@ -73,16 +73,18 @@
 
 > Full release history: [`CHANGELOG.md`](./CHANGELOG.md) • [`releases/RELEASE_NOTES_v1.3.8.md`](./releases/RELEASE_NOTES_v1.3.8.md)
 
-### ⚡ Zero-Lag 60/120fps Scrolling Engine
-- **Eliminated Per-Frame Skia Shader Churn**: Rebuilt volumetric cloud, fog, snow, and blizzard particle rendering with zero per-frame `Brush` or `FloatArray` allocations so scrolling stays locked at 60/120fps even on mid-range hardware.
-- **GPU Offscreen Sky Caching**: Static sky gradients, celestial bodies, and 3-layer mountain horizons are cached via `CompositingStrategy.Offscreen`, preventing full-screen re-rasterization while scrolling `LazyColumn`.
-- **Memoized Glassmorphism Surfaces**: `ZephyrGlassCard`, `ZephyrIconBadge`, and `ZephyrTelemetryBar` cache all shapes, borders, and gradient brushes across compositions.
+### 🔋 Instant Zero-Lag Launch & Ultra-Low Battery Background Sync
+- **Frame-1 Live Opening**: Background and foreground syncs persist complete live weather bundles atomically on-device so opening Zephyr displays fresh forecasts immediately without loading lag or synthetic preview flashes.
+- **Doze-Batched Background Sync**: Uses Android `JobScheduler` flex intervals, Battery Saver cadence control, lightweight background fetches, cached hourly AQI, and tight HTTP/2 connection pooling to keep widgets, alerts, and forecasts fresh with minimal battery impact.
+- **Zero Main-Thread Disk Stalls**: Non-blocking preference writes and throttled background release checks eliminate launch hiccups.
 
-### 🎞️ Animated Icons Everywhere & Ultra-Transparent Floating Dock
-- **GPU-Animated Weather Icons Across Every Card**: All 10-Day rows, 24-Hour hourly pills, Hero cards, and Saved City cards animate smoothly with natural per-icon stagger from a single shared `LocalSharedWeatherIconPhase` clock (draw-phase only — **0 recompositions**).
-- **Animated Bottom Navigation Icons**: Forecast, Radar, Cities, and Settings icons feature bespoke motion, spring selection pop, and a soft active glow halo.
-- **Crystal-Clear Translucent Floating Navigation Bar**: Refined the bottom dock into an ultra-transparent frosted-glass capsule (`28%` dark glass tint + gossamer specular top sheen) so live sky particles and scrolled cards glide visibly beneath it.
-- **Bundled Manrope & Inter Typography**: Crisp Greek-safe `Manrope` display headings paired with `Inter` telemetry numerals and directional glass surfaces.
+### 🎯 Precision 4-Model Ensemble & Bold Filled Typography
+- **4-Model Parallel Consensus + 15-Min Nowcast**: Automatically fuses Open-Meteo Best-Match, **ECMWF IFS 0.25°**, **DWD ICON**, and **NOAA GFS** with circular wind vector averaging, 3-hour barometric pressure trends, nighttime UV clamping, and elevation lapse-rate calibration.
+- **Crisp Filled Words & Balanced Layout**: True bold `Manrope` + `Inter` typography with high-contrast legibility, balanced hero proportions, and a clean uncluttered Forecast hero card.
+
+### ⚡ 60/120fps Scrolling, Animated Icons & Ultra-Transparent Dock
+- **Zero Per-Frame Skia Shader Churn**: Offscreen GPU sky caching (`CompositingStrategy.Offscreen`) and memoized glass surfaces keep scrolling locked at 60/120fps.
+- **Animated Icons Everywhere**: GPU-animated weather icons across every card and all 4 bottom navigation tabs driven by one shared clock (**0 recompositions**), paired with an ultra-transparent frosted-glass floating dock.
 
 ---
 

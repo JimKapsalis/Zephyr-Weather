@@ -33,19 +33,23 @@ jobs:
       - name: Build Debug APK (v1.3.8 • Build 16)
         run: gradle assembleDebug
 
-      - name: Prepare ZephyrWeather.1.3.8.apk
+      - name: Prepare ZephyrWeather.1.3.8.apk & SHA-256 Checksum
         run: |
           mkdir -p public/assets releases
           cp app/build/outputs/apk/debug/app-debug.apk ZephyrWeather.1.3.8.apk
           cp app/build/outputs/apk/debug/app-debug.apk public/assets/ZephyrWeather.1.3.8.apk
           cp app/build/outputs/apk/debug/app-debug.apk releases/ZephyrWeather.1.3.8.apk
+          sha256sum ZephyrWeather.1.3.8.apk > ZephyrWeather.1.3.8.apk.sha256
           ls -lh ZephyrWeather.1.3.8.apk releases/ZephyrWeather.1.3.8.apk public/assets/ZephyrWeather.1.3.8.apk
+          cat ZephyrWeather.1.3.8.apk.sha256
 
       - name: Upload ZephyrWeather.1.3.8.apk Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ZephyrWeather.1.3.8.apk
-          path: ZephyrWeather.1.3.8.apk
+          path: |
+            ZephyrWeather.1.3.8.apk
+            ZephyrWeather.1.3.8.apk.sha256
           if-no-files-found: error
 
       - name: Publish ZephyrWeather.1.3.8.apk to GitHub Releases (v1.3.8)
@@ -60,15 +64,17 @@ jobs:
           if [[ ! -f "$NOTES_FILE" ]]; then
             NOTES_FILE="CHANGELOG.md"
           fi
+          RELEASE_TITLE="Zephyr Weather $TAG_NAME (Build 16) — Instant Launch, Ultra-Low Battery & Peak Accuracy"
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             for OLD_ASSET in ZephyrWeather.apk ZephyrWeather.1.apk ZephyrWeather.1.2.apk ZephyrWeather.1.3.apk ZephyrWeather.1.3.1.apk ZephyrWeather.1.3.5.apk ZephyrWeather.1.3.6.apk ZephyrWeather.1.3.7.apk ZephyrWeather.1.4.1.apk ZephyrWeather.1.4.2.apk; do
               gh release delete-asset "$TAG_NAME" "$OLD_ASSET" --yes >/dev/null 2>&1 || true
             done
-            gh release upload "$TAG_NAME" ZephyrWeather.1.3.8.apk --clobber
-            gh release edit "$TAG_NAME" --title "Zephyr Weather $TAG_NAME (Build 16) — Official APK" --notes-file "$NOTES_FILE"
+            gh release upload "$TAG_NAME" ZephyrWeather.1.3.8.apk ZephyrWeather.1.3.8.apk.sha256 --clobber
+            gh release edit "$TAG_NAME" --title "$RELEASE_TITLE" --notes-file "$NOTES_FILE" --latest
           else
-            gh release create "$TAG_NAME" ZephyrWeather.1.3.8.apk \
-              --title "Zephyr Weather $TAG_NAME (Build 16) — Official APK" \
-              --notes-file "$NOTES_FILE"
+            gh release create "$TAG_NAME" ZephyrWeather.1.3.8.apk ZephyrWeather.1.3.8.apk.sha256 \
+              --title "$RELEASE_TITLE" \
+              --notes-file "$NOTES_FILE" \
+              --latest
           fi
