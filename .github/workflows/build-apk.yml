@@ -1,4 +1,4 @@
-name: Build & Publish ZephyrWeather.1.3.6.apk
+name: Build & Publish ZephyrWeather.1.3.8.apk
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-android-apk:
-    name: Build ZephyrWeather.1.3.6.apk & Publish Release
+    name: Build, Test & Publish ZephyrWeather.1.3.8.apk (Build 16)
     runs-on: ubuntu-latest
 
     steps:
@@ -27,68 +27,48 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Debug APK
+      - name: Run Unit & Robolectric Tests
+        run: gradle :app:testDebugUnitTest
+
+      - name: Build Debug APK (v1.3.8 • Build 16)
         run: gradle assembleDebug
 
-      - name: Copy APK to ZephyrWeather.1.3.6.apk
+      - name: Prepare ZephyrWeather.1.3.8.apk
         run: |
           mkdir -p public/assets releases
-          cp app/build/outputs/apk/debug/app-debug.apk ZephyrWeather.1.3.6.apk
-          cp app/build/outputs/apk/debug/app-debug.apk public/assets/ZephyrWeather.1.3.6.apk
-          cp app/build/outputs/apk/debug/app-debug.apk releases/ZephyrWeather.1.3.6.apk
-          ls -lh ZephyrWeather.1.3.6.apk releases/ZephyrWeather.1.3.6.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ZephyrWeather.1.3.8.apk
+          cp app/build/outputs/apk/debug/app-debug.apk public/assets/ZephyrWeather.1.3.8.apk
+          cp app/build/outputs/apk/debug/app-debug.apk releases/ZephyrWeather.1.3.8.apk
+          ls -lh ZephyrWeather.1.3.8.apk releases/ZephyrWeather.1.3.8.apk public/assets/ZephyrWeather.1.3.8.apk
 
-      - name: Upload ZephyrWeather.1.3.6.apk Artifact
+      - name: Upload ZephyrWeather.1.3.8.apk Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZephyrWeather.1.3.6.apk
-          path: ZephyrWeather.1.3.6.apk
+          name: ZephyrWeather.1.3.8.apk
+          path: ZephyrWeather.1.3.8.apk
           if-no-files-found: error
 
-      - name: Publish ZephyrWeather.1.3.6.apk to GitHub Releases (v1.3.6)
+      - name: Publish ZephyrWeather.1.3.8.apk to GitHub Releases (v1.3.8)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v1.3.6"
+            TAG_NAME="v1.3.8"
           fi
-          cat << 'EOF' > release_notes.md
-          ## 🌤️ Zephyr Weather v1.3.6 (Build 14) — Official Release
-
-          [![Total APK Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=android&logoColor=white&label=Total%20APK%20Downloads&color=10B981)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.6.apk)
-          [![Latest Release](https://img.shields.io/github/v/release/JimKapsalis/Zephyr-Weather?style=for-the-badge&logo=github&label=Release&color=38BDF8)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
-
-          ### 📲 Direct Android APK Download
-          - **Package**: [`ZephyrWeather.1.3.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.6.apk)
-          - **Version**: `v1.3.6 (Build 14)` (`versionCode = 14`, `versionName = "1.3.6"`)
-          - **Compatibility**: Android 7.0+ (API 24 – API 36)
-
-          ---
-
-          ### 📸 Real In-App Screenshots (`v1.3.6 • Build 14`)
-
-          | Live Forecast & 10-Day Range | 24-Hour Horizon Curve & Bento | Sunset & Solar Horizon Arc |
-          | :---: | :---: | :---: |
-          | <img src="https://raw.githubusercontent.com/JimKapsalis/Zephyr-Weather/main/public/assets/aistudio/Screenshot_2026-11-28-16-00-59-855_com.example_22412794.jpg" width="240" alt="Live Forecast"/> | <img src="https://raw.githubusercontent.com/JimKapsalis/Zephyr-Weather/main/public/assets/aistudio/Screenshot_2026-11-28-16-01-04-901_com.example_d505c50a.jpg" width="240" alt="24-Hour Curve"/> | <img src="https://raw.githubusercontent.com/JimKapsalis/Zephyr-Weather/main/public/assets/aistudio/Screenshot_2026-11-28-12-49-00-231_com.example_ac65c7f1.jpg" width="240" alt="Sunset & Solar Horizon"/> |
-
-          ---
-
-          ### 🚀 What's New in v1.3.6 (Build 14)
-          - **Native Android DownloadManager APK Downloader**: Tapping *Download Latest APK* in Settings resolves the live release asset from GitHub Releases and downloads `ZephyrWeather.1.3.6.apk` directly to your device's `Downloads` folder with a system progress notification.
-          - **Strict & Honest Permission Handling**: Exiting or declining GPS or Notification permission dialogs never fakes success or turns on alert switches without permission; live permission badges clearly show Granted vs. Not Granted status.
-          - **Refined Dark-Glass Aesthetic & Clean Forecast Layout**: Streamlined Forecast tab ending cleanly at the **Sunset & Solar Horizon** card, with crisp specular glass borders and pure rain-percentage badges (`💧 83%`, `100%`) next to weather icons.
-          - **5-Engine NWP Forecast Models & Bilingual EN/GR UI**: Instant switching between Multi-Model + Live Radar, ECMWF IFS, DWD ICON, Météo-France AROME/ARPEGE, NOAA GFS + HRRR, and UK Met Office.
-          EOF
+          NOTES_FILE="releases/RELEASE_NOTES_v1.3.8.md"
+          if [[ ! -f "$NOTES_FILE" ]]; then
+            NOTES_FILE="CHANGELOG.md"
+          fi
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            for OLD_ASSET in ZephyrWeather.apk ZephyrWeather.1.apk ZephyrWeather.1.2.apk ZephyrWeather.1.3.apk ZephyrWeather.1.3.1.apk ZephyrWeather.1.3.5.apk ZephyrWeather.1.4.1.apk ZephyrWeather.1.4.2.apk; do
+            for OLD_ASSET in ZephyrWeather.apk ZephyrWeather.1.apk ZephyrWeather.1.2.apk ZephyrWeather.1.3.apk ZephyrWeather.1.3.1.apk ZephyrWeather.1.3.5.apk ZephyrWeather.1.3.6.apk ZephyrWeather.1.3.7.apk ZephyrWeather.1.4.1.apk ZephyrWeather.1.4.2.apk; do
               gh release delete-asset "$TAG_NAME" "$OLD_ASSET" --yes >/dev/null 2>&1 || true
             done
-            gh release upload "$TAG_NAME" ZephyrWeather.1.3.6.apk --clobber
-            gh release edit "$TAG_NAME" --title "Zephyr Weather $TAG_NAME (Build 14) — Official APK" --notes-file release_notes.md
+            gh release upload "$TAG_NAME" ZephyrWeather.1.3.8.apk --clobber
+            gh release edit "$TAG_NAME" --title "Zephyr Weather $TAG_NAME (Build 16) — Official APK" --notes-file "$NOTES_FILE"
           else
-            gh release create "$TAG_NAME" ZephyrWeather.1.3.6.apk \
-              --title "Zephyr Weather $TAG_NAME (Build 14) — Official APK" \
-              --notes-file release_notes.md
+            gh release create "$TAG_NAME" ZephyrWeather.1.3.8.apk \
+              --title "Zephyr Weather $TAG_NAME (Build 16) — Official APK" \
+              --notes-file "$NOTES_FILE"
           fi

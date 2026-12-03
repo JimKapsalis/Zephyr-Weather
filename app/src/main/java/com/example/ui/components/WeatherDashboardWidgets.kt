@@ -1,10 +1,14 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -119,8 +123,8 @@ fun HomeCitySearchAndQuickSwitchCard(
                     Text(
                         text = if (isGreek) "Αναζήτηση πόλης" else "Search city",
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.68f),
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White.copy(alpha = 0.86f),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -179,10 +183,10 @@ fun HomeCitySearchAndQuickSwitchCard(
                     }
                 },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF0E223A).copy(alpha = 0.62f),
-                    unfocusedContainerColor = Color(0xFF0E223A).copy(alpha = 0.50f),
-                    focusedBorderColor = CyanZephyr,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.28f),
+                    focusedContainerColor = Color(0xFF091629).copy(alpha = 0.78f),
+                    unfocusedContainerColor = Color(0xFF0A182D).copy(alpha = 0.64f),
+                    focusedBorderColor = CyanZephyr.copy(alpha = 0.85f),
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.24f),
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
                     cursorColor = CyanZephyr
@@ -253,7 +257,8 @@ fun HomeCitySearchAndQuickSwitchCard(
                                     Text(
                                         text = "${resultCity.regionName}, ${resultCity.countryName}$elevLabel",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.65f),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White.copy(alpha = 0.86f),
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis
@@ -289,20 +294,36 @@ fun HomeCitySearchAndQuickSwitchCard(
             ) {
                 items(savedCities, key = { it.id }) { city ->
                     val isSelected = city.id == selectedCityId
-                    val spec = WmoWeatherMapper.resolve(city.cachedWeatherCode, city.cachedIsDay)
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isSelected) {
-                            CyanZephyr.copy(alpha = 0.28f)
+                    val spec = remember(city.cachedWeatherCode, city.cachedIsDay) {
+                        WmoWeatherMapper.resolve(city.cachedWeatherCode, city.cachedIsDay)
+                    }
+                    val chipContainerColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            CyanZephyr.copy(alpha = 0.26f)
                         } else {
-                            Color(0xFF0E223A).copy(alpha = 0.56f)
+                            Color(0xFF0A182D).copy(alpha = 0.64f)
                         },
+                        animationSpec = tween(220),
+                        label = "homeCityChipBg"
+                    )
+                    val chipBorderColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            CyanGlow.copy(alpha = 0.82f)
+                        } else {
+                            Color.White.copy(alpha = 0.20f)
+                        },
+                        animationSpec = tween(220),
+                        label = "homeCityChipBorder"
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = chipContainerColor,
                         border = BorderStroke(
-                            width = 1.dp,
-                            color = if (isSelected) CyanGlow else Color.White.copy(alpha = 0.20f)
+                            width = if (isSelected) 1.2.dp else 0.9.dp,
+                            color = chipBorderColor
                         ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(22.dp))
                             .clickable { onSelectCity(city) }
                             .testTag("home_city_chip_${city.id}")
                     ) {
@@ -316,18 +337,19 @@ fun HomeCitySearchAndQuickSwitchCard(
                                     imageVector = WeatherIcons.MyLocation,
                                     contentDescription = if (isGreek) "Τρέχουσα τοποθεσία" else "Current location",
                                     tint = EmeraldBreeze,
-                                    modifier = Modifier.size(12.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
                             }
                             AnimatedWeatherStatusIcon(
                                 visualSpec = spec,
                                 iconSize = 18.dp,
-                                contentDescription = spec.localizedLabel(language)
+                                contentDescription = spec.localizedLabel(language),
+                                animateContinuous = true
                             )
                             Text(
                                 text = city.name,
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
                                 color = Color.White,
                                 maxLines = 1,
                                 softWrap = false
@@ -335,8 +357,8 @@ fun HomeCitySearchAndQuickSwitchCard(
                             Text(
                                 text = units.formatTemp(city.cachedTempC, includeUnit = false),
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSelected) CyanGlow else Color.White.copy(alpha = 0.80f),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isSelected) CyanGlow else Color.White,
                                 maxLines = 1,
                                 softWrap = false
                             )

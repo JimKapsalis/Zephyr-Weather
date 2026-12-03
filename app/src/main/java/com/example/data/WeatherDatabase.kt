@@ -79,9 +79,13 @@ abstract class WeatherDatabase : RoomDatabase() {
             return INSTANCE ?: synchronized(this) {
                 val appCtx = context.applicationContext ?: context
                 runCatching {
-                    appCtx.deleteDatabase("zephyr_weather_v5.db")
-                    appCtx.deleteDatabase("zephyr_weather_v6.db")
-                    appCtx.deleteDatabase("zephyr_weather_v7.db")
+                    val cleanupPrefs = appCtx.getSharedPreferences("zephyr_weather_prefs", Context.MODE_PRIVATE)
+                    if (!cleanupPrefs.getBoolean("legacy_dbs_cleaned_v8", false)) {
+                        appCtx.deleteDatabase("zephyr_weather_v5.db")
+                        appCtx.deleteDatabase("zephyr_weather_v6.db")
+                        appCtx.deleteDatabase("zephyr_weather_v7.db")
+                        cleanupPrefs.edit { putBoolean("legacy_dbs_cleaned_v8", true) }
+                    }
                 }
                 val instance = Room.databaseBuilder(
                     appCtx,
@@ -115,15 +119,15 @@ class WeatherPreferences(context: Context) {
     }
 
     fun saveUseFahrenheit(useFahrenheit: Boolean) {
-        prefs.edit(commit = true) { putBoolean(KEY_USE_FAHRENHEIT, useFahrenheit) }
+        prefs.edit { putBoolean(KEY_USE_FAHRENHEIT, useFahrenheit) }
     }
 
     fun saveUseMph(useMph: Boolean) {
-        prefs.edit(commit = true) { putBoolean(KEY_USE_MPH, useMph) }
+        prefs.edit { putBoolean(KEY_USE_MPH, useMph) }
     }
 
     fun saveUseInHg(useInHg: Boolean) {
-        prefs.edit(commit = true) { putBoolean(KEY_USE_INHG, useInHg) }
+        prefs.edit { putBoolean(KEY_USE_INHG, useInHg) }
     }
 
     fun loadLanguage(): AppLanguage {
@@ -134,7 +138,7 @@ class WeatherPreferences(context: Context) {
     }
 
     fun saveLanguage(language: AppLanguage) {
-        prefs.edit(commit = true) { putString(KEY_APP_LANGUAGE, language.code) }
+        prefs.edit { putString(KEY_APP_LANGUAGE, language.code) }
     }
 
     fun loadProvider(): WeatherProvider {
@@ -145,7 +149,7 @@ class WeatherPreferences(context: Context) {
     }
 
     fun saveProvider(provider: WeatherProvider) {
-        prefs.edit(commit = true) { putString(KEY_PROVIDER, provider.id) }
+        prefs.edit { putString(KEY_PROVIDER, provider.id) }
     }
 
     fun loadTheme(): AppThemeSetting {
@@ -156,7 +160,7 @@ class WeatherPreferences(context: Context) {
     }
 
     fun saveTheme(theme: AppThemeSetting) {
-        prefs.edit(commit = true) { putString(KEY_THEME, theme.id) }
+        prefs.edit { putString(KEY_THEME, theme.id) }
     }
 
     fun loadWordPalette(): WordColorPalette {
@@ -167,7 +171,7 @@ class WeatherPreferences(context: Context) {
     }
 
     fun saveWordPalette(palette: WordColorPalette) {
-        prefs.edit(commit = true) { putString(KEY_WORD_PALETTE, palette.id) }
+        prefs.edit { putString(KEY_WORD_PALETTE, palette.id) }
     }
 
     fun loadRefreshInterval(): AutoRefreshInterval {
@@ -178,7 +182,7 @@ class WeatherPreferences(context: Context) {
     }
 
     fun saveRefreshInterval(interval: AutoRefreshInterval) {
-        prefs.edit(commit = true) { putString(KEY_REFRESH_INTERVAL, interval.id) }
+        prefs.edit { putString(KEY_REFRESH_INTERVAL, interval.id) }
     }
 
     fun loadBatterySaverSync(): Boolean = runCatching {
@@ -186,7 +190,7 @@ class WeatherPreferences(context: Context) {
     }.getOrDefault(true)
 
     fun saveBatterySaverSync(enabled: Boolean) {
-        prefs.edit(commit = true) { putBoolean(KEY_BATTERY_SAVER, enabled) }
+        prefs.edit { putBoolean(KEY_BATTERY_SAVER, enabled) }
     }
 
     fun loadEmyAlerts(): Boolean = runCatching {
@@ -194,7 +198,7 @@ class WeatherPreferences(context: Context) {
     }.getOrDefault(true)
 
     fun saveEmyAlerts(enabled: Boolean) {
-        prefs.edit(commit = true) { putBoolean(KEY_EMY_ALERTS, enabled) }
+        prefs.edit { putBoolean(KEY_EMY_ALERTS, enabled) }
     }
 
     fun loadRainAlerts(): Boolean = runCatching {
@@ -202,7 +206,7 @@ class WeatherPreferences(context: Context) {
     }.getOrDefault(true)
 
     fun saveRainAlerts(enabled: Boolean) {
-        prefs.edit(commit = true) { putBoolean(KEY_RAIN_ALERTS, enabled) }
+        prefs.edit { putBoolean(KEY_RAIN_ALERTS, enabled) }
     }
 
     fun loadSelectedCityId(): Long {
@@ -218,7 +222,7 @@ class WeatherPreferences(context: Context) {
 
     fun saveSelectedCityId(cityId: Long) {
         if (cityId == 9036755L) return
-        prefs.edit(commit = true) { putLong(KEY_SELECTED_CITY_ID, cityId) }
+        prefs.edit { putLong(KEY_SELECTED_CITY_ID, cityId) }
     }
 
     fun hasClearedAutoSeededCities(): Boolean = runCatching {
@@ -226,7 +230,7 @@ class WeatherPreferences(context: Context) {
     }.getOrDefault(false)
 
     fun markAutoSeededCitiesCleared() {
-        prefs.edit(commit = true) { putBoolean(KEY_CLEARED_AUTO_SEEDED_V6, true) }
+        prefs.edit { putBoolean(KEY_CLEARED_AUTO_SEEDED_V6, true) }
     }
 
     fun hasCompletedInitialGpsSetup(): Boolean = runCatching {
@@ -234,7 +238,7 @@ class WeatherPreferences(context: Context) {
     }.getOrDefault(false)
 
     fun markInitialGpsSetupCompleted() {
-        prefs.edit(commit = true) { putBoolean(KEY_INITIAL_GPS_DONE_V2, true) }
+        prefs.edit { putBoolean(KEY_INITIAL_GPS_DONE_V2, true) }
     }
 
     fun loadDeletedCityIds(): Set<Long> {
@@ -246,12 +250,12 @@ class WeatherPreferences(context: Context) {
 
     fun addDeletedCityId(cityId: Long) {
         val updated = (loadDeletedCityIds() + cityId).map { it.toString() }.toSet()
-        prefs.edit(commit = true) { putStringSet(KEY_DELETED_CITY_IDS, updated) }
+        prefs.edit { putStringSet(KEY_DELETED_CITY_IDS, updated) }
     }
 
     fun removeDeletedCityId(cityId: Long) {
         val updated = (loadDeletedCityIds() - cityId).map { it.toString() }.toSet()
-        prefs.edit(commit = true) { putStringSet(KEY_DELETED_CITY_IDS, updated) }
+        prefs.edit { putStringSet(KEY_DELETED_CITY_IDS, updated) }
     }
 
     fun loadDeletedCityNames(): Set<String> {
@@ -271,7 +275,7 @@ class WeatherPreferences(context: Context) {
             setOf(clean)
         }
         val updated = loadDeletedCityNames() + extras
-        prefs.edit(commit = true) { putStringSet(KEY_DELETED_CITY_NAMES, updated) }
+        prefs.edit { putStringSet(KEY_DELETED_CITY_NAMES, updated) }
     }
 
     fun removeDeletedCityName(name: String) {
@@ -282,7 +286,7 @@ class WeatherPreferences(context: Context) {
             setOf(clean)
         }
         val updated = loadDeletedCityNames() - toRemove
-        prefs.edit(commit = true) { putStringSet(KEY_DELETED_CITY_NAMES, updated) }
+        prefs.edit { putStringSet(KEY_DELETED_CITY_NAMES, updated) }
     }
 
     fun loadGitHubRepoSlug(): String {
@@ -303,8 +307,16 @@ class WeatherPreferences(context: Context) {
             .removePrefix("github.com/")
             .trim('/')
         if (cleaned.contains("/")) {
-            prefs.edit(commit = true) { putString(KEY_GITHUB_REPO_SLUG, cleaned) }
+            prefs.edit { putString(KEY_GITHUB_REPO_SLUG, cleaned) }
         }
+    }
+
+    fun loadLastGitHubSyncEpochMs(): Long = runCatching {
+        prefs.getLong(KEY_LAST_GITHUB_SYNC_MS, 0L)
+    }.getOrDefault(0L)
+
+    fun saveLastGitHubSyncEpochMs(epochMs: Long) {
+        prefs.edit { putLong(KEY_LAST_GITHUB_SYNC_MS, epochMs) }
     }
 
     companion object {
@@ -327,5 +339,6 @@ class WeatherPreferences(context: Context) {
         private const val KEY_DELETED_CITY_IDS = "deleted_city_ids_v2"
         private const val KEY_DELETED_CITY_NAMES = "deleted_city_names_v1"
         private const val KEY_GITHUB_REPO_SLUG = "github_repo_slug_v1"
+        private const val KEY_LAST_GITHUB_SYNC_MS = "last_github_sync_epoch_ms_v1"
     }
 }

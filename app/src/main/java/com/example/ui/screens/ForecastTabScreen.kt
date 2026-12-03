@@ -1,9 +1,11 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -19,9 +21,11 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -98,9 +103,12 @@ import com.example.ui.components.SolarHorizonCanvas
 import com.example.ui.components.TenDayRangeBar
 import com.example.ui.components.WindCompassCanvas
 import com.example.ui.theme.AmberSol
+import com.example.ui.theme.CoralWarmth
 import com.example.ui.theme.CyanGlow
 import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
+import com.example.ui.theme.GlassInnerDeep
+import com.example.ui.theme.GlassRimSpecular
 import com.example.ui.theme.M3BodyText
 import com.example.ui.theme.M3CardSurface
 import com.example.ui.theme.M3CardSurfaceElevated
@@ -110,7 +118,11 @@ import com.example.ui.theme.M3PillSelectedContainer
 import com.example.ui.theme.M3PillUnselectedContainer
 import com.example.ui.theme.M3SubtleBorder
 import com.example.ui.theme.M3TitleText
+import com.example.ui.theme.VioletStorm
 import com.example.ui.theme.WeatherIcons
+import com.example.ui.theme.ZephyrGlassCard
+import com.example.ui.theme.ZephyrIconBadge
+import com.example.ui.theme.ZephyrTelemetryBar
 import com.example.util.SevereWeatherAlertEvent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -307,16 +319,12 @@ fun ForecastTabScreen(
                 val overallMin = remember(bundle.daily) { bundle.daily.minOfOrNull { it.minTempC } ?: 5.0 }
                 val overallMax = remember(bundle.daily) { bundle.daily.maxOfOrNull { it.maxTempC } ?: 28.0 }
 
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .testTag("ten_day_forecast_card"),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF102238).copy(alpha = 0.46f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                    cornerRadius = 28.dp
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(
@@ -324,30 +332,51 @@ fun ForecastTabScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = if (language == AppLanguage.GREEK) "Πρόγνωση 10 Ημερών" else "10-Day Forecast",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (language == AppLanguage.GREEK) "Πατήστε για λεπτομέρειες" else "Tap day for details",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.55f),
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                ZephyrIconBadge(
+                                    icon = WeatherIcons.WbSunny,
+                                    tint = AmberSol,
+                                    badgeSize = 30.dp,
+                                    iconSize = 16.dp
+                                )
+                                Text(
+                                    text = if (language == AppLanguage.GREEK) "Πρόγνωση 10 Ημερών" else "10-Day Forecast",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color.White.copy(alpha = 0.06f),
+                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
+                            ) {
+                                Text(
+                                    text = if (language == AppLanguage.GREEK) "Λεπτομέρειες" else "Tap day",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         bundle.daily.forEachIndexed { idx, day ->
                             if (idx > 0) {
                                 HorizontalDivider(
-                                    color = Color.White.copy(alpha = 0.08f),
-                                    modifier = Modifier.padding(vertical = 4.dp)
+                                    color = Color.White.copy(alpha = 0.07f),
+                                    modifier = Modifier.padding(vertical = 3.dp)
                                 )
                             }
                             DailyRangeRow(
@@ -371,41 +400,53 @@ fun ForecastTabScreen(
                 val safeHourIdx = selectedHourIndex.coerceIn(0, (bundle.hourly.size - 1).coerceAtLeast(0))
                 val inspectedHour = bundle.hourly.getOrNull(safeHourIdx)
 
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .testTag("hourly_curve_card"),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF102238).copy(alpha = 0.46f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                    cornerRadius = 28.dp
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
-                        Text(
-                            text = if (language == AppLanguage.GREEK) "Ωριαία Πρόγνωση 24 Ωρών" else "24-Hour Horizon Curve",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (inspectedHour != null) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            val feelsWord = if (language == AppLanguage.GREEK) "Αίσθηση" else "Feels"
-                            val rainWord = if (language == AppLanguage.GREEK) "βροχή" else "rain"
-                            Text(
-                                text = "${inspectedHour.displayHour}: ${units.formatTemp(inspectedHour.tempC)} ($feelsWord ${units.formatTemp(inspectedHour.feelsLikeC)}) • ${inspectedHour.precipProbability}% $rainWord • ${units.formatWind(inspectedHour.windSpeedKmh)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = CyanGlow,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            ZephyrIconBadge(
+                                icon = WeatherIcons.AutoAwesome,
+                                tint = CyanZephyr,
+                                badgeSize = 30.dp,
+                                iconSize = 16.dp
                             )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (language == AppLanguage.GREEK) "Ωριαία Πρόγνωση 24 Ωρών" else "24-Hour Horizon Curve",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (inspectedHour != null) {
+                                    val feelsWord = if (language == AppLanguage.GREEK) "Αίσθηση" else "Feels"
+                                    val rainWord = if (language == AppLanguage.GREEK) "βροχή" else "rain"
+                                    val rhWord = if (language == AppLanguage.GREEK) "υγρασία" else "RH"
+                                    Text(
+                                        text = "${inspectedHour.displayHour}: ${units.formatTemp(inspectedHour.tempC)} ($feelsWord ${units.formatTemp(inspectedHour.feelsLikeC)}) • ${inspectedHour.precipProbability}% $rainWord • ${units.formatWind(inspectedHour.windSpeedKmh)} • ${inspectedHour.humidity}% $rhWord",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CyanGlow,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -413,26 +454,34 @@ fun ForecastTabScreen(
                         ) {
                             HourlyChartMode.entries.forEach { mode ->
                                 val selected = mode == chartMode
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { onSelectChartMode(mode) },
+                                Surface(
                                     shape = RoundedCornerShape(50),
-                                    label = {
+                                    color = if (selected) CyanZephyr.copy(alpha = 0.24f) else GlassInnerDeep.copy(alpha = 0.42f),
+                                    border = BorderStroke(
+                                        width = if (selected) 1.15.dp else 0.9.dp,
+                                        color = if (selected) CyanZephyr.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.14f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable { onSelectChartMode(mode) }
+                                        .testTag("chart_mode_${mode.name.lowercase()}")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                                    ) {
                                         Text(
                                             text = mode.localizedTitle(language),
                                             style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) Color.White else Color.White.copy(alpha = 0.90f),
                                             maxLines = 1,
-                                            softWrap = false
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
                                         )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = CyanZephyr.copy(alpha = 0.25f),
-                                        selectedLabelColor = Color.White,
-                                        containerColor = Color.White.copy(alpha = 0.06f),
-                                        labelColor = Color.White.copy(alpha = 0.72f)
-                                    ),
-                                    modifier = Modifier.testTag("chart_mode_${mode.name.lowercase()}")
-                                )
+                                    }
+                                }
                             }
                         }
 
@@ -445,7 +494,7 @@ fun ForecastTabScreen(
                             onSelectIndex = onSelectHourIndex
                         )
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -468,8 +517,13 @@ fun ForecastTabScreen(
                 }
             }
 
-            // 4. Quick Environmental Bento Grid
+            // 4. Quick Environmental Bento Grid with Live Micro-Gauges
             item(key = "environmental_bento_grid", contentType = "environmental_bento") {
+                val windProgress = (bundle.current.windSpeedKmh / 65.0).toFloat().coerceIn(0.05f, 0.97f)
+                val humidityProgress = (bundle.current.humidity / 100f).coerceIn(0.04f, 0.97f)
+                val uvProgress = (bundle.current.uvIndex / 11.0).toFloat().coerceIn(0.04f, 0.97f)
+                val pressureProgress = ((bundle.current.pressureHpa - 980.0) / 60.0).toFloat().coerceIn(0.05f, 0.96f)
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -477,57 +531,88 @@ fun ForecastTabScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         QuickMetricBentoCard(
                             title = if (language == AppLanguage.GREEK) "ΑΝΕΜΟΣ & ΡΙΠΕΣ" else "WIND & GUSTS",
                             primaryValue = units.formatWind(bundle.current.windSpeedKmh),
-                            subtitle = "${bundle.current.windCardinal} (${bundle.current.windDirectionDeg}°) • ${units.formatWind(bundle.current.windGustsKmh)}",
+                            subtitle = if (language == AppLanguage.GREEK) {
+                                "${bundle.current.windCardinal} (${bundle.current.windDirectionDeg}°) • Ριπές ${units.formatWind(bundle.current.windGustsKmh)}"
+                            } else {
+                                "${bundle.current.windCardinal} (${bundle.current.windDirectionDeg}°) • Gusts ${units.formatWind(bundle.current.windGustsKmh)}"
+                            },
                             icon = WeatherIcons.Air,
                             accent = CyanZephyr,
+                            gaugeProgress = windProgress,
+                            gaugeColors = listOf(CyanZephyr, EmeraldBreeze, AmberSol),
                             onClick = onNavigateToRadar,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         )
                         QuickMetricBentoCard(
                             title = if (language == AppLanguage.GREEK) "ΥΓΡΑΣΙΑ & ΔΡΟΣΟΣ" else "HUMIDITY & DEW",
                             primaryValue = "${bundle.current.humidity}%",
                             subtitle = if (language == AppLanguage.GREEK) {
-                                "Σημείο δρόσου ${units.formatTemp(bundle.current.dewPointC)}"
+                                "Δρόσος ${units.formatTemp(bundle.current.dewPointC)} • ${dewPointComfortLabel(bundle.current.dewPointC, language)}"
                             } else {
-                                "Dew point ${units.formatTemp(bundle.current.dewPointC)}"
+                                "Dew ${units.formatTemp(bundle.current.dewPointC)} • ${dewPointComfortLabel(bundle.current.dewPointC, language)}"
                             },
                             icon = WeatherIcons.WaterDrop,
                             accent = EmeraldBreeze,
+                            gaugeProgress = humidityProgress,
+                            gaugeColors = listOf(EmeraldBreeze, CyanZephyr),
                             onClick = onNavigateToRadar,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         )
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        val todayPeakUv = bundle.daily.firstOrNull()?.uvIndexMax ?: bundle.current.uvIndex
                         QuickMetricBentoCard(
                             title = if (language == AppLanguage.GREEK) "ΑΚΤΙΝΟΒΟΛΙΑ UV" else "UV RADIATION",
                             primaryValue = String.format(Locale.US, "%.1f", bundle.current.uvIndex),
-                            subtitle = uvCategoryDescription(bundle.current.uvIndex, language),
+                            subtitle = if (language == AppLanguage.GREEK) {
+                                "${uvCategoryDescription(bundle.current.uvIndex, language)} • Μέγ ${String.format(Locale.US, "%.1f", todayPeakUv)}"
+                            } else {
+                                "${uvCategoryDescription(bundle.current.uvIndex, language)} • Peak ${String.format(Locale.US, "%.1f", todayPeakUv)}"
+                            },
                             icon = WeatherIcons.WbSunny,
                             accent = AmberSol,
+                            gaugeProgress = uvProgress,
+                            gaugeColors = listOf(EmeraldBreeze, AmberSol, Color(0xFFFB923C), CoralWarmth, VioletStorm),
+                            showFullSpectrumTrack = true,
                             onClick = onNavigateToRadar,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         )
                         QuickMetricBentoCard(
                             title = if (language == AppLanguage.GREEK) "ΠΙΕΣΗ & ΟΡΑΤΟΤΗΤΑ" else "PRESSURE & VISIBILITY",
                             primaryValue = units.formatPressure(bundle.current.pressureHpa),
                             subtitle = if (language == AppLanguage.GREEK) {
-                                "Ορατότητα ${bundle.current.visibilityKm.roundToInt()} km • Νέφη ${bundle.current.cloudCoverPercent}%"
+                                "${bundle.current.localizedPressureTrend(language)} • Ορατ ${bundle.current.visibilityKm.roundToInt()} km • Νέφη ${bundle.current.cloudCoverPercent}%"
                             } else {
-                                "Visibility ${bundle.current.visibilityKm.roundToInt()} km • Cloud ${bundle.current.cloudCoverPercent}%"
+                                "${bundle.current.localizedPressureTrend(language)} • Vis ${bundle.current.visibilityKm.roundToInt()} km • Cloud ${bundle.current.cloudCoverPercent}%"
                             },
                             icon = WeatherIcons.Speed,
                             accent = CyanGlow,
+                            gaugeProgress = pressureProgress,
+                            gaugeColors = listOf(CyanZephyr, CyanGlow, AmberSol),
+                            showFullSpectrumTrack = true,
                             onClick = onNavigateToRadar,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         )
                     }
                 }
@@ -753,6 +838,8 @@ fun SwipeableCityHeroPager(
 
     HorizontalPager(
         state = pagerState,
+        beyondViewportPageCount = 1,
+        key = { page -> savedCities.getOrNull(page)?.id ?: page },
         contentPadding = PaddingValues(horizontal = 16.dp),
         pageSpacing = 12.dp,
         modifier = modifier
@@ -815,12 +902,12 @@ fun CircularObservatoryDashboardCard(
 
     Card(
         modifier = modifier.testTag("circular_observatory_card"),
-        shape = RoundedCornerShape(30.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = Color(0xFF102238).copy(alpha = 0.48f)
         ),
         border = BorderStroke(
-            width = 1.1.dp,
+            width = 1.05.dp,
             brush = Brush.linearGradient(
                 colors = listOf(
                     AmberSol.copy(alpha = 0.50f),
@@ -842,7 +929,7 @@ fun CircularObservatoryDashboardCard(
                     )
                 )
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(18.dp)) {
                 // Header Row: Sunset & Solar Horizon Title + Daylight Pill
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -946,7 +1033,8 @@ fun CircularObservatoryDashboardCard(
                                     Text(
                                         text = if (isGreek) "ΑΝΑΤΟΛΗ" else "SUNRISE",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.65f),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White.copy(alpha = 0.90f),
                                         maxLines = 1
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
@@ -973,7 +1061,8 @@ fun CircularObservatoryDashboardCard(
                                     Text(
                                         text = if (isGreek) "ΛΥΚΟΦΩΣ" else "GOLDEN HOUR",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.65f),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White.copy(alpha = 0.90f),
                                         maxLines = 1
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
@@ -1000,7 +1089,8 @@ fun CircularObservatoryDashboardCard(
                                     Text(
                                         text = if (isGreek) "ΔΥΣΗ ΗΛΙΟΥ" else "SUNSET",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.65f),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White.copy(alpha = 0.90f),
                                         maxLines = 1
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
@@ -1127,8 +1217,17 @@ fun CurrentWeatherHeroSection(
     Card(
         modifier = modifier.testTag("hero_weather_card"),
         shape = RoundedCornerShape(32.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F223A).copy(alpha = 0.48f)),
-        border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.26f))
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0A172B).copy(alpha = 0.62f)),
+        border = BorderStroke(
+            width = 1.2.dp,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    GlassRimSpecular.copy(alpha = 0.36f),
+                    visualSpec.iconTint.copy(alpha = 0.24f),
+                    GlassRimSpecular.copy(alpha = 0.08f)
+                )
+            )
+        )
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Image(
@@ -1146,8 +1245,9 @@ fun CurrentWeatherHeroSection(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                visualSpec.gradientTop.copy(alpha = 0.34f),
-                                Color(0xFF091526).copy(alpha = 0.54f)
+                                visualSpec.gradientTop.copy(alpha = 0.42f),
+                                Color(0xFF0A182E).copy(alpha = 0.56f),
+                                Color(0xFF061020).copy(alpha = 0.78f)
                             )
                         )
                     )
@@ -1163,28 +1263,21 @@ fun CurrentWeatherHeroSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(22.dp)
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
             ) {
-                // Full-width City Header Row + Live Greece Clock Pill
+                // Full-width City Header Row + Live Local Clock Pill
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = CyanZephyr.copy(alpha = 0.18f),
-                        modifier = Modifier.size(30.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = WeatherIcons.LocationOn,
-                                contentDescription = "Active city",
-                                tint = CyanZephyr,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                    }
+                    ZephyrIconBadge(
+                        icon = WeatherIcons.LocationOn,
+                        tint = CyanZephyr,
+                        contentDescription = "Active city",
+                        badgeSize = 34.dp,
+                        iconSize = 18.dp
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = cityTitle,
@@ -1198,7 +1291,8 @@ fun CurrentWeatherHeroSection(
                         Text(
                             text = locationSubtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.82f),
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White.copy(alpha = 0.94f),
                             maxLines = 2,
                             softWrap = true,
                             overflow = TextOverflow.Ellipsis,
@@ -1207,12 +1301,20 @@ fun CurrentWeatherHeroSection(
                     }
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color(0xFF0A172A).copy(alpha = 0.78f),
-                        border = BorderStroke(1.dp, AmberSol.copy(alpha = 0.55f)),
+                        color = GlassInnerDeep.copy(alpha = 0.78f),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    AmberSol.copy(alpha = 0.65f),
+                                    CyanZephyr.copy(alpha = 0.45f)
+                                )
+                            )
+                        ),
                         modifier = Modifier.testTag("hero_live_clock_badge")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
@@ -1234,45 +1336,9 @@ fun CurrentWeatherHeroSection(
                     }
                 }
 
-                if (bundle != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = bundle.airQuality.badgeColor.copy(alpha = 0.18f),
-                            border = BorderStroke(1.dp, bundle.airQuality.badgeColor.copy(alpha = 0.55f)),
-                            modifier = Modifier
-                                .clickable { onNavigateToRadar() }
-                                .testTag("hero_aqi_pill")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(bundle.airQuality.badgeColor)
-                                )
-                                Text(
-                                    text = "AQI ${bundle.airQuality.usAqi} • ${bundle.airQuality.localizedCategory(language)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
-                }
+                Spacer(modifier = Modifier.height(12.dp))
 
-                Spacer(modifier = Modifier.height(14.dp))
-
+                // Editorial Hero Temperature + Rain % + Animated Weather Badge
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1281,7 +1347,13 @@ fun CurrentWeatherHeroSection(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = temperatureDisplay,
-                            style = MaterialTheme.typography.displayLarge,
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                shadow = Shadow(
+                                    color = Color.Black.copy(alpha = 0.36f),
+                                    offset = Offset(0f, 4f),
+                                    blurRadius = 12f
+                                )
+                            ),
                             color = Color.White,
                             maxLines = 1,
                             softWrap = false,
@@ -1309,8 +1381,8 @@ fun CurrentWeatherHeroSection(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = CyanZephyr.copy(alpha = 0.20f),
-                                border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.50f)),
+                                color = CyanZephyr.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.52f)),
                                 modifier = Modifier.testTag("hero_rain_percent_badge")
                             ) {
                                 Row(
@@ -1346,6 +1418,7 @@ fun CurrentWeatherHeroSection(
                         Text(
                             text = conditionLabel,
                             style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
                             color = Color.White,
                             maxLines = 1,
                             softWrap = false,
@@ -1354,49 +1427,159 @@ fun CurrentWeatherHeroSection(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = feelsLikeDisplay,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = CyanGlow,
-                    maxLines = 2,
-                    softWrap = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("hero_feels_like_text")
-                )
+                Spacer(modifier = Modifier.height(12.dp))
 
-                Spacer(modifier = Modifier.height(8.dp))
+                // Frosted Glass Feels Like / H-L & AQI Strip
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White.copy(alpha = 0.08f),
+                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = feelsLikeDisplay,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = CyanGlow,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(horizontal = 11.dp, vertical = 7.dp)
+                                .testTag("hero_feels_like_text")
+                        )
+                    }
+
+                    if (bundle != null) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = bundle.airQuality.badgeColor.copy(alpha = 0.16f),
+                            border = BorderStroke(0.9.dp, bundle.airQuality.badgeColor.copy(alpha = 0.50f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { onNavigateToRadar() }
+                                .testTag("hero_aqi_pill")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(bundle.airQuality.badgeColor)
+                                )
+                                Text(
+                                    text = "AQI ${bundle.airQuality.usAqi}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+                Spacer(modifier = Modifier.height(10.dp))
+
                 Text(
                     text = conditionDescription,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.82f),
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White.copy(alpha = 0.95f),
                     modifier = Modifier.testTag("hero_condition_description")
                 )
 
-                // Clean Hero Weather summary without embedded Live Location Weather sub-box
+                if (bundle != null && bundle.isLiveNetwork) {
+                    Spacer(modifier = Modifier.height(9.dp))
+                    val precisionText = remember(
+                        bundle.activeModelCount,
+                        bundle.activeModelsSummary,
+                        bundle.ensembleSpreadTempC,
+                        bundle.current.cloudCoverPercent,
+                        bundle.current.pressureTrend,
+                        language
+                    ) {
+                        val spreadPart = if (bundle.activeModelCount > 1) {
+                            val spreadVal = String.format(Locale.US, "%.1f", bundle.ensembleSpreadTempC)
+                            " • ±$spreadVal°"
+                        } else ""
+                        val modelPart = if (language == AppLanguage.GREEK && bundle.activeModelCount > 1) {
+                            "Σύντηξη ${bundle.activeModelCount} Μοντέλων"
+                        } else {
+                            bundle.activeModelsSummary
+                        }
+                        "$modelPart$spreadPart • ${bundle.current.localizedPressureTrend(language)}"
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = EmeraldBreeze.copy(alpha = 0.14f),
+                        border = BorderStroke(0.9.dp, EmeraldBreeze.copy(alpha = 0.40f)),
+                        modifier = Modifier.testTag("hero_ensemble_accuracy_badge")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(EmeraldBreeze)
+                            )
+                            Text(
+                                text = precisionText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
 
                 if (bundle != null && bundle.rainOutlook.hasRainInNext48h) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = CyanZephyr.copy(alpha = 0.16f),
+                        border = BorderStroke(0.9.dp, CyanZephyr.copy(alpha = 0.42f))
                     ) {
-                        Icon(
-                            imageVector = WeatherIcons.WaterDrop,
-                            contentDescription = null,
-                            tint = CyanZephyr,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = bundle.rainOutlook.nextRainOnsetLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = CyanGlow,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = WeatherIcons.WaterDrop,
+                                contentDescription = null,
+                                tint = CyanZephyr,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = bundle.rainOutlook.nextRainOnsetLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = CyanGlow,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -1589,32 +1772,46 @@ private fun HourlyPillItem(
 ) {
     val isGreek = language == AppLanguage.GREEK
     val isNightHour = !item.isDay || (item.displayHour != "Now" && WmoWeatherMapper.isNightHourLabel(item.displayHour))
-    val spec = WmoWeatherMapper.resolve(item.weatherCode, isDay = !isNightHour)
+    val spec = remember(item.weatherCode, isNightHour) {
+        WmoWeatherMapper.resolve(item.weatherCode, isDay = !isNightHour)
+    }
     val rainPercent = if (item.weatherCode >= 51 && item.precipProbability == 0) 60 else item.precipProbability
     val showRainPercent = rainPercent > 0 || item.weatherCode >= 51
     val hourText = if (item.displayHour == "Now" && isGreek) "Τώρα" else item.displayHour
 
+    val pillFillColor by animateColorAsState(
+        targetValue = if (isSelected) CyanZephyr.copy(alpha = 0.26f) else GlassInnerDeep.copy(alpha = 0.48f),
+        animationSpec = tween(200),
+        label = "hourlyPillFill"
+    )
+    val pillBorderColor by animateColorAsState(
+        targetValue = if (isSelected) CyanZephyr.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f),
+        animationSpec = tween(200),
+        label = "hourlyPillBorder"
+    )
+
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = if (isSelected) CyanZephyr.copy(alpha = 0.24f) else Color(0xFF10243E).copy(alpha = 0.52f),
+        color = pillFillColor,
         border = BorderStroke(
-            width = 1.dp,
-            color = if (isSelected) CyanZephyr else Color.White.copy(alpha = 0.12f)
+            width = if (isSelected) 1.2.dp else 0.9.dp,
+            color = pillBorderColor
         ),
         modifier = Modifier
-            .width(78.dp)
+            .width(80.dp)
             .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+            modifier = Modifier.padding(vertical = 11.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
                 text = hourText,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.72f),
+                fontWeight = FontWeight.Bold,
+                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.92f),
                 maxLines = 1,
                 softWrap = false
             )
@@ -1625,14 +1822,15 @@ private fun HourlyPillItem(
                 AnimatedWeatherStatusIcon(
                     visualSpec = spec,
                     iconSize = 20.dp,
-                    contentDescription = spec.localizedLabel(language)
+                    contentDescription = spec.localizedLabel(language),
+                    animateContinuous = true
                 )
                 if (showRainPercent) {
                     Text(
                         text = "$rainPercent%",
                         style = MaterialTheme.typography.labelSmall,
                         color = CyanGlow,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -1641,6 +1839,7 @@ private fun HourlyPillItem(
             Text(
                 text = units.formatTemp(item.tempC, includeUnit = false),
                 style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
                 color = Color.White,
                 maxLines = 1,
                 softWrap = false
@@ -1661,7 +1860,7 @@ private fun DailyRangeRow(
     language: AppLanguage,
     onToggleExpand: () -> Unit
 ) {
-    val spec = WmoWeatherMapper.resolve(day.weatherCode, isDay = true)
+    val spec = remember(day.weatherCode) { WmoWeatherMapper.resolve(day.weatherCode, isDay = true) }
     val rainPercent = if (day.maxPrecipProb > 0) {
         day.maxPrecipProb
     } else if (day.precipSumMm >= 0.3) {
@@ -1671,22 +1870,40 @@ private fun DailyRangeRow(
     }
     val showRainPercent = rainPercent >= 10 || day.weatherCode >= 51
     val localizedDay = localizeDayLabel(day.dayLabel, language)
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "dailyChevronRotation"
+    )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                if (isToday) {
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            CyanZephyr.copy(alpha = 0.14f),
+                            CyanZephyr.copy(alpha = 0.04f)
+                        )
+                    )
+                } else {
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                }
+            )
             .clickable(onClick = onToggleExpand)
-            .padding(vertical = 8.dp, horizontal = 4.dp)
+            .padding(vertical = 9.dp, horizontal = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.width(68.dp)) {
+            Column(modifier = Modifier.width(60.dp)) {
                 Text(
                     text = localizedDay,
                     style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Bold,
                     color = if (isToday) CyanGlow else Color.White,
                     maxLines = 1,
                     softWrap = false,
@@ -1695,27 +1912,29 @@ private fun DailyRangeRow(
                 Text(
                     text = day.fullDateLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.55f),
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = 0.86f),
                     maxLines = 1,
                     softWrap = false
                 )
             }
 
             Row(
-                modifier = Modifier.width(86.dp),
+                modifier = Modifier.width(70.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 AnimatedWeatherStatusIcon(
                     visualSpec = spec,
-                    iconSize = 22.dp,
-                    contentDescription = spec.localizedLabel(language)
+                    iconSize = 21.dp,
+                    contentDescription = spec.localizedLabel(language),
+                    animateContinuous = true
                 )
                 if (showRainPercent) {
                     Text(
                         text = "$rainPercent%",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         color = CyanGlow,
                         maxLines = 1,
                         softWrap = false
@@ -1726,11 +1945,12 @@ private fun DailyRangeRow(
             Text(
                 text = units.formatTemp(day.minTempC, includeUnit = false),
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.68f),
+                fontWeight = FontWeight.Bold,
+                color = Color.White.copy(alpha = 0.90f),
                 maxLines = 1,
                 softWrap = false,
                 textAlign = TextAlign.End,
-                modifier = Modifier.width(36.dp)
+                modifier = Modifier.width(32.dp)
             )
 
             TenDayRangeBar(
@@ -1747,25 +1967,32 @@ private fun DailyRangeRow(
             Text(
                 text = units.formatTemp(day.maxTempC, includeUnit = false),
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
                 color = Color.White,
                 maxLines = 1,
                 softWrap = false,
                 textAlign = TextAlign.Start,
-                modifier = Modifier.width(36.dp)
+                modifier = Modifier.width(32.dp)
             )
 
             Icon(
-                imageVector = if (isExpanded) WeatherIcons.ExpandLess else WeatherIcons.ExpandMore,
+                imageVector = WeatherIcons.ExpandMore,
                 contentDescription = if (isExpanded) "Collapse day details" else "Expand day details",
-                tint = Color.White.copy(alpha = 0.55f),
-                modifier = Modifier.size(18.dp)
+                tint = if (isExpanded) CyanGlow else Color.White.copy(alpha = 0.82f),
+                modifier = Modifier
+                    .size(18.dp)
+                    .graphicsLayer { rotationZ = chevronRotation }
             )
         }
 
         AnimatedVisibility(
             visible = isExpanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
+            enter = expandVertically(
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+            ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+            exit = shrinkVertically(
+                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
+            ) + fadeOut(animationSpec = tween(durationMillis = 150))
         ) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -2002,7 +2229,8 @@ private fun DayDetailMiniStat(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.62f),
+                fontWeight = FontWeight.Bold,
+                color = Color.White.copy(alpha = 0.88f),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -2011,7 +2239,7 @@ private fun DayDetailMiniStat(
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.ExtraBold,
                 color = Color.White,
                 maxLines = 2,
                 softWrap = true,
@@ -2070,76 +2298,108 @@ private fun QuickMetricBentoCard(
     subtitle: String,
     icon: ImageVector,
     accent: Color,
+    gaugeProgress: Float = 0.5f,
+    gaugeColors: List<Color> = listOf(accent, CyanGlow),
+    showFullSpectrumTrack: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    ZephyrGlassCard(
         modifier = modifier
             .clip(RoundedCornerShape(26.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF102238).copy(alpha = 0.46f)
-        ),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+        cornerRadius = 26.dp
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = accent,
-                    modifier = Modifier.size(18.dp)
-                )
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ZephyrIconBadge(
+                        icon = icon,
+                        tint = accent,
+                        contentDescription = title,
+                        badgeSize = 28.dp,
+                        iconSize = 15.dp
+                    )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White.copy(alpha = 0.92f),
+                        letterSpacing = 0.4.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.72f),
+                    text = primaryValue,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = primaryValue,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.70f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column {
+                Spacer(modifier = Modifier.height(8.dp))
+                ZephyrTelemetryBar(
+                    progress = gaugeProgress,
+                    gradientColors = gaugeColors,
+                    showFullSpectrumTrack = showFullSpectrumTrack
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White.copy(alpha = 0.92f),
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
 
-private fun uvCategoryDescription(uv: Double, language: AppLanguage): String =
+private fun dewPointComfortLabel(dewPointC: Double, language: AppLanguage): String =
     if (language == AppLanguage.GREEK) {
         when {
-            uv < 3.0 -> "Χαμηλό UV • Ελάχιστη προστασία"
-            uv < 6.0 -> "Μέτριο UV • Γυαλιά ηλίου & SPF 30+"
-            uv < 8.0 -> "Υψηλό UV • Αναζητήστε σκιά"
-            else -> "Πολύ Υψηλό UV • Αποφύγετε τον ήλιο"
+            dewPointC < 10.0 -> "Ξηρός"
+            dewPointC < 16.0 -> "Άνετος"
+            dewPointC < 20.0 -> "Υγρός"
+            else -> "Αποπνικτικός"
         }
     } else {
         when {
-            uv < 3.0 -> "Low UV • Minimal protection"
-            uv < 6.0 -> "Moderate UV • Wear SPF 30+"
-            uv < 8.0 -> "High UV • Seek midday shade"
-            else -> "Very High UV • Avoid direct sun"
+            dewPointC < 10.0 -> "Crisp"
+            dewPointC < 16.0 -> "Comfy"
+            dewPointC < 20.0 -> "Humid"
+            else -> "Muggy"
+        }
+    }
+
+private fun uvCategoryDescription(uv: Double, language: AppLanguage): String =
+    if (language == AppLanguage.GREEK) {
+        when {
+            uv < 3.0 -> "Χαμηλό UV"
+            uv < 6.0 -> "Μέτριο UV • SPF 30+"
+            uv < 8.0 -> "Υψηλό UV • Σκιά"
+            else -> "Πολύ Υψηλό UV"
+        }
+    } else {
+        when {
+            uv < 3.0 -> "Low UV"
+            uv < 6.0 -> "Moderate • SPF 30+"
+            uv < 8.0 -> "High • Seek shade"
+            else -> "Very High UV"
         }
     }

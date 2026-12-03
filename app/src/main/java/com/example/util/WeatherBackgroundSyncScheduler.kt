@@ -11,6 +11,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.example.data.WeatherBundleDiskCache
 import com.example.data.WeatherDatabase
 import com.example.data.WeatherPreferences
 import com.example.data.WeatherRepository
@@ -24,17 +25,18 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Ultra-low-power background weather synchronization using Android's Doze-aware [JobScheduler]
- * without any CPU wakelocks or [AlarmManager.ELAPSED_REALTIME_WAKEUP] alarms.
+ * with flex-window radio coalescing and zero CPU wakelocks or [AlarmManager] wakeup alarms.
  *
- * Engineered for all Android devices to prevent background keep-awake drain while still
- * delivering severe weather notifications during standard OS maintenance windows.
+ * Background fetches write the complete live [com.example.model.CityWeatherBundle] directly to
+ * [WeatherBundleDiskCache], Room, and home-screen widgets so opening Zephyr renders up-to-date
+ * weather immediately on frame 1 without waiting for a startup network round-trip.
  */
 object WeatherBackgroundSyncScheduler {
 
     const val ACTION_BACKGROUND_WEATHER_SYNC = "com.example.action.BACKGROUND_WEATHER_SYNC"
     private const val JOB_ID_WEATHER_SYNC = 4901
     private const val ALARM_REQUEST_CODE = 4902
-    private const val MIN_BACKGROUND_FETCH_GAP_MS = 25 * 60 * 1000L
+    private const val MIN_BACKGROUND_FETCH_GAP_MS = 12 * 60 * 1000L
 
     fun scheduleBackgroundSync(
         context: Context,
@@ -44,20 +46,33 @@ object WeatherBackgroundSyncScheduler {
         val appContext = context.applicationContext ?: context
         SevereWeatherNotifier.ensureChannelsCreated(appContext)
         val prefs = WeatherPreferences(appContext)
-        val batterySaver = prefs.loadBatterySaverSync()
         val requestedInterval = intervalMs ?: prefs.loadRefreshInterval().intervalMs
-        val minAllowedInterval = if (batterySaver) 30 * 60 * 1000L else 15 * 60 * 1000L
-        val effectiveIntervalMs = requestedInterval.coerceAtLeast(minAllowedInterval)
+        val batterySaverOn = prefs.loadBatterySaverSync()
+        val effectiveIntervalMs = if (batterySaverOn) {
+            requestedInterval.coerceAtLeast(30 * 60 * 1000L)
+        } else {
+            requestedInterval.coerceAtLeast(15 * 60 * 1000L)
+        }
+        val flexMs = if (batterySaverOn) {
+            10 * 60 * 1000L
+        } else {
+            5 * 60 * 1000L
+        }
 
         // 1. Always cancel any legacy AlarmManager wakeup alarms so the phone never holds CPU wakelocks
         cancelLegacyWakeupAlarms(appContext)
 
-        // 2. Schedule Doze-batched JobScheduler Periodic Sync (only if not already registered with same interval)
+        // 2. Schedule Doze-batched JobScheduler Periodic Sync with flex interval so Android coalesces radio wakes
         runCatching {
             val jobScheduler = appContext.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler
                 ?: return@runCatching
             val existingJob = jobScheduler.allPendingJobs.firstOrNull { it.id == JOB_ID_WEATHER_SYNC }
-            if (!forceReschedule && existingJob != null && existingJob.intervalMillis == effectiveIntervalMs) {
+            val sameFlex = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                existingJob?.flexMillis == flexMs
+            } else {
+                true
+            }
+            if (!forceReschedule && existingJob != null && existingJob.intervalMillis == effectiveIntervalMs && sameFlex) {
                 return@runCatching
             }
 
@@ -65,10 +80,20 @@ object WeatherBackgroundSyncScheduler {
             val builder = JobInfo.Builder(JOB_ID_WEATHER_SYNC, component)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
-                .setPeriodic(effectiveIntervalMs)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                builder.setPeriodic(effectiveIntervalMs, flexMs)
+            } else {
+                builder.setPeriodic(effectiveIntervalMs)
+            }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                builder.setRequiresBatteryNotLow(true)
+                builder.setRequiresBatteryNotLow(batterySaverOn)
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                builder.setEstimatedNetworkBytes(24_000L, 4_000L)
+                builder.setPrefetch(false)
             }
 
             jobScheduler.schedule(builder.build())
@@ -97,32 +122,27 @@ object WeatherBackgroundSyncScheduler {
     }
 
     /**
-     * Executes a single bounded background weather fetch + alert evaluation + system notification dispatch.
+     * Executes a single bounded, low-power background weather fetch + persistent disk bundle save
+     * + widget update + alert evaluation + system notification dispatch.
      */
     suspend fun performBackgroundWeatherCheckAndNotify(
         context: Context,
         forceNotification: Boolean = false
     ): Boolean {
         val appContext = context.applicationContext ?: context
-        return withTimeoutOrNull(10_000L) {
+        return withTimeoutOrNull(9_000L) {
             runCatching {
                 SevereWeatherNotifier.ensureChannelsCreated(appContext)
                 val prefs = WeatherPreferences(appContext)
                 val emyEnabled = prefs.loadEmyAlerts()
                 val rainEnabled = prefs.loadRainAlerts()
-                val batterySaver = prefs.loadBatterySaverSync()
-
-                // If user disabled all background alerts and battery saver is active, skip background radio wake
-                if (!forceNotification && batterySaver && !emyEnabled && !rainEnabled) {
-                    return@runCatching false
-                }
-
                 val units = prefs.loadUnits()
                 val language = prefs.loadLanguage()
                 val provider = prefs.loadProvider()
 
                 val db = WeatherDatabase.getInstance(appContext)
-                val repo = WeatherRepository(db.cityDao())
+                val diskCache = WeatherBundleDiskCache(appContext)
+                val repo = WeatherRepository(db.cityDao(), diskCache = diskCache)
                 val cities = repo.ensureDefaultCitiesSeeded(prefs)
                 val selectedId = prefs.loadSelectedCityId()
                 val targetCity = cities.find { it.id == selectedId }
@@ -130,17 +150,24 @@ object WeatherBackgroundSyncScheduler {
                     ?: return@runCatching false
 
                 val now = System.currentTimeMillis()
-                if (!forceNotification && targetCity.lastUpdatedEpochMs > 0L &&
-                    (now - targetCity.lastUpdatedEpochMs) < MIN_BACKGROUND_FETCH_GAP_MS
+                val existingDiskBundle = diskCache.loadBundle(targetCity.id, provider)
+                val newestTimestamp = maxOf(
+                    targetCity.lastUpdatedEpochMs,
+                    existingDiskBundle?.fetchedAtEpochMs ?: 0L
+                )
+                if (!forceNotification && existingDiskBundle != null &&
+                    newestTimestamp > 0L && (now - newestTimestamp) < MIN_BACKGROUND_FETCH_GAP_MS
                 ) {
-                    return@runCatching false
+                    return@runCatching true
                 }
 
                 val bundle = repo.fetchWeatherForCity(
                     city = targetCity,
                     provider = provider,
-                    forceRefresh = false
+                    forceRefresh = true,
+                    lightweightBackgroundMode = true
                 )
+                diskCache.pruneExpired()
 
                 val alerts = SevereWeatherNotifier.evaluateAllActiveAlerts(
                     bundle = bundle,
@@ -170,9 +197,8 @@ object WeatherBackgroundSyncScheduler {
                         alert = primaryAlert,
                         forceDispatch = forceNotification
                     )
-                } else {
-                    false
                 }
+                true
             }.getOrDefault(false)
         } ?: false
     }

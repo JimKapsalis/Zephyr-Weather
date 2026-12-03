@@ -96,7 +96,7 @@ enum class WeatherProvider(
         displayName = "Multi-Model + Live Radar (Best)",
         subtitleEn = "Auto-fuses ECMWF IFS, DWD ICON, NOAA GFS & 15-min Live Doppler Nowcast Radar",
         subtitleEl = "Αυτόματος συνδυασμός ECMWF IFS, DWD ICON, GFS & Ζωντανού Ραντάρ 15 λεπτών",
-        resolutionBadge = "1–2 km Radar + 3-Model Ensemble",
+        resolutionBadge = "15m Radar + 4-Model Ensemble",
         modelQuery = null
     ),
     ECMWF(
@@ -786,7 +786,9 @@ data class CurrentWeatherTelemetry(
     val visibilityKm: Double,
     val cloudCoverPercent: Int,
     val uvIndex: Double,
-    val precipitationMm: Double
+    val precipitationMm: Double,
+    val pressureTrend: String = "Steady",
+    val pressureDeltaHpa: Double = 0.0
 ) {
     val windCardinal: String
         get() {
@@ -794,6 +796,12 @@ data class CurrentWeatherTelemetry(
             val index = (((windDirectionDeg % 360) + 22.5) / 45.0).toInt() % 8
             return dirs[index]
         }
+
+    fun localizedPressureTrend(lang: AppLanguage): String = when (pressureTrend) {
+        "Rising" -> if (lang == AppLanguage.GREEK) "Ανοδική ↑" else "Rising ↑"
+        "Falling" -> if (lang == AppLanguage.GREEK) "Πτωτική ↓" else "Falling ↓"
+        else -> if (lang == AppLanguage.GREEK) "Σταθερή →" else "Steady →"
+    }
 
     val beaufortLabel: String
         get() = when {
@@ -862,7 +870,10 @@ data class CityWeatherBundle(
     val bestOutdoorWindow: String,
     val fetchedAtEpochMs: Long,
     val isLiveNetwork: Boolean,
-    val provider: WeatherProvider = WeatherProvider.BEST_MATCH
+    val provider: WeatherProvider = WeatherProvider.BEST_MATCH,
+    val activeModelCount: Int = 1,
+    val activeModelsSummary: String = "Open-Meteo",
+    val ensembleSpreadTempC: Double = 0.0
 )
 
 fun calculateDewPointCelsius(tempC: Double, humidityPercent: Int): Double {

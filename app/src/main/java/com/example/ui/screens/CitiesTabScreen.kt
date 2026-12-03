@@ -54,6 +54,7 @@ import com.example.ui.components.AnimatedWeatherStatusIcon
 import com.example.ui.theme.AmberSol
 import com.example.ui.theme.CyanGlow
 import com.example.ui.theme.CyanZephyr
+import com.example.ui.theme.GlassInnerDeep
 import com.example.ui.theme.M3BodyText
 import com.example.ui.theme.M3CardSurface
 import com.example.ui.theme.M3PeriwinkleAction
@@ -61,6 +62,7 @@ import com.example.ui.theme.M3PillSelectedContainer
 import com.example.ui.theme.M3SubtleBorder
 import com.example.ui.theme.M3TitleText
 import com.example.ui.theme.WeatherIcons
+import com.example.ui.theme.ZephyrGlassCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,8 +122,8 @@ fun CitiesTabScreen(
                         Text(
                             text = if (language == AppLanguage.GREEK) "Αναζήτηση πόλης" else "Search city",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.68f),
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White.copy(alpha = 0.86f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -167,10 +169,10 @@ fun CitiesTabScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
-                        focusedContainerColor = Color(0xFF0E223B).copy(alpha = 0.52f),
-                        unfocusedContainerColor = Color(0xFF0E223B).copy(alpha = 0.44f),
-                        focusedBorderColor = CyanZephyr,
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.26f),
+                        focusedContainerColor = GlassInnerDeep.copy(alpha = 0.78f),
+                        unfocusedContainerColor = GlassInnerDeep.copy(alpha = 0.62f),
+                        focusedBorderColor = CyanZephyr.copy(alpha = 0.85f),
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.24f),
                         cursorColor = CyanZephyr
                     ),
                     modifier = Modifier
@@ -179,15 +181,13 @@ fun CitiesTabScreen(
                 )
 
                 if (searchResults.isNotEmpty()) {
-                    Card(
+                    ZephyrGlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("search_results_card"),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFF152C48).copy(alpha = 0.62f)
-                        ),
-                        border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.45f))
+                        cornerRadius = 24.dp,
+                        accentColor = CyanZephyr,
+                        elevated = true
                     ) {
                         Column(modifier = Modifier.padding(vertical = 6.dp)) {
                             searchResults.forEachIndexed { index, resultCity ->
@@ -218,7 +218,8 @@ fun CitiesTabScreen(
                                         Text(
                                             text = "${resultCity.regionName}, ${resultCity.countryName}$elevLabel",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.68f),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White.copy(alpha = 0.88f),
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis
@@ -263,7 +264,8 @@ fun CitiesTabScreen(
                         "Tap card to view forecast"
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.55f),
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = 0.86f),
                     maxLines = 1,
                     softWrap = false
                 )
@@ -272,15 +274,11 @@ fun CitiesTabScreen(
 
         if (savedCities.isEmpty() && suggestedCities.isNotEmpty()) {
             item {
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("cities_tab_empty_suggestions"),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF102238).copy(alpha = 0.48f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
+                    cornerRadius = 28.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),
@@ -377,26 +375,20 @@ private fun SavedCityWeatherCard(
     onTogglePin: () -> Unit,
     onRemove: () -> Unit
 ) {
-    val spec = WmoWeatherMapper.resolve(city.cachedWeatherCode, city.cachedIsDay)
+    val spec = remember(city.cachedWeatherCode, city.cachedIsDay) {
+        WmoWeatherMapper.resolve(city.cachedWeatherCode, city.cachedIsDay)
+    }
 
-    Card(
+    ZephyrGlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
             .clickable(onClick = onSelect)
             .testTag("saved_city_card_${city.id}"),
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) {
-                Color(0xFF14355B).copy(alpha = 0.72f)
-            } else {
-                Color(0xFF0E223A).copy(alpha = 0.56f)
-            }
-        ),
-        border = BorderStroke(
-            width = if (isSelected) 1.3.dp else 1.dp,
-            color = if (isSelected) CyanGlow.copy(alpha = 0.70f) else Color.White.copy(alpha = 0.22f)
-        )
+        cornerRadius = 26.dp,
+        accentColor = if (isSelected) CyanZephyr else null,
+        elevated = isSelected,
+        borderWidth = if (isSelected) 1.3.dp else 1.dp
     ) {
         Row(
             modifier = Modifier
@@ -422,11 +414,13 @@ private fun SavedCityWeatherCard(
                     if (isSelected) {
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = CyanZephyr.copy(alpha = 0.22f)
+                            color = CyanZephyr.copy(alpha = 0.22f),
+                            border = BorderStroke(0.8.dp, CyanGlow.copy(alpha = 0.55f))
                         ) {
                             Text(
                                 text = if (language == AppLanguage.GREEK) "ΕΝΕΡΓΗ" else "ACTIVE",
                                 style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
                                 color = CyanGlow,
                                 maxLines = 1,
                                 softWrap = false,
@@ -451,7 +445,8 @@ private fun SavedCityWeatherCard(
                     AnimatedWeatherStatusIcon(
                         visualSpec = spec,
                         iconSize = 20.dp,
-                        contentDescription = spec.localizedLabel(language)
+                        contentDescription = spec.localizedLabel(language),
+                        animateContinuous = true
                     )
                     val elevMeters = city.elevationMeters.coerceAtLeast(1.0).toInt()
                     val elevText = if (language == AppLanguage.GREEK) {

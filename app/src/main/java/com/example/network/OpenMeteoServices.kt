@@ -76,6 +76,7 @@ data class HourlyDto(
     @Json(name = "cloud_cover") val cloudCover: List<Int?>? = emptyList(),
     @Json(name = "uv_index") val uvIndex: List<Double?>? = emptyList(),
     @Json(name = "relative_humidity_2m") val relativeHumidity2m: List<Int?>? = emptyList(),
+    @Json(name = "pressure_msl") val pressureMsl: List<Double?>? = emptyList(),
     val visibility: List<Double?>? = emptyList()
 )
 
@@ -139,7 +140,7 @@ interface OpenMeteoForecastService {
         @Query("elevation") elevation: Double? = null,
         @Query("current") current: String = "temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,snow_depth,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility",
         @Query("minutely_15") minutely15: String? = null,
-        @Query("hourly") hourly: String = "temperature_2m,apparent_temperature,precipitation_probability,precipitation,rain,showers,snowfall,snow_depth,freezing_level_height,weather_code,is_day,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,uv_index,relative_humidity_2m,visibility",
+        @Query("hourly") hourly: String = "temperature_2m,apparent_temperature,precipitation_probability,precipitation,rain,showers,snowfall,snow_depth,freezing_level_height,weather_code,is_day,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,uv_index,relative_humidity_2m,pressure_msl,visibility",
         @Query("daily") daily: String = "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max",
         @Query("timezone") timezone: String = "auto",
         @Query("forecast_days") forecastDays: Int = 10,
@@ -292,8 +293,11 @@ object NetworkModule {
         .build()
 
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
+        .connectionPool(okhttp3.ConnectionPool(4, 30, TimeUnit.SECONDS))
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .writeTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 

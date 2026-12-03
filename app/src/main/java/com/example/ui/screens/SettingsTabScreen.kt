@@ -65,6 +65,8 @@ import com.example.ui.theme.CyanGlow
 import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
 import com.example.ui.theme.WeatherIcons
+import com.example.ui.theme.ZephyrGlassCard
+import com.example.ui.theme.ZephyrIconBadge
 
 @Composable
 fun SettingsTabScreen(
@@ -96,10 +98,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.3.6 (Build 14)",
+    appVersionLabel: String = "v1.3.8 (Build 16)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.3.6",
+    latestReleaseTag: String = "v1.3.8",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
@@ -182,25 +184,17 @@ fun SettingsTabScreen(
                             AppLanguage.ENGLISH -> "English"
                             AppLanguage.GREEK -> "Ελληνικά (Greek)"
                         }
-                        Card(
+                        ZephyrGlassCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(24.dp))
                                 .clickable { onSelectLanguage(langOption) }
                                 .testTag("language_option_${langOption.code}"),
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) {
-                                    Color(0xFF14355B).copy(alpha = 0.65f)
-                                } else {
-                                    Color(0xFF102238).copy(alpha = 0.46f)
-                                }
-                            ),
-                            border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) CyanZephyr else Color.White.copy(alpha = 0.20f)
-                            )
+                            cornerRadius = 24.dp,
+                            accentColor = if (isSelected) CyanZephyr else null,
+                            elevated = isSelected,
+                            borderWidth = if (isSelected) 1.4.dp else 1.dp
                         ) {
                             Row(
                                 modifier = Modifier
@@ -258,15 +252,11 @@ fun SettingsTabScreen(
                     subtitle = if (isGreek) "Αυτόματος εντοπισμός της τρέχουσας πόλης & μετεωρολογικού σταθμού" else "Detect your current city & weather station automatically"
                 )
 
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("gps_location_settings_card"),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF102238).copy(alpha = 0.46f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+                    cornerRadius = 26.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -389,15 +379,11 @@ fun SettingsTabScreen(
                     subtitle = if (isGreek) "Εναλλαγή μεταξύ Κελσίου (°C) και Fahrenheit (°F), με μόνιμη αποθήκευση" else "Toggle between Celsius (°C) and Fahrenheit (°F), saved persistently"
                 )
 
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("units_settings_card"),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF102238).copy(alpha = 0.46f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                    cornerRadius = 26.dp
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(
@@ -475,24 +461,16 @@ fun SettingsTabScreen(
 
                 WeatherProvider.entries.forEach { provider ->
                     val isSelected = provider == selectedProvider
-                    Card(
+                    ZephyrGlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(24.dp))
                             .clickable { onSelectProvider(provider) }
                             .testTag("provider_card_${provider.id}"),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) {
-                                Color(0xFF14355B).copy(alpha = 0.65f)
-                            } else {
-                                Color(0xFF102238).copy(alpha = 0.46f)
-                            }
-                        ),
-                        border = BorderStroke(
-                            width = if (isSelected) 1.5.dp else 1.dp,
-                            color = if (isSelected) CyanZephyr else Color.White.copy(alpha = 0.20f)
-                        )
+                        cornerRadius = 24.dp,
+                        accentColor = if (isSelected) CyanZephyr else null,
+                        elevated = isSelected,
+                        borderWidth = if (isSelected) 1.4.dp else 1.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -573,15 +551,11 @@ fun SettingsTabScreen(
                     subtitle = if (isGreek) "Αυτόματη ανανέωση πρόγνωσης στο παρασκήνιο χωρίς κατανάλωση μπαταρίας" else "Automatic background forecast refresh without draining battery"
                 )
 
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("battery_saver_sync_card"),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF102238).copy(alpha = 0.46f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                    cornerRadius = 26.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -672,15 +646,11 @@ fun SettingsTabScreen(
                     subtitle = if (isGreek) "Ειδοποιήσεις έκτακτων φαινομένων ΕΜΥ και έναρξης βροχής" else "Hellenic National Meteorological Service warnings & rain onset alerts"
                 )
 
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("alerts_settings_card"),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF102238).copy(alpha = 0.46f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                    cornerRadius = 26.dp
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(
@@ -808,15 +778,11 @@ fun SettingsTabScreen(
                     subtitle = if (isGreek) "Στείλτε τα σχόλια, αναφορές σφαλμάτων ή ιδέες σας απευθείας στο email μας" else "Send your feedback, bug reports, or ideas directly to our email"
                 )
 
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("feedback_settings_card"),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF102238).copy(alpha = 0.46f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                    cornerRadius = 26.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -1016,23 +982,21 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (matching Screenshot 3 & Build 14)
+        // Section 8: GitHub Releases App Updater (v1.3.8 Build 16)
         item {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = if (isGreek) {
-                "## 🌤️ Zephyr Weather v1.3.6 (Build 14) — Επίσημη Έκδοση\n" +
-                    "• Εγγενής Λήψη APK (Android DownloadManager): Άμεση λήψη του ZephyrWeather.1.3.6.apk στον φάκελο Downloads με ειδοποίηση προόδου.\n" +
-                    "• Αυστηρός Έλεγχος Αδειών (GPS & Ειδοποιήσεις): Ζωντανός έλεγχος ON_RESUME ώστε η έξοδος χωρίς άδεια να μην εμφανίζει ψευδώς ενεργή τοποθεσία ή ειδοποιήσεις.\n" +
-                    "• Καθαρή Ένδειξη Πιθανότητας Βροχής (%): Εμφάνιση μόνο του ποσοστού βροχής (π.χ. 83%, 100%) δίπλα στα εικονίδια καιρού.\n" +
-                    "• Καθαρή Διάταξη Πρόγνωσης & Dark-Glass UI: Αφαίρεση περιττών καρτών κάτω από τη Δύση & Ηλιακό Ορίζοντα και καθαρά περιγράμματα 1.dp.\n" +
-                    "• 5 Μετεωρολογικά Μοντέλα: Multi-Model + Live Radar, ECMWF IFS 0.25°, DWD ICON, Météo-France AROME/ARPEGE, NOAA GFS + HRRR & UKMO."
+                "## 🌤️ Zephyr Weather v1.3.8 (Build 16) — Επίσημη Έκδοση\n" +
+                    "• Εξαιρετικά Ομαλό Scrolling (60/120fps): Μηδενικές δεσμεύσεις Skia shaders ανά καρέ σε σύννεφα/σωματίδια, GPU caching για τον ουρανό και cached γυάλινες κάρτες χωρίς κολλήματα.\n" +
+                    "• Κινούμενα Εικονίδια Παντού: Όλα τα εικονίδια καιρού (10ήμερο, ωριαία, πόλεις) και τα 4 εικονίδια της μπάρας πλοήγησης κινούνται ομαλά στην GPU μέσω ενός κοινού ρολογιού.\n" +
+                    "• Πιο Διάφανη Γυάλινη Μπάρα Πλοήγησης: Αναβαθμισμένη αιωρούμενη μπάρα με κρυστάλλινη διαφάνεια ώστε να φαίνεται ο ουρανός και οι κάρτες από πίσω.\n" +
+                    "• Νέο Glassmorphism & Τυπογραφία Manrope/Inter: Φωτεινά περιγράμματα, αναβαθμισμένα Bento gauges και άμεση λήψη του ZephyrWeather.1.3.8.apk."
             } else {
-                "## 🌤️ Zephyr Weather v1.3.6 (Build 14) — Official Release\n" +
-                    "• Native APK Downloader (Android DownloadManager): Direct download of ZephyrWeather.1.3.6.apk to Downloads with system progress notification.\n" +
-                    "• Strict Permission Verification (GPS & Notifications): Real-time ON_RESUME checks so dismissing permission dialogs never fakes active status.\n" +
-                    "• Clean Rain Probability Badges (%): Displays only pure rain percentages (e.g. 83%, 100%) next to weather icons.\n" +
-                    "• Streamlined Forecast Layout & Dark-Glass UI: Removed extra telemetry cards below Sunset & Solar Horizon and refined 1.dp glass borders.\n" +
-                    "• 5 NWP Forecast Models: Multi-Model + Live Radar, ECMWF IFS 0.25°, DWD ICON, Météo-France AROME/ARPEGE, NOAA GFS + HRRR & UKMO."
+                "## 🌤️ Zephyr Weather v1.3.8 (Build 16) — Official Release\n" +
+                    "• Silky-Smooth 60/120fps Scrolling: Eliminated per-frame Skia shader allocations in sky clouds & particles, enabled GPU Offscreen caching for the sky backdrop, and memoized glass card brushes.\n" +
+                    "• Animated Icons Everywhere: All weather status icons (10-Day, 24-Hour, Cities) and all 4 bottom navigation bar icons animate smoothly on the GPU from a single shared ticker with zero recompositions.\n" +
+                    "• Ultra-Transparent Floating Navigation Bar: Translucent frosted-glass bottom dock lets the live sky and scrolling cards shine cleanly beneath.\n" +
+                    "• Upgraded Glassmorphism & Bundled Manrope/Inter Typography: Precision telemetry bars and direct Android DownloadManager delivery of ZephyrWeather.1.3.8.apk."
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1042,15 +1006,11 @@ fun SettingsTabScreen(
                     subtitle = if (isGreek) "Έλεγχος GitHub Releases για νέες εκδόσεις APK & συγχρονισμός 4 μοντέλων" else "Check GitHub Releases for new APK versions & sync 4-model forecasts"
                 )
 
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("settings_app_updater_card"),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF102238).copy(alpha = 0.46f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                    cornerRadius = 26.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -1302,11 +1262,11 @@ private fun SettingSectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
+        ZephyrIconBadge(
+            icon = icon,
             tint = CyanZephyr,
-            modifier = Modifier.size(22.dp)
+            badgeSize = 36.dp,
+            iconSize = 19.dp
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(

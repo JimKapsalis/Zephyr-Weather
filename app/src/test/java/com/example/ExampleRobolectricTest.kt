@@ -307,7 +307,7 @@ class ExampleRobolectricTest {
     @Test
     fun `verify MainActivity launches and renders without crashing`() {
         org.robolectric.Robolectric.buildActivity(MainActivity::class.java).use { controller ->
-            controller.setup()
+            controller.create().start().resume()
             val activity = controller.get()
             assertTrue(activity != null)
         }
@@ -657,15 +657,41 @@ class ExampleRobolectricTest {
 
     @Test
     fun `export debug apk and offline html installer to project root for zip download`() {
-        assertEquals("v1.3.6", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals("v1.3.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.3.6.apk"))
+        assertEquals("v1.3.8", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(16, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.3.8.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.3.8", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.3.8.apk"))
         assertEquals("v1.5", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.5 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5", "v1.3.6"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.apk", "v1.3.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.3.6", "v1.3.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.6.apk", "v1.3.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.5.apk", "v1.3.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.3.6"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5", "v1.3.8"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.apk", "v1.3.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.3.8", "v1.3.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.3.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.3.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.6.apk", "v1.3.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.3.8"))
+
+        // Verify cached rain weather code and day/night flag are preserved in instant preview bundle (Build 15 fix)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = WeatherRepository(WeatherDatabase.getInstance(context).cityDao())
+        val rainyCity = SavedCityEntity(
+            id = 991001L,
+            name = "Ioannina",
+            regionName = "Epirus",
+            countryName = "Greece",
+            latitude = 39.6650,
+            longitude = 20.8537,
+            cachedTempC = 14.0,
+            cachedHighC = 17.0,
+            cachedLowC = 10.0,
+            cachedWeatherCode = 63,
+            cachedIsDay = false,
+            lastUpdatedEpochMs = System.currentTimeMillis()
+        )
+        val previewBundle = repo.buildInstantPreviewBundle(rainyCity)
+        assertEquals(63, previewBundle.current.weatherCode)
+        assertFalse(previewBundle.current.isDay)
+        assertEquals(63, previewBundle.hourly.first().weatherCode)
+        assertFalse(previewBundle.isLiveNetwork)
 
         // Verify GPS Auto-Detected Larissa and Searched Larisa / Λάρισα are recognized as the same city (preventing duplicates)
         val gpsLarissa = SavedCityEntity(
@@ -716,6 +742,8 @@ class ExampleRobolectricTest {
             "ZephyrWeather.1.3.apk",
             "ZephyrWeather.1.3.1.apk",
             "ZephyrWeather.1.3.5.apk",
+            "ZephyrWeather.1.3.6.apk",
+            "ZephyrWeather.1.3.7.apk",
             "ZephyrWeather.1.4.1.apk",
             "ZephyrWeather.1.4.2.apk"
         ).forEach { oldName ->
@@ -736,15 +764,15 @@ class ExampleRobolectricTest {
         val sourceApk = candidates.firstOrNull { it.exists() && it.length() > 100_000L }
         if (sourceApk != null) {
             val apkBytes = sourceApk.readBytes()
-            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.3.6.apk")
+            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.3.8.apk")
             rootApk.writeBytes(apkBytes)
             assertTrue(rootApk.exists() && rootApk.length() > 100_000L)
 
-            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.3.6.apk")
+            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.3.8.apk")
             assetsApk.writeBytes(apkBytes)
             assertTrue(assetsApk.exists() && assetsApk.length() > 100_000L)
 
-            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.3.6.apk")
+            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.3.8.apk")
             releasesApk.writeBytes(apkBytes)
             assertTrue(releasesApk.exists() && releasesApk.length() > 100_000L)
         }

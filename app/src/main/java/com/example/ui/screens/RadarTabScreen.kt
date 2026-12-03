@@ -64,6 +64,8 @@ import com.example.ui.theme.CyanGlow
 import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
 import com.example.ui.theme.WeatherIcons
+import com.example.ui.theme.ZephyrGlassCard
+import com.example.ui.theme.ZephyrIconBadge
 import com.example.util.SatelliteMapStyle
 import java.util.Locale
 import kotlin.math.log10
@@ -141,15 +143,11 @@ fun RadarTabScreen(
         ) {
             // 1. Circular Live Doppler Weather Radar Card (with Satellite Town Photo & Interactive Zoom)
             item {
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("live_radar_card"),
-                    shape = RoundedCornerShape(32.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF0E2138).copy(alpha = 0.50f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
+                    cornerRadius = 32.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),
@@ -280,8 +278,8 @@ fun RadarTabScreen(
                                             Text(
                                                 text = label,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (isZoomSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isZoomSelected) Color.White else Color.White.copy(alpha = 0.76f),
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isZoomSelected) Color.White else Color.White.copy(alpha = 0.90f),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -314,6 +312,7 @@ fun RadarTabScreen(
                                                 Text(
                                                     text = mode.localizedTitle(language),
                                                     style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                     textAlign = TextAlign.Center,
@@ -324,7 +323,7 @@ fun RadarTabScreen(
                                                 selectedContainerColor = CyanZephyr.copy(alpha = 0.28f),
                                                 selectedLabelColor = Color.White,
                                                 containerColor = Color.White.copy(alpha = 0.06f),
-                                                labelColor = Color.White.copy(alpha = 0.78f)
+                                                labelColor = Color.White.copy(alpha = 0.92f)
                                             ),
                                             modifier = Modifier
                                                 .weight(1f)
@@ -656,30 +655,27 @@ fun RadarTabScreen(
 
             // 2. Wind Compass & Vector Telemetry Card
             item {
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("wind_compass_card"),
-                    shape = RoundedCornerShape(30.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF102238).copy(alpha = 0.48f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                    cornerRadius = 28.dp
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = WeatherIcons.Air,
-                                contentDescription = null,
+                            ZephyrIconBadge(
+                                icon = WeatherIcons.Air,
                                 tint = CyanZephyr,
-                                modifier = Modifier.size(20.dp)
+                                badgeSize = 32.dp,
+                                iconSize = 17.dp
                             )
                             Text(
                                 text = if (isGreek) "Πυξίδα Ανέμων & Ριπές" else "Wind Vector & Gust Radar",
                                 style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                         }
@@ -740,15 +736,11 @@ fun RadarTabScreen(
 
             // 3. Rain Radar Outlook Summary Card
             item {
-                Card(
+                ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("radar_rain_summary_card"),
-                    shape = RoundedCornerShape(30.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF102238).copy(alpha = 0.48f)
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                    cornerRadius = 28.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),
@@ -756,26 +748,19 @@ fun RadarTabScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = CyanZephyr.copy(alpha = 0.20f),
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = WeatherIcons.WaterDrop,
-                                        contentDescription = null,
-                                        tint = CyanZephyr,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
+                            ZephyrIconBadge(
+                                icon = WeatherIcons.WaterDrop,
+                                tint = CyanZephyr,
+                                badgeSize = 34.dp,
+                                iconSize = 18.dp
+                            )
                             Column {
                                 Text(
                                     text = if (isGreek) "Ανάλυση Βροχόπτωσης Ραντάρ" else "Precipitation Radar Outlook",
                                     style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
                                     color = Color.White
                                 )
                                 Text(

@@ -16,8 +16,8 @@ android {
     applicationId = "com.example"
     minSdk = 24
     targetSdk = 36
-    versionCode = 14
-    versionName = "1.3.6"
+    versionCode = 16
+    versionName = "1.3.8"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "OPENWEATHERMAP_API_KEY", "\"\"")
@@ -183,14 +183,43 @@ tasks.matching { it.name == "assembleDebug" || it.name == "packageDebug" }.confi
     if (builtApk != null) {
       val releasesDir = file("${rootDir}/releases").apply { mkdirs() }
       val assetsDir = file("${rootDir}/public/assets").apply { mkdirs() }
-      builtApk.copyTo(file("${rootDir}/ZephyrWeather.1.3.6.apk"), overwrite = true)
-      builtApk.copyTo(file("${releasesDir}/ZephyrWeather.1.3.6.apk"), overwrite = true)
-      builtApk.copyTo(file("${assetsDir}/ZephyrWeather.1.3.6.apk"), overwrite = true)
+      listOf(
+        "ZephyrWeather.apk",
+        "ZephyrWeather.1.apk",
+        "ZephyrWeather.1.2.apk",
+        "ZephyrWeather.1.3.apk",
+        "ZephyrWeather.1.3.1.apk",
+        "ZephyrWeather.1.3.5.apk",
+        "ZephyrWeather.1.3.6.apk",
+        "ZephyrWeather.1.3.7.apk",
+        "ZephyrWeather.1.4.1.apk",
+        "ZephyrWeather.1.4.2.apk"
+      ).forEach { oldName ->
+        file("${rootDir}/${oldName}").delete()
+        file("${releasesDir}/${oldName}").delete()
+        file("${assetsDir}/${oldName}").delete()
+      }
+      builtApk.copyTo(file("${rootDir}/ZephyrWeather.1.3.8.apk"), overwrite = true)
+      builtApk.copyTo(file("${releasesDir}/ZephyrWeather.1.3.8.apk"), overwrite = true)
+      builtApk.copyTo(file("${assetsDir}/ZephyrWeather.1.3.8.apk"), overwrite = true)
     }
     val launcherPng = file("${rootDir}/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png")
     if (launcherPng.exists()) {
       val assetsDir = file("${rootDir}/public/assets").apply { mkdirs() }
       launcherPng.copyTo(file("${assetsDir}/app_icon.png"), overwrite = true)
+    }
+    val aistudioDir = file("${rootDir}/public/assets/aistudio")
+    val assetsDir = file("${rootDir}/public/assets").apply { mkdirs() }
+    file("${assetsDir}/screenshot_4_details.jpg").delete()
+    listOf(
+      "Screenshot_2026-11-28-16-00-59-855_com.example_22412794.jpg" to "screenshot_1_forecast.jpg",
+      "Screenshot_2026-11-28-16-01-04-901_com.example_d505c50a.jpg" to "screenshot_2_radar.jpg",
+      "Screenshot_2026-11-28-16-01-18-905_com.example_2b082131.jpg" to "screenshot_3_widgets.jpg"
+    ).forEach { (srcName, dstName) ->
+      val srcFile = file("${aistudioDir}/${srcName}")
+      if (srcFile.exists()) {
+        srcFile.copyTo(file("${assetsDir}/${dstName}"), overwrite = true)
+      }
     }
   }
 }

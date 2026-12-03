@@ -38,7 +38,7 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                syncAndPushWidgetState(context.applicationContext)
+                syncAndPushWidgetStateSuspend(context.applicationContext)
             } finally {
                 runCatching { pendingResult.finish() }
             }
@@ -65,8 +65,8 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
             }.getOrDefault(false)
         }
 
-        fun syncAndPushWidgetState(context: Context) {
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        suspend fun syncAndPushWidgetStateSuspend(context: Context) {
+            kotlinx.coroutines.withTimeoutOrNull(8_500L) {
                 runCatching {
                     val appContext = context.applicationContext
                     val prefs = WeatherPreferences(appContext)
@@ -78,7 +78,7 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                         ?: cities.firstOrNull()
                         ?: return@runCatching
 
-                    val bundle = repo.fetchWeatherForCity(activeCity, prefs.loadProvider())
+                    val bundle = repo.fetchWeatherForCity(activeCity, prefs.loadProvider(), forceRefresh = true)
                     val units = prefs.loadUnits()
                     val lang = prefs.loadLanguage()
                     val alerts = SevereWeatherNotifier.evaluateAllActiveAlerts(
@@ -97,6 +97,12 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                         alert = primaryAlert
                     )
                 }
+            }
+        }
+
+        fun syncAndPushWidgetState(context: Context) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                syncAndPushWidgetStateSuspend(context.applicationContext)
             }
         }
 
@@ -448,7 +454,7 @@ class ZephyrHourlyClockWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                ZephyrWeatherWidgetProvider.syncAndPushWidgetState(context.applicationContext)
+                ZephyrWeatherWidgetProvider.syncAndPushWidgetStateSuspend(context.applicationContext)
             } finally {
                 runCatching { pendingResult.finish() }
             }
@@ -468,7 +474,7 @@ class ZephyrDailyForecastWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                ZephyrWeatherWidgetProvider.syncAndPushWidgetState(context.applicationContext)
+                ZephyrWeatherWidgetProvider.syncAndPushWidgetStateSuspend(context.applicationContext)
             } finally {
                 runCatching { pendingResult.finish() }
             }
@@ -488,7 +494,7 @@ class ZephyrGlassTimeWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                ZephyrWeatherWidgetProvider.syncAndPushWidgetState(context.applicationContext)
+                ZephyrWeatherWidgetProvider.syncAndPushWidgetStateSuspend(context.applicationContext)
             } finally {
                 runCatching { pendingResult.finish() }
             }
@@ -508,7 +514,7 @@ class ZephyrGlassWeatherWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                ZephyrWeatherWidgetProvider.syncAndPushWidgetState(context.applicationContext)
+                ZephyrWeatherWidgetProvider.syncAndPushWidgetStateSuspend(context.applicationContext)
             } finally {
                 runCatching { pendingResult.finish() }
             }
