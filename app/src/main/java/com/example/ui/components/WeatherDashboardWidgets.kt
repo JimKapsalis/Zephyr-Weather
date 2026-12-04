@@ -297,24 +297,16 @@ fun HomeCitySearchAndQuickSwitchCard(
                     val spec = remember(city.cachedWeatherCode, city.cachedIsDay) {
                         WmoWeatherMapper.resolve(city.cachedWeatherCode, city.cachedIsDay)
                     }
-                    val chipContainerColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            CyanZephyr.copy(alpha = 0.26f)
-                        } else {
-                            Color(0xFF0A182D).copy(alpha = 0.64f)
-                        },
-                        animationSpec = tween(220),
-                        label = "homeCityChipBg"
-                    )
-                    val chipBorderColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            CyanGlow.copy(alpha = 0.82f)
-                        } else {
-                            Color.White.copy(alpha = 0.20f)
-                        },
-                        animationSpec = tween(220),
-                        label = "homeCityChipBorder"
-                    )
+                    val chipContainerColor = if (isSelected) {
+                        CyanZephyr.copy(alpha = 0.26f)
+                    } else {
+                        Color(0xFF0A182D).copy(alpha = 0.64f)
+                    }
+                    val chipBorderColor = if (isSelected) {
+                        CyanGlow.copy(alpha = 0.82f)
+                    } else {
+                        Color.White.copy(alpha = 0.20f)
+                    }
                     Surface(
                         shape = RoundedCornerShape(22.dp),
                         color = chipContainerColor,

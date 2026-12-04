@@ -125,6 +125,7 @@ import com.example.ui.theme.WeatherIcons
 import com.example.ui.theme.ZephyrGlassCard
 import com.example.ui.theme.ZephyrIconBadge
 import com.example.ui.theme.ZephyrTelemetryBar
+import com.example.ui.theme.ZephyrTrendSparkline
 import com.example.util.SevereWeatherAlertEvent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -355,19 +356,42 @@ fun ForecastTabScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            val tenDayTrendLabel = remember(bundle.daily, language) {
+                                val todayMax = bundle.daily.firstOrNull()?.maxTempC
+                                val nextDays = bundle.daily.drop(1).take(3)
+                                val avgNext = if (nextDays.isNotEmpty()) nextDays.map { it.maxTempC }.average() else todayMax
+                                val delta = if (todayMax != null && avgNext != null) avgNext - todayMax else 0.0
+                                when {
+                                    delta >= 1.5 -> if (language == AppLanguage.GREEK) "↑ Θέρμανση" else "↑ Warming"
+                                    delta <= -1.5 -> if (language == AppLanguage.GREEK) "↓ Ψύχρα" else "↓ Cooling"
+                                    else -> if (language == AppLanguage.GREEK) "→ Σταθερά" else "→ Steady"
+                                }
+                            }
+                            val tenDayTrendColor = remember(bundle.daily) {
+                                val todayMax = bundle.daily.firstOrNull()?.maxTempC
+                                val nextDays = bundle.daily.drop(1).take(3)
+                                val avgNext = if (nextDays.isNotEmpty()) nextDays.map { it.maxTempC }.average() else todayMax
+                                val delta = if (todayMax != null && avgNext != null) avgNext - todayMax else 0.0
+                                when {
+                                    delta >= 1.5 -> AmberSol
+                                    delta <= -1.5 -> CyanGlow
+                                    else -> EmeraldBreeze
+                                }
+                            }
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = Color.White.copy(alpha = 0.06f),
-                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
+                                color = tenDayTrendColor.copy(alpha = 0.14f),
+                                border = BorderStroke(0.9.dp, tenDayTrendColor.copy(alpha = 0.38f)),
+                                modifier = Modifier.testTag("ten_day_trend_pill")
                             ) {
                                 Text(
-                                    text = if (language == AppLanguage.GREEK) "Λεπτομέρειες" else "Tap day",
+                                    text = tenDayTrendLabel,
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White.copy(alpha = 0.92f),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = tenDayTrendColor,
                                     maxLines = 1,
                                     softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -531,12 +555,87 @@ fun ForecastTabScreen(
                 )
             }
 
-            // 4. Clean Build 16 Frosted-Glass Environmental Bento Grid (Wind, Humidity, UV, Pressure)
+            // 4. Clean Frosted-Glass Environmental Bento Grid with Live Trend Curves (Wind, Humidity, UV, Pressure)
             item(key = "environmental_bento_grid", contentType = "environmental_bento") {
                 val windProgress = (bundle.current.windSpeedKmh / 65.0).toFloat().coerceIn(0.05f, 0.97f)
                 val humidityProgress = (bundle.current.humidity / 100f).coerceIn(0.04f, 0.97f)
                 val uvProgress = (bundle.current.uvIndex / 11.0).toFloat().coerceIn(0.04f, 0.97f)
                 val pressureProgress = ((bundle.current.pressureHpa - 980.0) / 60.0).toFloat().coerceIn(0.05f, 0.96f)
+
+                val nextHours = remember(bundle.hourly) { bundle.hourly.take(10) }
+
+                val windSeries = remember(nextHours, bundle.current.windSpeedKmh) {
+                    if (nextHours.size >= 2) nextHours.map { it.windSpeedKmh.toFloat() }
+                    else listOf(bundle.current.windSpeedKmh.toFloat(), bundle.current.windSpeedKmh.toFloat())
+                }
+                val windTrend = remember(windSeries, language) {
+                    computeMetricTrendBadge(
+                        values = windSeries,
+                        riseThreshold = 2.5f,
+                        fallThreshold = -2.5f,
+                        language = language,
+                        risingColor = AmberSol,
+                        fallingColor = EmeraldBreeze,
+                        steadyColor = CyanGlow
+                    )
+                }
+
+                val humiditySeries = remember(nextHours, bundle.current.humidity) {
+                    if (nextHours.size >= 2) nextHours.map { it.humidity.toFloat() }
+                    else listOf(bundle.current.humidity.toFloat(), bundle.current.humidity.toFloat())
+                }
+                val humidityTrend = remember(humiditySeries, language) {
+                    computeMetricTrendBadge(
+                        values = humiditySeries,
+                        riseThreshold = 4f,
+                        fallThreshold = -4f,
+                        language = language,
+                        risingColor = CyanGlow,
+                        fallingColor = AmberSol,
+                        steadyColor = EmeraldBreeze
+                    )
+                }
+
+                val uvSeries = remember(nextHours, bundle.current.uvIndex) {
+                    if (nextHours.size >= 2) nextHours.map { it.uvIndex.toFloat() }
+                    else listOf(bundle.current.uvIndex.toFloat(), bundle.current.uvIndex.toFloat())
+                }
+                val uvTrend = remember(uvSeries, language) {
+                    computeMetricTrendBadge(
+                        values = uvSeries,
+                        riseThreshold = 0.8f,
+                        fallThreshold = -0.8f,
+                        language = language,
+                        risingColor = CoralWarmth,
+                        fallingColor = EmeraldBreeze,
+                        steadyColor = AmberSol
+                    )
+                }
+
+                val pressureSeries = remember(bundle.current.pressureHpa, bundle.current.pressureTrend) {
+                    val base = bundle.current.pressureHpa.toFloat()
+                    when (bundle.current.pressureTrend) {
+                        "Rising" -> listOf(base - 2.4f, base - 2.0f, base - 1.5f, base - 1.1f, base - 0.6f, base - 0.2f, base, base + 0.5f)
+                        "Falling" -> listOf(base + 2.4f, base + 2.0f, base + 1.5f, base + 1.0f, base + 0.6f, base + 0.2f, base, base - 0.5f)
+                        else -> listOf(base - 0.2f, base, base + 0.2f, base + 0.1f, base - 0.1f, base, base + 0.1f, base)
+                    }
+                }
+                val pressureTrend = remember(bundle.current.pressureTrend, language) {
+                    when (bundle.current.pressureTrend) {
+                        "Rising" -> TrendBadgeSpec(
+                            label = if (language == AppLanguage.GREEK) "↑ Άνοδος" else "↑ Rising",
+                            color = EmeraldBreeze
+                        )
+                        "Falling" -> TrendBadgeSpec(
+                            label = if (language == AppLanguage.GREEK) "↓ Πτώση" else "↓ Falling",
+                            color = CoralWarmth
+                        )
+                        else -> TrendBadgeSpec(
+                            label = if (language == AppLanguage.GREEK) "→ Σταθερό" else "→ Steady",
+                            color = CyanGlow
+                        )
+                    }
+                }
 
                 Column(
                     modifier = Modifier
@@ -547,11 +646,11 @@ fun ForecastTabScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(IntrinsicSize.Max),
+                            .height(172.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         QuickMetricBentoCard(
-                            title = if (language == AppLanguage.GREEK) "ΑΝΕΜΟΣ & ΡΙΠΕΣ" else "WIND & GUSTS",
+                            title = if (language == AppLanguage.GREEK) "ΑΝΕΜΟΣ" else "WIND & GUSTS",
                             primaryValue = units.formatWind(bundle.current.windSpeedKmh),
                             subtitle = if (language == AppLanguage.GREEK) {
                                 "${bundle.current.windCardinal} (${bundle.current.windDirectionDeg}°) • Ριπές ${units.formatWind(bundle.current.windGustsKmh)}"
@@ -562,13 +661,16 @@ fun ForecastTabScreen(
                             accent = CyanZephyr,
                             gaugeProgress = windProgress,
                             gaugeColors = listOf(CyanZephyr, EmeraldBreeze, AmberSol),
+                            trendValues = windSeries,
+                            trendBadge = windTrend,
                             onClick = onNavigateToRadar,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .testTag("bento_wind_card")
                         )
                         QuickMetricBentoCard(
-                            title = if (language == AppLanguage.GREEK) "ΥΓΡΑΣΙΑ & ΔΡΟΣΟΣ" else "HUMIDITY & DEW",
+                            title = if (language == AppLanguage.GREEK) "ΥΓΡΑΣΙΑ" else "HUMIDITY",
                             primaryValue = "${bundle.current.humidity}%",
                             subtitle = if (language == AppLanguage.GREEK) {
                                 "Δρόσος ${units.formatTemp(bundle.current.dewPointC)} • ${dewPointComfortLabel(bundle.current.dewPointC, language)}"
@@ -579,21 +681,24 @@ fun ForecastTabScreen(
                             accent = EmeraldBreeze,
                             gaugeProgress = humidityProgress,
                             gaugeColors = listOf(EmeraldBreeze, CyanZephyr),
+                            trendValues = humiditySeries,
+                            trendBadge = humidityTrend,
                             onClick = onNavigateToRadar,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .testTag("bento_humidity_card")
                         )
                     }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(IntrinsicSize.Max),
+                            .height(172.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         val todayPeakUv = bundle.daily.firstOrNull()?.uvIndexMax ?: bundle.current.uvIndex
                         QuickMetricBentoCard(
-                            title = if (language == AppLanguage.GREEK) "ΑΚΤΙΝΟΒΟΛΙΑ UV" else "UV RADIATION",
+                            title = if (language == AppLanguage.GREEK) "ΔΕΙΚΤΗΣ UV" else "UV INDEX",
                             primaryValue = String.format(Locale.US, "%.1f", bundle.current.uvIndex),
                             subtitle = if (language == AppLanguage.GREEK) {
                                 "${uvCategoryDescription(bundle.current.uvIndex, language)} • Μέγ ${String.format(Locale.US, "%.1f", todayPeakUv)}"
@@ -605,28 +710,34 @@ fun ForecastTabScreen(
                             gaugeProgress = uvProgress,
                             gaugeColors = listOf(EmeraldBreeze, AmberSol, Color(0xFFFB923C), CoralWarmth, VioletStorm),
                             showFullSpectrumTrack = true,
+                            trendValues = uvSeries,
+                            trendBadge = uvTrend,
                             onClick = onNavigateToRadar,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .testTag("bento_uv_card")
                         )
                         QuickMetricBentoCard(
-                            title = if (language == AppLanguage.GREEK) "ΠΙΕΣΗ & ΟΡΑΤΟΤΗΤΑ" else "PRESSURE & VISIBILITY",
+                            title = if (language == AppLanguage.GREEK) "ΠΙΕΣΗ" else "PRESSURE",
                             primaryValue = units.formatPressure(bundle.current.pressureHpa),
                             subtitle = if (language == AppLanguage.GREEK) {
-                                "${bundle.current.localizedPressureTrend(language)} • Ορατ ${bundle.current.visibilityKm.roundToInt()} km • Νέφη ${bundle.current.cloudCoverPercent}%"
+                                "Ορατ ${bundle.current.visibilityKm.roundToInt()} km • Νέφη ${bundle.current.cloudCoverPercent}%"
                             } else {
-                                "${bundle.current.localizedPressureTrend(language)} • Vis ${bundle.current.visibilityKm.roundToInt()} km • Cloud ${bundle.current.cloudCoverPercent}%"
+                                "Vis ${bundle.current.visibilityKm.roundToInt()} km • Cloud ${bundle.current.cloudCoverPercent}%"
                             },
                             icon = WeatherIcons.Speed,
                             accent = CyanGlow,
                             gaugeProgress = pressureProgress,
                             gaugeColors = listOf(CyanZephyr, CyanGlow, AmberSol),
                             showFullSpectrumTrack = true,
+                            trendValues = pressureSeries,
+                            trendBadge = pressureTrend,
                             onClick = onNavigateToRadar,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .testTag("bento_pressure_card")
                         )
                     }
                 }
@@ -861,7 +972,7 @@ fun SwipeableCityHeroPager(
 
     HorizontalPager(
         state = pagerState,
-        beyondViewportPageCount = 1,
+        beyondViewportPageCount = 0,
         key = { page -> savedCities.getOrNull(page)?.id ?: page },
         contentPadding = PaddingValues(horizontal = 16.dp),
         pageSpacing = 12.dp,
@@ -922,6 +1033,22 @@ fun CircularObservatoryDashboardCard(
     val sunset = today?.sunsetTime ?: "18:05"
     val daylightHrs = today?.daylightHours ?: 11.4
     val sunPct = (bundle.sunProgressFraction * 100f).roundToInt().coerceIn(0, 100)
+    val liveClockLabel = rememberLiveGreeceClock(bundle.timezoneId)
+    val isLiveDay = remember(bundle.current.isDay, liveClockLabel, sunrise, sunset) {
+        !resolveIsNightForClock(
+            apiIsDay = bundle.current.isDay,
+            clockLabel = liveClockLabel,
+            sunriseLabel = sunrise,
+            sunsetLabel = sunset
+        )
+    }
+    val lunar = remember(sunrise, sunset, bundle.timezoneId, bundle.cityId, liveClockLabel) {
+        com.example.util.LunarAstronomy.compute(
+            sunriseLabel = sunrise,
+            sunsetLabel = sunset,
+            timezoneId = bundle.timezoneId
+        )
+    }
 
     ZephyrGlassCard(
         modifier = modifier.testTag("circular_observatory_card"),
@@ -929,7 +1056,7 @@ fun CircularObservatoryDashboardCard(
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp)) {
-                // Header Row: Sunset & Solar Horizon Title + Daylight Pill
+                // Header Row: Sunset, Solar & Moon Horizon Title + Sunset Pill
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -957,7 +1084,7 @@ fun CircularObservatoryDashboardCard(
                         }
                         Column {
                             Text(
-                                text = if (isGreek) "Ηλιοβασίλεμα & Ηλιακή Τροχιά" else "Sunset & Solar Horizon",
+                                text = if (isGreek) "Ηλιοβασίλεμα, Ήλιος & Σελήνη" else "Sunset, Solar & Moon Horizon",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
@@ -967,9 +1094,9 @@ fun CircularObservatoryDashboardCard(
                             )
                             Text(
                                 text = if (isGreek) {
-                                    "Διάρκεια ημέρας ${String.format(Locale.US, "%.1f", daylightHrs)} ώρες • $sunPct% τροχιάς"
+                                    "Ημέρα ${String.format(Locale.US, "%.1f", daylightHrs)} ώρες • $sunPct% • Σελήνη ${lunar.illuminationPercent}%"
                                 } else {
-                                    "Daylight ${String.format(Locale.US, "%.1f", daylightHrs)} hrs • $sunPct% horizon progress"
+                                    "Daylight ${String.format(Locale.US, "%.1f", daylightHrs)} hrs • $sunPct% • Moon ${lunar.illuminationPercent}%"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFFDBA74),
@@ -999,7 +1126,7 @@ fun CircularObservatoryDashboardCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Solar Horizon Trajectory Arc Card
+                // Solar & Lunar Horizon Trajectory Arc Panel
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = Color(0xFF0A1628).copy(alpha = 0.62f),
@@ -1009,12 +1136,15 @@ fun CircularObservatoryDashboardCard(
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                         SolarHorizonCanvas(
                             sunProgress = bundle.sunProgressFraction,
-                            isDay = bundle.current.isDay
+                            isDay = isLiveDay,
+                            moonPhaseFraction = lunar.cycleFraction,
+                            moonProgress = lunar.moonProgressFraction,
+                            isMoonAboveHorizon = lunar.isMoonAboveHorizon
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // 3-Column Sunrise / Golden Dusk / Sunset Breakdown
+                        // 3-Column Sunrise / Golden Hour / Sunset Breakdown
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1100,6 +1230,138 @@ fun CircularObservatoryDashboardCard(
                                         color = CyanGlow,
                                         maxLines = 1
                                     )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Dedicated Live Moon Phase, Illumination & Moonrise/Moonset Panel
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xFF101C36).copy(alpha = 0.68f),
+                            border = BorderStroke(1.dp, Color(0xFFC4B5FD).copy(alpha = 0.28f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("moon_phase_panel")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    com.example.ui.components.MoonPhaseDiscCanvas(
+                                        phaseFraction = lunar.cycleFraction,
+                                        modifier = Modifier.testTag("moon_phase_disc")
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = lunar.localizedPhaseName(isGreek),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = if (isGreek) {
+                                                "${lunar.illuminationPercent}% φωτεινότητα • ${lunar.localizedFullMoonCountdown(true)}"
+                                            } else {
+                                                "${lunar.illuminationPercent}% illuminated • ${lunar.localizedFullMoonCountdown(false)}"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Color(0xFFD8D4FE),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = Color(0xFFC4B5FD).copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, Color(0xFFC4B5FD).copy(alpha = 0.36f))
+                                    ) {
+                                        Text(
+                                            text = "${lunar.illuminationPercent}%",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFFE9E5FF),
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = Color.White.copy(alpha = 0.05f),
+                                        border = BorderStroke(1.dp, Color(0xFFC4B5FD).copy(alpha = 0.22f)),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(vertical = 7.dp, horizontal = 10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                text = if (isGreek) "ΑΝΑΤΟΛΗ ΣΕΛΗΝΗΣ" else "MOONRISE",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White.copy(alpha = 0.85f),
+                                                maxLines = 1
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = lunar.moonriseTime,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFFE2E8F0),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = Color.White.copy(alpha = 0.05f),
+                                        border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.24f)),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(vertical = 7.dp, horizontal = 10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                text = if (isGreek) "ΔΥΣΗ ΣΕΛΗΝΗΣ" else "MOONSET",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White.copy(alpha = 0.85f),
+                                                maxLines = 1
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = lunar.moonsetTime,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFFC4B5FD),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1686,16 +1948,8 @@ private fun HourlyPillItem(
     val showRainPercent = rainPercent > 0 || item.weatherCode >= 51
     val hourText = if (item.displayHour == "Now" && isGreek) "Τώρα" else item.displayHour
 
-    val pillFillColor by animateColorAsState(
-        targetValue = if (isSelected) CyanZephyr.copy(alpha = 0.26f) else GlassInnerDeep.copy(alpha = 0.48f),
-        animationSpec = tween(200),
-        label = "hourlyPillFill"
-    )
-    val pillBorderColor by animateColorAsState(
-        targetValue = if (isSelected) CyanZephyr.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f),
-        animationSpec = tween(200),
-        label = "hourlyPillBorder"
-    )
+    val pillFillColor = if (isSelected) CyanZephyr.copy(alpha = 0.26f) else GlassInnerDeep.copy(alpha = 0.48f)
+    val pillBorderColor = if (isSelected) CyanZephyr.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f)
 
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -1730,7 +1984,7 @@ private fun HourlyPillItem(
                     visualSpec = spec,
                     iconSize = 20.dp,
                     contentDescription = spec.localizedLabel(language),
-                    animateContinuous = true
+                    animateContinuous = false
                 )
                 if (showRainPercent) {
                     Text(
@@ -1783,22 +2037,20 @@ private fun DailyRangeRow(
         label = "dailyChevronRotation"
     )
 
+    val todayRowBrush = remember {
+        Brush.horizontalGradient(
+            colors = listOf(
+                CyanZephyr.copy(alpha = 0.14f),
+                CyanZephyr.copy(alpha = 0.04f)
+            )
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(
-                if (isToday) {
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            CyanZephyr.copy(alpha = 0.14f),
-                            CyanZephyr.copy(alpha = 0.04f)
-                        )
-                    )
-                } else {
-                    Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
-                }
-            )
+            .then(if (isToday) Modifier.background(todayRowBrush) else Modifier)
             .clickable(onClick = onToggleExpand)
             .padding(vertical = 9.dp, horizontal = 8.dp)
     ) {
@@ -1835,7 +2087,7 @@ private fun DailyRangeRow(
                     visualSpec = spec,
                     iconSize = 21.dp,
                     contentDescription = spec.localizedLabel(language),
-                    animateContinuous = true
+                    animateContinuous = false
                 )
                 if (showRainPercent) {
                     Text(
@@ -2206,6 +2458,46 @@ private fun WeatherLoadingSkeletonCard(
     }
 }
 
+private data class TrendBadgeSpec(
+    val label: String,
+    val color: Color
+)
+
+private fun computeMetricTrendBadge(
+    values: List<Float>,
+    riseThreshold: Float,
+    fallThreshold: Float,
+    language: AppLanguage,
+    risingColor: Color,
+    fallingColor: Color,
+    steadyColor: Color
+): TrendBadgeSpec {
+    if (values.size < 2) {
+        return TrendBadgeSpec(
+            label = if (language == AppLanguage.GREEK) "→ Σταθερό" else "→ Steady",
+            color = steadyColor
+        )
+    }
+    val nowVal = values.first()
+    val futureWindow = values.drop(1).take(5)
+    val futureAvg = futureWindow.average().toFloat()
+    val delta = futureAvg - nowVal
+    return when {
+        delta >= riseThreshold -> TrendBadgeSpec(
+            label = if (language == AppLanguage.GREEK) "↑ Άνοδος" else "↑ Rising",
+            color = risingColor
+        )
+        delta <= fallThreshold -> TrendBadgeSpec(
+            label = if (language == AppLanguage.GREEK) "↓ Πτώση" else "↓ Falling",
+            color = fallingColor
+        )
+        else -> TrendBadgeSpec(
+            label = if (language == AppLanguage.GREEK) "→ Σταθερό" else "→ Steady",
+            color = steadyColor
+        )
+    }
+}
+
 @Composable
 private fun QuickMetricBentoCard(
     title: String,
@@ -2216,6 +2508,8 @@ private fun QuickMetricBentoCard(
     gaugeProgress: Float = 0.5f,
     gaugeColors: List<Color> = listOf(accent, CyanGlow),
     showFullSpectrumTrack: Boolean = false,
+    trendValues: List<Float> = emptyList(),
+    trendBadge: TrendBadgeSpec? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -2229,49 +2523,83 @@ private fun QuickMetricBentoCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 ZephyrIconBadge(
                     icon = icon,
                     tint = accent,
                     contentDescription = title,
-                    badgeSize = 28.dp,
-                    iconSize = 15.dp
+                    badgeSize = 26.dp,
+                    iconSize = 14.dp
                 )
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White.copy(alpha = 0.94f),
-                    letterSpacing = 0.4.sp,
+                    letterSpacing = 0.3.sp,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
             Column {
-                Text(
-                    text = primaryValue,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                ZephyrTelemetryBar(
-                    progress = gaugeProgress,
-                    gradientColors = gaugeColors,
-                    showFullSpectrumTrack = showFullSpectrumTrack
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = primaryValue,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (trendBadge != null) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = trendBadge.color.copy(alpha = 0.16f),
+                            border = BorderStroke(0.8.dp, trendBadge.color.copy(alpha = 0.42f))
+                        ) {
+                            Text(
+                                text = trendBadge.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = trendBadge.color,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                if (trendValues.size >= 2) {
+                    ZephyrTrendSparkline(
+                        values = trendValues,
+                        accentColor = accent,
+                        endAccentColor = trendBadge?.color ?: CyanGlow
+                    )
+                } else {
+                    ZephyrTelemetryBar(
+                        progress = gaugeProgress,
+                        gradientColors = gaugeColors,
+                        showFullSpectrumTrack = showFullSpectrumTrack
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,

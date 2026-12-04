@@ -221,3 +221,117 @@ fun ZephyrTelemetryBar(
         )
     }
 }
+
+/**
+ * Sleek, zero-allocation live trend sparkline for Bento metric cards.
+ * Plots a smooth cubic trend curve with a translucent gradient fill and glowing "now" anchor dot.
+ */
+@Composable
+fun ZephyrTrendSparkline(
+    values: List<Float>,
+    accentColor: Color,
+    endAccentColor: Color = CyanGlow,
+    modifier: Modifier = Modifier
+) {
+    val linePath = remember { androidx.compose.ui.graphics.Path() }
+    val fillPath = remember { androidx.compose.ui.graphics.Path() }
+    val lineBrush = remember(accentColor, endAccentColor) {
+        Brush.horizontalGradient(listOf(accentColor, endAccentColor))
+    }
+    val fillBrush = remember(accentColor) {
+        Brush.verticalGradient(
+            colors = listOf(
+                accentColor.copy(alpha = 0.30f),
+                accentColor.copy(alpha = 0.06f),
+                Color.Transparent
+            )
+        )
+    }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(28.dp)
+    ) {
+        val pts = if (values.size >= 2) values else listOf(0.5f, 0.5f)
+        val w = size.width
+        val h = size.height
+        val padX = 4.dp.toPx()
+        val padTop = 4.dp.toPx()
+        val padBottom = 4.dp.toPx()
+        val usableW = (w - padX * 2f).coerceAtLeast(8f)
+        val usableH = (h - padTop - padBottom).coerceAtLeast(6f)
+
+        val minV = pts.minOrNull() ?: 0f
+        val maxV = pts.maxOrNull() ?: 1f
+        val span = (maxV - minV).let { if (it < 0.001f) 1f else it }
+        val isFlat = (maxV - minV) < 0.001f
+
+        // Subtle horizon baseline
+        drawLine(
+            color = Color.White.copy(alpha = 0.10f),
+            start = Offset(padX, h - padBottom),
+            end = Offset(w - padX, h - padBottom),
+            strokeWidth = 0.8.dp.toPx()
+        )
+
+        fun pointX(i: Int): Float = padX + (i.toFloat() / (pts.size - 1).coerceAtLeast(1)) * usableW
+        fun pointY(v: Float): Float {
+            val norm = if (isFlat) 0.5f else ((v - minV) / span).coerceIn(0f, 1f)
+            return padTop + (1f - norm) * usableH
+        }
+
+        linePath.reset()
+        fillPath.reset()
+
+        val firstX = pointX(0)
+        val firstY = pointY(pts[0])
+        linePath.moveTo(firstX, firstY)
+        fillPath.moveTo(firstX, h - padBottom)
+        fillPath.lineTo(firstX, firstY)
+
+        for (i in 1 until pts.size) {
+            val prevX = pointX(i - 1)
+            val prevY = pointY(pts[i - 1])
+            val currX = pointX(i)
+            val currY = pointY(pts[i])
+            val midX = (prevX + currX) * 0.5f
+            linePath.cubicTo(midX, prevY, midX, currY, currX, currY)
+            fillPath.cubicTo(midX, prevY, midX, currY, currX, currY)
+        }
+
+        val lastX = pointX(pts.lastIndex)
+        val lastY = pointY(pts.last())
+        fillPath.lineTo(lastX, h - padBottom)
+        fillPath.close()
+
+        drawPath(path = fillPath, brush = fillBrush)
+        drawPath(
+            path = linePath,
+            brush = lineBrush,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = 2.0.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round
+            )
+        )
+
+        // Glowing current-time anchor dot (left) + forecast endpoint dot (right)
+        drawCircle(
+            color = accentColor.copy(alpha = 0.34f),
+            radius = 5.2.dp.toPx(),
+            center = Offset(firstX, firstY)
+        )
+        drawCircle(
+            color = Color.White,
+            radius = 2.6.dp.toPx(),
+            center = Offset(firstX, firstY)
+        )
+        drawCircle(
+            color = endAccentColor,
+            radius = 2.2.dp.toPx(),
+            center = Offset(lastX, lastY)
+        )
+    }
+}
+

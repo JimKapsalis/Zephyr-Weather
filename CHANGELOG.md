@@ -4,13 +4,37 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.4.0] — Build 17 (Latest Official Release)
+## [v1.4.1] — Build 18 (Latest Official Release)
 
 ### 📦 Release Assets
-- **GitHub Releases Asset**: [`ZephyrWeather.1.4.0.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.0.apk)
-- **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.0.apk`](./public/assets/ZephyrWeather.1.4.0.apk)
-- **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.0.apk`](./releases/ZephyrWeather.1.4.0.apk)
-- **Root APK Bundle**: [`ZephyrWeather.1.4.0.apk`](./ZephyrWeather.1.4.0.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.1.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.1.apk)
+- **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.1.apk`](./public/assets/ZephyrWeather.1.4.1.apk)
+- **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.1.apk`](./releases/ZephyrWeather.1.4.1.apk)
+- **Root APK Bundle**: [`ZephyrWeather.1.4.1.apk`](./ZephyrWeather.1.4.1.apk)
+
+### 🌙 Sunset, Solar & Moon Horizon Card
+- **Live Moon Arc & True-Phase Lunar Disc**: Upgraded the Sunset & Solar Horizon card to display the Moon's live trajectory arc across the sky alongside a mathematically accurate Moon Phase disc (New Moon, Waxing/Waning Crescent, First/Last Quarter, Waxing/Waning Gibbous, Full Moon), illumination percentage, Full Moon countdown, and **Moonrise / Moonset** times in English & Greek.
+
+### 📈 Live Trend Sparklines & Trend Pills on Weather Cards
+- **10-Hour Trend Sparklines**: Added smooth, zero-allocation trend sparkline graphs and color-coded **`↑ Rising` / `↓ Falling` / `→ Steady`** pills (`↑ Άνοδος` / `↓ Πτώση` / `→ Σταθερό`) to the **Wind**, **Humidity**, **UV Index**, and **Pressure** Bento cards.
+- **Multi-Day Forecast Trend**: Added a **`↑ Warming` / `↓ Cooling` / `→ Steady`** trend pill to the 10-Day Forecast card header.
+
+### ⚡ 60/120fps Smooth Scrolling & Static Navigation Bar
+- **Stopped Settings Icon Rotation**: Removed continuous spinning/wobbling animations from the Settings tab and all bottom navigation bar icons.
+- **Zero-Lag Scrolling**: Decoded full-screen sky photos unscaled (`inScaled = false`, `inSampleSize = 2`), removed idle app-wide 60fps animation loops on Radar/Cities/Settings, gated sky particles to active rain/snow only, switched scrolling list icons & chips to a zero-allocation static path, and removed `IntrinsicSize.Max` double-measure stalls.
+
+### 🐛 Bug Fixes
+- **Live Day/Night Horizon Sync**: Fixed the Sunset, Solar & Moon Horizon card to use the city's live local clock (`resolveIsNightForClock`) so Sun/Moon mode flips accurately at exact sunrise and sunset even on cached data.
+- **Accurate Rain Expected Timing & Probability**: Fixed `RainExpectedCard` so it no longer inflates low rain probability to `30%` and cleanly distinguishes *"Rain possible this hour"* from upcoming hourly rain times.
+- **Compact & Greek Bento Card Layout**: Positioned trend badges neatly next to the primary metric value so Greek titles never clip or collide on compact phone widths.
+- **Emulator Launch Reliability**: Removed full-screen offscreen layer compositing and switched cached sky textures to universal `ARGB_8888` for reliable instant startup across all Android devices and emulators.
+
+---
+
+## [v1.4.0] — Build 17
+
+### 📦 Release Assets
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.0.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.4.0/ZephyrWeather.1.4.0.apk)
 
 ### 🗺️ Completely Reworked Live Weather Radar System
 - **Full-Width Interactive Weather Map**: Replaced the cramped circular sonar UI with a full-width rounded interactive radar map supporting pinch-to-zoom, pan, double-tap zoom, and **Country / Region / City / Town** range presets.
@@ -21,8 +45,14 @@ All notable changes to **Zephyr Weather** are documented in this file.
 ### 🌧️ New "Rain Expected" Card
 - **Placed Directly Below the 24-Hour Hourly Forecast**: Highlights active rain, the exact upcoming hour rain is expected, or the next rainy day in the outlook alongside a 6-hour rain chance bar strip and one-tap **`Radar →`** button.
 
-### 🌅 Photorealistic Live Sunrise, Sunset & Weather Skies
+### 🌅 Photorealistic Live Sunrise, Sunset & Weather Skies + Moon Horizon
 - **Real-Time Dawn & Dusk Horizon Glow**: Photorealistic 9:16 sky photography with minute-by-minute sunrise and sunset color progression paired with clean frosted dark-glass cards and zero background clutter inside cards.
+- **Sunset, Solar & Moon Horizon Card**: Upgraded the Solar Horizon card with a live astronomical Moon trajectory arc, true-phase lunar disc renderer (New, Crescent, Quarter, Gibbous, Full), illumination percentage, Full Moon countdown, and **Moonrise / Moonset** times in English & Greek.
+- **Live Trend Sparklines & Badges on Weather Cards**: Added real-time 10-hour sparkline trend graphs and rising/falling/steady trend pills to the Wind, Humidity, UV, and Pressure Bento cards plus a multi-day warming/cooling trend pill on the 10-Day Forecast card.
+
+### ⚡ 60/120fps Smooth Scrolling & Static Navigation Bar
+- **Zero-Lag Scrolling Across All Tabs**: Decodes full-screen sky photography unscaled in lightweight `RGB_565` cached GPU memory, caches the static sky layer offscreen, restricts background precipitation particles to active rain/snow only, switches scrolling list icons & hourly pills to a zero-allocation static path, removes `IntrinsicSize.Max` double-measure passes, and eliminates idle 60fps animation loops on Radar, Cities, and Settings.
+- **Steady Bottom Navigation Icons**: Removed continuous icon rotation and wobble from the Settings tab and all bottom navigation items so navigation icons stay crisp and still.
 
 ---
 

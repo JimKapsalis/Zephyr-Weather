@@ -10,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -98,10 +97,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.4.0 (Build 17)",
+    appVersionLabel: String = "v1.4.1 (Build 18)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.4.0",
+    latestReleaseTag: String = "v1.4.1",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
@@ -175,7 +174,7 @@ fun SettingsTabScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Max),
+                        .height(82.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     AppLanguage.entries.forEach { langOption ->
@@ -982,21 +981,21 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.4.0 Build 17)
+        // Section 8: GitHub Releases App Updater (v1.4.1 Build 18)
         item {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = if (isGreek) {
-                "## 🌤️ Zephyr Weather v1.4.0 (Build 17) — Επίσημη Έκδοση\n" +
-                    "• Πλήρως Ανανεωμένο Ζωντανό Ραντάρ Καιρού: Διαδραστικός χάρτης πλήρους πλάτους με ζωντανά δεδομένα Doppler βροχής (RainViewer), καθαρούς χάρτες ArcGIS (Σκοτεινός / Δορυφόρος / Οδικός), Play/Pause κινούμενο βρόχο, γραμμές ανέμου και καθαρή διατύπωση παντού.\n" +
-                    "• Νέα Κάρτα «Αναμένεται Βροχή»: Κάτω από την 24ωρη ωριαία πρόγνωση, δείχνει αμέσως πότε έρχεται η επόμενη βροχή, μπάρα πιθανότητας 6 ωρών και άμεση μετάβαση στο Ραντάρ.\n" +
-                    "• Ζωντανός Ουρανός Ανατολής & Δύσης: Φωτορεαλιστικά υπόβαθρα ουρανού με πραγματική πρόοδο χρωμάτων λεπτό προς λεπτό κατά την ανατολή και τη δύση.\n" +
-                    "• Καθαρές Γυάλινες Κάρτες & Άμεση Εκκίνηση: Κρυστάλλινες κάρτες χωρίς θόρυβο στο φόντο, χαμηλή κατανάλωση μπαταρίας και άμεση λήψη του ZephyrWeather.1.4.0.apk."
+                "## 🌤️ Zephyr Weather v1.4.1 (Build 18) — Επίσημη Έκδοση\n" +
+                    "• Ήλιος, Δύση & Σελήνη: Νέα τροχιά Σελήνης στον ορίζοντα, ζωντανός δίσκος φάσης Σελήνης, ποσοστό φωτεινότητας, αντίστροφη μέτρηση Πανσελήνου και ώρες Ανατολής / Δύσης Σελήνης.\n" +
+                    "• Τάσεις & Γραφήματα στις Κάρτες: Ζωντανές καμπύλες τάσης 10 ωρών (sparklines) και ενδείξεις Άνοδος / Πτώση / Σταθερό σε Άνεμο, Υγρασία, UV, Πίεση και 10ήμερη πρόγνωση.\n" +
+                    "• Ομαλή Κύλιση 60/120fps & Σταθερή Μπάρα: Σταμάτησε η περιστροφή του εικονιδίου Ρυθμίσεων, βελτιστοποιήθηκαν οι υφές ουρανού σε RGB_565 και εξαλείφθηκε το lag στην κύλιση.\n" +
+                    "• Διορθώσεις Σφαλμάτων: Ακριβής εναλλαγή ημέρας/νύχτας στον ορίζοντα, διορθωμένη πιθανότητα βροχής στην κάρτα «Αναμένεται Βροχή» και άμεση λήψη του ZephyrWeather.1.4.1.apk."
             } else {
-                "## 🌤️ Zephyr Weather v1.4.0 (Build 17) — Official Release\n" +
-                    "• Rebuilt Live Weather Radar Map: Full-width interactive map with live RainViewer Doppler precipitation, crisp keyless ArcGIS Dark / Satellite / Streets tiles, Play/Pause animated loop, wind streamlines, and clean natural wording.\n" +
-                    "• New Rain Expected Card: Positioned right beneath the 24-Hour Hourly forecast showing active or upcoming rain timing, 6-hour rain bars, and one-tap radar access.\n" +
-                    "• Live Sunrise & Sunset Skies: Photorealistic sky backdrops with real-time minute-by-minute horizon glow progression through dawn and dusk.\n" +
-                    "• Clean Frosted-Glass Cards & Zero-Lag Launch: Distraction-free translucent cards, battery-smart background updates, and direct delivery of ZephyrWeather.1.4.0.apk."
+                "## 🌤️ Zephyr Weather v1.4.1 (Build 18) — Official Release\n" +
+                    "• Sunset, Solar & Moon Horizon: Added live Moon trajectory on the horizon arc, accurate Moon Phase disc, illumination %, Full Moon countdown, and Moonrise / Moonset times.\n" +
+                    "• Live Card Trends & Sparklines: Added 10-hour trend sparklines and Rising / Falling / Steady badges to Wind, Humidity, UV, and Pressure cards plus a warming/cooling trend pill on 10-Day Forecast.\n" +
+                    "• 60/120fps Smooth Scrolling & Static Nav Bar: Stopped the Settings icon rotation, cached unscaled RGB_565 sky backdrops, and eliminated scroll lag across every tab.\n" +
+                    "• Bug Fixes: Live clock day/night horizon sync, accurate Rain Expected probability wording, clean Greek/narrow-screen trend pills, and direct delivery of ZephyrWeather.1.4.1.apk."
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

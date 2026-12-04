@@ -677,24 +677,38 @@ class ExampleRobolectricTest {
 
     @Test
     fun `export debug apk and offline html installer to project root for zip download`() {
-        assertEquals("v1.4.0", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(17, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.4.0.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.4.0", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.4.0.apk"))
+        assertEquals("v1.4.1", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(18, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.4.1.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.4.1", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.4.1.apk"))
         assertEquals("v1.5", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.5 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5", "v1.4.0"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.apk", "v1.4.0"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.4.0", "v1.4.0"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.4.0"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.4.0"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.4.0"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.4.0"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5", "v1.4.1"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.apk", "v1.4.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.4.1", "v1.4.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.4.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.4.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.4.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.4.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.4.1"))
 
-        // Verify Build 17 reworked radar layer titles and dark radar map style
+        // Verify reworked radar layer titles and dark radar map style
         assertEquals("Precipitation", com.example.model.RadarLayerMode.RAIN.localizedTitle(com.example.model.AppLanguage.ENGLISH))
         assertEquals("Βροχή", com.example.model.RadarLayerMode.RAIN.localizedTitle(com.example.model.AppLanguage.GREEK))
         assertEquals("Wind Flow", com.example.model.RadarLayerMode.WIND.localizedTitle(com.example.model.AppLanguage.ENGLISH))
         assertEquals("dark_radar", com.example.util.SatelliteMapStyle.DARK_RADAR.id)
+
+        // Verify LunarAstronomy real-time moon phase calculations (New Moon, First Quarter, Full Moon)
+        val refNewMoonMs = 947_182_440_000L
+        val synodicMs = (29.53058867 * 86_400_000.0).toLong()
+        val newMoon = com.example.util.LunarAstronomy.compute("06:30", "19:30", "Europe/Athens", refNewMoonMs)
+        assertEquals(0, newMoon.illuminationPercent)
+        assertEquals("New Moon", newMoon.localizedPhaseName(false))
+        assertEquals("Νέα Σελήνη", newMoon.localizedPhaseName(true))
+
+        val fullMoon = com.example.util.LunarAstronomy.compute("06:30", "19:30", "Europe/Athens", refNewMoonMs + synodicMs / 2L)
+        assertEquals(100, fullMoon.illuminationPercent)
+        assertEquals("Full Moon", fullMoon.localizedPhaseName(false))
+        assertEquals("Πανσέληνος", fullMoon.localizedPhaseName(true))
 
         // Verify cached rain weather code and day/night flag are preserved in instant preview bundle (Build 15 fix)
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -771,7 +785,7 @@ class ExampleRobolectricTest {
             "ZephyrWeather.1.3.6.apk",
             "ZephyrWeather.1.3.7.apk",
             "ZephyrWeather.1.3.8.apk",
-            "ZephyrWeather.1.4.1.apk",
+            "ZephyrWeather.1.4.0.apk",
             "ZephyrWeather.1.4.2.apk"
         ).forEach { oldName ->
             java.io.File(rootDir, oldName).delete()
@@ -791,15 +805,15 @@ class ExampleRobolectricTest {
         val sourceApk = candidates.firstOrNull { it.exists() && it.length() > 100_000L }
         if (sourceApk != null) {
             val apkBytes = sourceApk.readBytes()
-            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.4.0.apk")
+            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.4.1.apk")
             rootApk.writeBytes(apkBytes)
             assertTrue(rootApk.exists() && rootApk.length() > 100_000L)
 
-            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.4.0.apk")
+            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.4.1.apk")
             assetsApk.writeBytes(apkBytes)
             assertTrue(assetsApk.exists() && assetsApk.length() > 100_000L)
 
-            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.4.0.apk")
+            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.4.1.apk")
             releasesApk.writeBytes(apkBytes)
             assertTrue(releasesApk.exists() && releasesApk.length() > 100_000L)
         }

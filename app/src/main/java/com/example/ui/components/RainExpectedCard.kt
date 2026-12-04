@@ -57,11 +57,12 @@ fun RainExpectedCard(
         bundle.current.precipitationMm >= 0.15 || isRainWmoCode(bundle.current.weatherCode)
     }
 
-    val nextRainHour = remember(next24Hours) {
-        next24Hours.firstOrNull { hour ->
+    val nextRainHourIndex = remember(next24Hours) {
+        next24Hours.indexOfFirst { hour ->
             hour.precipProbability >= 30 || hour.precipMm >= 0.15 || isRainWmoCode(hour.weatherCode)
         }
     }
+    val nextRainHour = if (nextRainHourIndex >= 0) next24Hours.getOrNull(nextRainHourIndex) else null
 
     val nextRainDay = remember(bundle.daily) {
         bundle.daily.drop(1).firstOrNull { day ->
@@ -103,11 +104,19 @@ fun RainExpectedCard(
 
         nextRainHour != null -> {
             val timeLabel = nextRainHour.displayHour
-            val prob = nextRainHour.precipProbability.coerceAtLeast(30)
+            val prob = nextRainHour.precipProbability.coerceIn(0, 100)
             if (isGreek) {
-                "Αναμένεται βροχή γύρω στις $timeLabel • $prob% πιθανότητα"
+                if (nextRainHourIndex == 0) {
+                    "Πιθανή βροχή αυτή την ώρα • $prob% πιθανότητα"
+                } else {
+                    "Αναμένεται βροχή γύρω στις $timeLabel • $prob% πιθανότητα"
+                }
             } else {
-                "Rain expected around $timeLabel • $prob% chance"
+                if (nextRainHourIndex == 0) {
+                    "Rain possible this hour • $prob% chance"
+                } else {
+                    "Rain expected around $timeLabel • $prob% chance"
+                }
             }
         }
 

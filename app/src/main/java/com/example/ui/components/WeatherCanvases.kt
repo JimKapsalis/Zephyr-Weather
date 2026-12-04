@@ -44,10 +44,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,6 +74,8 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
@@ -79,11 +83,32 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import com.example.R
 import com.example.util.rememberTownSatelliteImageBitmap
+
+private val UNSCALED_SKY_BITMAP_CACHE = HashMap<Int, ImageBitmap>(8)
+
+@Composable
+private fun rememberUnscaledSkyBitmap(resId: Int): ImageBitmap? {
+    val context = LocalContext.current
+    return remember(resId) {
+        UNSCALED_SKY_BITMAP_CACHE[resId] ?: runCatching {
+            val opts = BitmapFactory.Options().apply {
+                inScaled = false
+                inSampleSize = 2
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            BitmapFactory.decodeResource(context.resources, resId, opts)?.asImageBitmap()
+        }.getOrNull()?.also { decoded ->
+            UNSCALED_SKY_BITMAP_CACHE[resId] = decoded
+        }
+    }
+}
 
 /**
  * Immutable pre-computed particle descriptor so zero allocations occur during Canvas draw frames.
@@ -717,30 +742,51 @@ fun WeatherSkyBackdrop(
         else -> 0.56f
     }
 
+    val baseSkyBrush = remember(topColor, midColor, bottomColor) {
+        Brush.verticalGradient(colors = listOf(topColor, midColor, bottomColor))
+    }
+    val scrimBrush = remember(topColor, bottomColor, topScrimAlpha, midScrimAlpha, bottomScrimAlpha) {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.00f to Color(0xFF030B17).copy(alpha = topScrimAlpha),
+                0.28f to topColor.copy(alpha = midScrimAlpha),
+                0.68f to bottomColor.copy(alpha = (midScrimAlpha + 0.14f).coerceAtMost(0.54f)),
+                1.00f to Color(0xFF020814).copy(alpha = bottomScrimAlpha)
+            )
+        )
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
-        // 1. Real 9:16 sky photography crossfade (cached in hardware RenderNode for 120fps scrolling)
+        // 1. Real 9:16 sky photography + live dawn/dusk glow decoded unscaled for zero-jank scrolling and universal emulator compatibility
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(topColor, midColor, bottomColor)
-                    )
-                )
-                .graphicsLayer()
+                .background(baseSkyBrush)
         ) {
             Crossfade(
                 targetState = textureRes,
-                animationSpec = tween(durationMillis = 700),
+                animationSpec = tween(durationMillis = 550),
                 label = "photorealistic_sky_crossfade"
             ) { activeSkyDrawable ->
-                Image(
-                    painter = painterResource(id = activeSkyDrawable),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alpha = if (isNightScene && isStormyScene) 0.86f else 0.95f,
-                    modifier = Modifier.fillMaxSize()
-                )
+                val unscaledBitmap = rememberUnscaledSkyBitmap(activeSkyDrawable)
+                val photoAlpha = if (isNightScene && isStormyScene) 0.86f else 0.95f
+                if (unscaledBitmap != null) {
+                    Image(
+                        bitmap = unscaledBitmap,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alpha = photoAlpha,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = activeSkyDrawable),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alpha = photoAlpha,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
 
             // 2. Live solar horizon warmth progression during actual Sunrise & Sunset minutes
@@ -749,7 +795,6 @@ fun WeatherSkyBackdrop(
                     val w = size.width
                     val h = size.height
                     if (isSunriseScene) {
-                        // Rising warm apricot-gold horizon glow that subtly climbs & brightens as sun rises
                         val sunY = h * (0.58f - clampedProgress * 0.14f)
                         val sunCenter = Offset(w * 0.64f, sunY)
                         val glowStrength = 0.14f + clampedProgress * 0.12f
@@ -768,7 +813,6 @@ fun WeatherSkyBackdrop(
                             radius = w * 0.76f
                         )
                     } else {
-                        // Setting molten copper-rose glow that gently sinks & melts into twilight indigo
                         val sunY = h * (0.44f + clampedProgress * 0.14f)
                         val sunCenter = Offset(w * 0.72f, sunY)
                         val glowStrength = (0.24f - clampedProgress * 0.08f).coerceAtLeast(0.10f)
@@ -794,27 +838,18 @@ fun WeatherSkyBackdrop(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.00f to Color(0xFF030B17).copy(alpha = topScrimAlpha),
-                                0.28f to topColor.copy(alpha = midScrimAlpha),
-                                0.68f to bottomColor.copy(alpha = (midScrimAlpha + 0.14f).coerceAtMost(0.54f)),
-                                1.00f to Color(0xFF020814).copy(alpha = bottomScrimAlpha)
-                            )
-                        )
-                    )
+                    .background(scrimBrush)
             )
         }
 
-        // 4. Subtle live weather motion layered over the real sky photography
-        WeatherParticleSystem(
-            visualSpec = visualSpec,
-            isCompactOverlay = false,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer()
-        )
+        // 4. Only run full-screen live particles during active rain/storm/snowfall so clear/cloudy/sunset/night skies scroll at 0 background GPU churn
+        if (isStormyScene || isSnowScene) {
+            WeatherParticleSystem(
+                visualSpec = visualSpec,
+                isCompactOverlay = false,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }
 
@@ -1346,28 +1381,45 @@ fun AnimatedWeatherStatusIcon(
     visualSpec: WeatherVisualSpec,
     iconSize: Dp = 22.dp,
     contentDescription: String? = visualSpec.label,
-    animateContinuous: Boolean = true,
+    animateContinuous: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val sharedPhase = LocalSharedWeatherIconPhase.current
-    val isResumed = rememberIsAppResumed()
-    val localPhaseAnim = remember { Animatable(0.20f) }
-    LaunchedEffect(animateContinuous, isResumed, sharedPhase == null) {
-        if (sharedPhase == null && animateContinuous && isResumed) {
-            while (isResumed) {
-                localPhaseAnim.snapTo(0f)
-                localPhaseAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 3200, easing = LinearEasing)
-                )
-            }
-        } else if (!animateContinuous || !isResumed) {
-            localPhaseAnim.snapTo(0.20f)
+    // Fast zero-allocation static path for scrolling lists (10-Day, 24-Hour, Cities):
+    // skips LifecycleEventObserver, Animatable, LaunchedEffect, and Canvas completely.
+    if (!animateContinuous) {
+        Box(
+            modifier = modifier.size(iconSize * 1.15f),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = visualSpec.icon,
+                contentDescription = contentDescription,
+                tint = visualSpec.resolvedIconTint(),
+                modifier = Modifier.size(iconSize)
+            )
         }
+        return
     }
-    val phaseState: State<Float> = if (animateContinuous && sharedPhase != null) {
+
+    val sharedPhase = LocalSharedWeatherIconPhase.current
+    val phaseState: State<Float> = if (sharedPhase != null) {
         sharedPhase
     } else {
+        val isResumed = rememberIsAppResumed()
+        val localPhaseAnim = remember { Animatable(0.20f) }
+        LaunchedEffect(isResumed) {
+            if (isResumed) {
+                while (isResumed) {
+                    localPhaseAnim.snapTo(0f)
+                    localPhaseAnim.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 3200, easing = LinearEasing)
+                    )
+                }
+            } else {
+                localPhaseAnim.snapTo(0.20f)
+            }
+        }
         localPhaseAnim.asState()
     }
 
@@ -1572,20 +1624,24 @@ fun LottieStyleWeatherHeroBadge(
     }
 
     val sharedPhase = LocalSharedWeatherIconPhase.current
-    val isResumed = rememberIsAppResumed()
-    val localOrbitPhase = remember { Animatable(0.125f) }
-    LaunchedEffect(sharedPhase == null, isResumed) {
-        if (sharedPhase == null && isResumed) {
-            while (isResumed) {
-                localOrbitPhase.snapTo(0f)
-                localOrbitPhase.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 4800, easing = LinearEasing)
-                )
+    val phaseState: State<Float> = if (sharedPhase != null) {
+        sharedPhase
+    } else {
+        val isResumed = rememberIsAppResumed()
+        val localOrbitPhase = remember { Animatable(0.125f) }
+        LaunchedEffect(isResumed) {
+            if (isResumed) {
+                while (isResumed) {
+                    localOrbitPhase.snapTo(0f)
+                    localOrbitPhase.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 4800, easing = LinearEasing)
+                    )
+                }
             }
         }
+        localOrbitPhase.asState()
     }
-    val phaseState: State<Float> = sharedPhase ?: localOrbitPhase.asState()
 
     val orbitalDash = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 10f)) }
     val twoPi = (2.0 * PI).toFloat()
@@ -1677,16 +1733,20 @@ fun LottieStyleWeatherHeroBadge(
             }
         }
 
-        AnimatedWeatherStatusIcon(
-            visualSpec = visualSpec,
-            iconSize = 36.dp,
-            contentDescription = visualSpec.label,
-            animateContinuous = true,
-            modifier = Modifier.graphicsLayer {
-                scaleX = entranceScale.value
-                scaleY = entranceScale.value
-            }
-        )
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalSharedWeatherIconPhase provides phaseState
+        ) {
+            AnimatedWeatherStatusIcon(
+                visualSpec = visualSpec,
+                iconSize = 36.dp,
+                contentDescription = visualSpec.label,
+                animateContinuous = true,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = entranceScale.value
+                    scaleY = entranceScale.value
+                }
+            )
+        }
     }
 }
 
@@ -1721,8 +1781,8 @@ fun LiveWeatherRadarCanvas(
 ) {
     val isResumed = rememberIsAppResumed()
     val flowPhaseAnim = remember { Animatable(0f) }
-    LaunchedEffect(layerMode, isResumed) {
-        if (isResumed && (layerMode == RadarLayerMode.WIND || !satelliteOnlyMode)) {
+    LaunchedEffect(layerMode, satelliteOnlyMode, isResumed) {
+        if (isResumed && layerMode == RadarLayerMode.WIND && !satelliteOnlyMode) {
             while (isResumed) {
                 flowPhaseAnim.snapTo(0f)
                 flowPhaseAnim.animateTo(
@@ -2407,19 +2467,25 @@ fun WindCompassCanvas(
 fun SolarHorizonCanvas(
     sunProgress: Float,
     isDay: Boolean,
+    moonPhaseFraction: Float = 0.5f,
+    moonProgress: Float = 0.72f,
+    isMoonAboveHorizon: Boolean = !isDay,
     modifier: Modifier = Modifier
 ) {
     val horizonDash = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 7f)) }
     val altitudeDash = remember { PathEffect.dashPathEffect(floatArrayOf(5f, 5f)) }
+    val moonArcDash = remember { PathEffect.dashPathEffect(floatArrayOf(4f, 6f)) }
     val fullArc = remember { Path() }
     val activeArc = remember { Path() }
+    val moonArcPath = remember { Path() }
     val filledAreaPath = remember { Path() }
     val mountainPath = remember { Path() }
+    val moonClipPath = remember { Path() }
     val activeArcBrush = remember(isDay) {
         if (isDay) {
             Brush.horizontalGradient(listOf(AmberSol, Color(0xFFFB923C), CoralWarmth))
         } else {
-            Brush.horizontalGradient(listOf(CyanZephyr, Color(0xFFA78BFA), Color(0xFFEC4899)))
+            Brush.horizontalGradient(listOf(CyanZephyr, Color(0xFFC4B5FD), Color(0xFFE2E8F0)))
         }
     }
     val daylightFillBrush = remember(isDay) {
@@ -2434,7 +2500,7 @@ fun SolarHorizonCanvas(
         } else {
             Brush.verticalGradient(
                 colors = listOf(
-                    Color(0xFFA78BFA).copy(alpha = 0.24f),
+                    Color(0xFFC4B5FD).copy(alpha = 0.22f),
                     CyanZephyr.copy(alpha = 0.08f),
                     Color.Transparent
                 )
@@ -2453,7 +2519,7 @@ fun SolarHorizonCanvas(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(126.dp)
+            .height(132.dp)
     ) {
         val w = size.width
         val h = size.height
@@ -2462,7 +2528,8 @@ fun SolarHorizonCanvas(
         val rightX = w - 22.dp.toPx()
         val arcWidth = (rightX - leftX).coerceAtLeast(10f)
         val peakY = h * 0.16f
-        val clamped = sunProgress.coerceIn(0.03f, 0.97f)
+        val clampedSun = sunProgress.coerceIn(0.03f, 0.97f)
+        val clampedMoon = moonProgress.coerceIn(0.06f, 0.94f)
 
         // Subtle zenith elevation guide lines
         drawLine(
@@ -2479,14 +2546,15 @@ fun SolarHorizonCanvas(
             pathEffect = altitudeDash
         )
 
-        // Subtle ambient twilight star sparkles in upper corners
-        val starAlpha = if (isDay) 0.16f else 0.55f
-        drawCircle(Color.White.copy(alpha = starAlpha), 1.4.dp.toPx(), Offset(w * 0.12f, h * 0.22f))
-        drawCircle(CyanGlow.copy(alpha = starAlpha * 0.9f), 1.1.dp.toPx(), Offset(w * 0.21f, h * 0.14f))
+        // Ambient twilight / nocturnal star sparkles
+        val starAlpha = if (isDay) 0.18f else 0.62f
+        drawCircle(Color.White.copy(alpha = starAlpha), 1.4.dp.toPx(), Offset(w * 0.11f, h * 0.22f))
+        drawCircle(CyanGlow.copy(alpha = starAlpha * 0.9f), 1.1.dp.toPx(), Offset(w * 0.22f, h * 0.14f))
+        drawCircle(Color(0xFFE2E8F0).copy(alpha = starAlpha * 0.85f), 1.2.dp.toPx(), Offset(w * 0.42f, h * 0.10f))
         drawCircle(Color.White.copy(alpha = starAlpha), 1.5.dp.toPx(), Offset(w * 0.84f, h * 0.18f))
         drawCircle(AmberSol.copy(alpha = starAlpha * 0.85f), 1.2.dp.toPx(), Offset(w * 0.91f, h * 0.30f))
 
-        // Full dotted trajectory arc
+        // Full dotted solar trajectory arc
         fullArc.reset()
         val fullSteps = 44
         for (s in 0..fullSteps) {
@@ -2501,25 +2569,45 @@ fun SolarHorizonCanvas(
             style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, pathEffect = altitudeDash)
         )
 
-        // Warm translucent twilight glow filled beneath the elapsed sun trajectory
-        val sunX = leftX + arcWidth * clamped
-        val sunY = horizonY - sin(clamped * PI).toFloat() * (horizonY - peakY)
+        // Secondary subtle lunar orbit guide arc slightly below solar zenith when Moon is visible
+        val moonPeakY = peakY + (horizonY - peakY) * 0.16f
+        if (isMoonAboveHorizon || !isDay) {
+            moonArcPath.reset()
+            for (s in 0..36) {
+                val t = s / 36f
+                val x = leftX + arcWidth * t
+                val y = horizonY - sin(t * PI).toFloat() * (horizonY - moonPeakY)
+                if (s == 0) moonArcPath.moveTo(x, y) else moonArcPath.lineTo(x, y)
+            }
+            drawPath(
+                path = moonArcPath,
+                color = Color(0xFFC4B5FD).copy(alpha = if (isDay) 0.24f else 0.38f),
+                style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round, pathEffect = moonArcDash)
+            )
+        }
+
+        // Primary luminous arc fill (Sun during day, Moon at night)
+        val primaryProgress = if (isDay) clampedSun else clampedMoon
+        val primaryPeak = if (isDay) peakY else moonPeakY
+        val primaryX = leftX + arcWidth * primaryProgress
+        val primaryY = horizonY - sin(primaryProgress * PI).toFloat() * (horizonY - primaryPeak)
+
         activeArc.reset()
         filledAreaPath.reset()
         filledAreaPath.moveTo(leftX, horizonY)
         val activeSteps = 28
         for (s in 0..activeSteps) {
-            val t = (s / activeSteps.toFloat()) * clamped
+            val t = (s / activeSteps.toFloat()) * primaryProgress
             val x = leftX + arcWidth * t
-            val y = horizonY - sin(t * PI).toFloat() * (horizonY - peakY)
+            val y = horizonY - sin(t * PI).toFloat() * (horizonY - primaryPeak)
             if (s == 0) activeArc.moveTo(x, y) else activeArc.lineTo(x, y)
             filledAreaPath.lineTo(x, y)
         }
-        filledAreaPath.lineTo(sunX, horizonY)
+        filledAreaPath.lineTo(primaryX, horizonY)
         filledAreaPath.close()
         drawPath(path = filledAreaPath, brush = daylightFillBrush)
 
-        // Soft glowing mountain ridge silhouette resting along the horizon
+        // Soft mountain ridge silhouette resting along the horizon
         mountainPath.reset()
         mountainPath.moveTo(0f, h)
         mountainPath.lineTo(0f, horizonY + 8.dp.toPx())
@@ -2546,7 +2634,7 @@ fun SolarHorizonCanvas(
         drawPath(
             path = activeArc,
             brush = activeArcBrush,
-            style = Stroke(width = 3.4.dp.toPx(), cap = StrokeCap.Round)
+            style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
         )
 
         // Sunrise & Sunset glowing horizon beacon dots
@@ -2555,38 +2643,212 @@ fun SolarHorizonCanvas(
         drawCircle(CyanGlow.copy(alpha = 0.28f), 6.5.dp.toPx(), Offset(rightX, horizonY))
         drawCircle(CyanGlow, 3.2.dp.toPx(), Offset(rightX, horizonY))
 
-        // Vertical altitude drop-beam from the sun orb to the horizon
-        val orbColor = if (isDay) AmberSol else Color(0xFFA78BFA)
-        drawLine(
-            color = orbColor.copy(alpha = 0.42f),
-            start = Offset(sunX, sunY + 7.dp.toPx()),
-            end = Offset(sunX, horizonY),
-            strokeWidth = 1.3.dp.toPx(),
-            pathEffect = altitudeDash
+        // Render the Moon orb on the horizon sky (prominent at night, subtle silver crescent/disc during daytime if above horizon)
+        val moonX = leftX + arcWidth * clampedMoon
+        val moonY = if (isMoonAboveHorizon || !isDay) {
+            horizonY - sin(clampedMoon * PI).toFloat() * (horizonY - moonPeakY)
+        } else {
+            horizonY + 10.dp.toPx()
+        }
+        val moonR = if (!isDay) 8.5.dp.toPx() else 6.2.dp.toPx()
+        val moonAlpha = when {
+            !isDay -> 1.0f
+            isMoonAboveHorizon -> 0.85f
+            else -> 0.55f
+        }
+        if (!isDay) {
+            drawLine(
+                color = Color(0xFFC4B5FD).copy(alpha = 0.45f),
+                start = Offset(moonX, moonY + moonR + 2.dp.toPx()),
+                end = Offset(moonX, horizonY),
+                strokeWidth = 1.3.dp.toPx(),
+                pathEffect = altitudeDash
+            )
+        }
+        drawLunarOrb(
+            center = Offset(moonX, moonY),
+            radius = moonR,
+            phaseFraction = moonPhaseFraction,
+            alpha = moonAlpha,
+            clipPath = moonClipPath
         )
 
-        // Multi-layered radiant Sun / Moon orb corona
-        drawCircle(
-            color = orbColor.copy(alpha = 0.14f),
-            radius = 22.dp.toPx(),
-            center = Offset(sunX, sunY)
-        )
-        drawCircle(
-            color = orbColor.copy(alpha = 0.30f),
-            radius = 14.dp.toPx(),
-            center = Offset(sunX, sunY)
-        )
-        drawCircle(
-            color = orbColor,
-            radius = 7.5.dp.toPx(),
-            center = Offset(sunX, sunY)
-        )
-        drawCircle(
-            color = Color.White.copy(alpha = 0.90f),
-            radius = 3.5.dp.toPx(),
-            center = Offset(sunX - 1.5.dp.toPx(), sunY - 1.5.dp.toPx())
+        // Render the Sun orb (prominent during daylight; warm below-horizon twilight glow at night)
+        if (isDay) {
+            val sunX = leftX + arcWidth * clampedSun
+            val sunY = horizonY - sin(clampedSun * PI).toFloat() * (horizonY - peakY)
+            drawLine(
+                color = AmberSol.copy(alpha = 0.42f),
+                start = Offset(sunX, sunY + 7.dp.toPx()),
+                end = Offset(sunX, horizonY),
+                strokeWidth = 1.3.dp.toPx(),
+                pathEffect = altitudeDash
+            )
+            drawCircle(
+                color = AmberSol.copy(alpha = 0.14f),
+                radius = 21.dp.toPx(),
+                center = Offset(sunX, sunY)
+            )
+            drawCircle(
+                color = AmberSol.copy(alpha = 0.30f),
+                radius = 13.5.dp.toPx(),
+                center = Offset(sunX, sunY)
+            )
+            drawCircle(
+                color = AmberSol,
+                radius = 7.5.dp.toPx(),
+                center = Offset(sunX, sunY)
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.90f),
+                radius = 3.4.dp.toPx(),
+                center = Offset(sunX - 1.5.dp.toPx(), sunY - 1.5.dp.toPx())
+            )
+        }
+    }
+}
+
+/**
+ * High-precision static Canvas disc rendering the exact illuminated lunar phase
+ * (New -> Waxing Crescent -> First Quarter -> Waxing Gibbous -> Full -> Waning)
+ * with zero per-frame animations for 120fps scrolling.
+ */
+@Composable
+fun MoonPhaseDiscCanvas(
+    phaseFraction: Float,
+    modifier: Modifier = Modifier
+) {
+    val clipPath = remember { Path() }
+    Canvas(modifier = modifier.size(46.dp)) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * 0.38f
+        drawLunarOrb(
+            center = center,
+            radius = radius,
+            phaseFraction = phaseFraction,
+            alpha = 1f,
+            clipPath = clipPath
         )
     }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLunarOrb(
+    center: Offset,
+    radius: Float,
+    phaseFraction: Float,
+    alpha: Float,
+    clipPath: Path
+) {
+    val p = phaseFraction.coerceIn(0f, 1f)
+    val litColor = Color(0xFFF8FAFC).copy(alpha = alpha)
+    val warmTint = Color(0xFFFEF9C3).copy(alpha = alpha * 0.45f)
+    val darkColor = Color(0xFF0B1628).copy(alpha = 0.96f * alpha)
+    val glowColor = Color(0xFFC4B5FD)
+
+    // Soft silver-lavender lunar halo
+    drawCircle(
+        color = glowColor.copy(alpha = 0.14f * alpha),
+        radius = radius * 1.95f,
+        center = center
+    )
+    drawCircle(
+        color = glowColor.copy(alpha = 0.24f * alpha),
+        radius = radius * 1.35f,
+        center = center
+    )
+
+    // Unlit lunar disc base
+    drawCircle(
+        color = darkColor,
+        radius = radius,
+        center = center
+    )
+
+    // Exact 3D spherical terminator projection clipped to the lunar circle
+    clipPath.reset()
+    clipPath.addOval(
+        androidx.compose.ui.geometry.Rect(
+            left = center.x - radius,
+            top = center.y - radius,
+            right = center.x + radius,
+            bottom = center.y + radius
+        )
+    )
+    clipPath(clipPath) {
+        val theta = p * 2.0 * PI
+        val tx = (cos(theta) * radius).toFloat()
+        val absTx = abs(tx)
+        val fullRect = androidx.compose.ui.geometry.Rect(
+            left = center.x - radius,
+            top = center.y - radius,
+            right = center.x + radius,
+            bottom = center.y + radius
+        )
+
+        if (p <= 0.5f) {
+            // Waxing: right semicircle illuminated
+            drawArc(
+                color = litColor,
+                startAngle = -90f,
+                sweepAngle = 180f,
+                useCenter = true,
+                topLeft = fullRect.topLeft,
+                size = fullRect.size
+            )
+            val ovalColor = if (p < 0.25f) darkColor else litColor
+            if (absTx > 0.4f) {
+                drawOval(
+                    color = ovalColor,
+                    topLeft = Offset(center.x - absTx, center.y - radius),
+                    size = Size(absTx * 2f, radius * 2f)
+                )
+            }
+        } else {
+            // Waning: left semicircle illuminated
+            drawArc(
+                color = litColor,
+                startAngle = 90f,
+                sweepAngle = 180f,
+                useCenter = true,
+                topLeft = fullRect.topLeft,
+                size = fullRect.size
+            )
+            val ovalColor = if (p <= 0.75f) litColor else darkColor
+            if (absTx > 0.4f) {
+                drawOval(
+                    color = ovalColor,
+                    topLeft = Offset(center.x - absTx, center.y - radius),
+                    size = Size(absTx * 2f, radius * 2f)
+                )
+            }
+        }
+
+        // Subtle warm moonlight sheen & soft crater texture inside the disc
+        drawCircle(
+            color = warmTint,
+            radius = radius,
+            center = center,
+            alpha = 0.16f
+        )
+        drawCircle(
+            color = Color(0xFF94A3B8).copy(alpha = 0.22f * alpha),
+            radius = radius * 0.22f,
+            center = Offset(center.x + radius * 0.22f, center.y - radius * 0.18f)
+        )
+        drawCircle(
+            color = Color(0xFF94A3B8).copy(alpha = 0.16f * alpha),
+            radius = radius * 0.15f,
+            center = Offset(center.x - radius * 0.24f, center.y + radius * 0.20f)
+        )
+    }
+
+    // Crisp silver lunar rim so slim crescents and New Moon remain sharp
+    drawCircle(
+        color = Color(0xFFE2E8F0).copy(alpha = 0.52f * alpha),
+        radius = radius,
+        center = center,
+        style = Stroke(width = 1.1.dp.toPx())
+    )
 }
 
 @Composable

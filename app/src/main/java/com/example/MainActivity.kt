@@ -111,7 +111,6 @@ import com.example.model.WmoWeatherMapper
 import com.example.ui.LoadingState
 import com.example.ui.WeatherNavTab
 import com.example.ui.WeatherViewModel
-import com.example.ui.components.LocalSharedWeatherIconPhase
 import com.example.ui.components.WeatherSkyBackdrop
 import kotlin.math.PI
 import kotlin.math.abs
@@ -432,7 +431,6 @@ fun ZephyrWeatherApp(
         themeSetting = state.selectedTheme,
         wordColorPalette = state.selectedWordPalette
     ) {
-        com.example.ui.components.ProvideSharedWeatherIconAnimation {
         val currentLoadingState = state.loadingState
         val activeBundle = state.primaryBundle ?: (currentLoadingState as? LoadingState.Success)?.bundle
         val liveClock = rememberLiveGreeceClock(activeBundle?.timezoneId)
@@ -1099,7 +1097,6 @@ fun ZephyrWeatherApp(
                 }
             }
         }
-        }
     }
 }
 
@@ -1110,8 +1107,6 @@ fun ZephyrBottomNavBar(
     onSelectTab: (WeatherNavTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val sharedPhase = LocalSharedWeatherIconPhase.current
-    val twoPi = (2.0 * PI).toFloat()
 
     val items = remember(language) {
         listOf(
@@ -1240,7 +1235,6 @@ fun ZephyrBottomNavBar(
                         ),
                         label = "navTabIconScale_${item.tab.name}"
                     )
-                    val tabStagger = index * 0.23f
 
                     Surface(
                         shape = RoundedCornerShape(22.dp),
@@ -1263,16 +1257,14 @@ fun ZephyrBottomNavBar(
                                 modifier = Modifier.size(28.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                // Subtle animated halo pulse behind active navigation icon (draw-phase only)
+                                // Clean static soft halo behind active navigation icon (zero continuous redraws)
                                 if (isSelected) {
-                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                        val phase = ((sharedPhase?.value ?: 0.25f) + tabStagger) % 1f
-                                        val pulse = 0.84f + 0.16f * sin(phase * twoPi)
-                                        drawCircle(
-                                            color = glowTint.copy(alpha = 0.22f * pulse),
-                                            radius = (size.minDimension / 2f) * pulse
-                                        )
-                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(glowTint.copy(alpha = 0.20f))
+                                    )
                                 }
                                 Icon(
                                     imageVector = if (isSelected) item.activeIcon else item.inactiveIcon,
@@ -1281,40 +1273,8 @@ fun ZephyrBottomNavBar(
                                     modifier = Modifier
                                         .size(24.dp)
                                         .graphicsLayer {
-                                            val phase = ((sharedPhase?.value ?: 0.2f) + tabStagger) % 1f
-                                            val sWave = sin(phase * twoPi)
-                                            val cWave = cos(phase * twoPi)
-                                            val amp = if (isSelected) 1.0f else 0.45f
-                                            when (item.tab) {
-                                                WeatherNavTab.FORECAST -> {
-                                                    translationY = sWave * 2.2f * amp + if (isSelected) -1.5f else 0f
-                                                    rotationZ = cWave * 6.5f * amp
-                                                    val s = selectionScale * (1f + 0.045f * sWave * amp)
-                                                    scaleX = s
-                                                    scaleY = s
-                                                }
-                                                WeatherNavTab.RADAR -> {
-                                                    rotationZ = if (isSelected) sWave * 14f else sWave * 5f
-                                                    val s = selectionScale * (1f + 0.06f * abs(sWave) * amp)
-                                                    scaleX = s
-                                                    scaleY = s
-                                                    translationY = if (isSelected) -1.5f else 0f
-                                                }
-                                                WeatherNavTab.CITIES -> {
-                                                    translationY = cWave * 2.4f * amp + if (isSelected) -1.5f else 0f
-                                                    translationX = sWave * 1.4f * amp
-                                                    val s = selectionScale * (1f + 0.04f * sWave * amp)
-                                                    scaleX = s
-                                                    scaleY = s
-                                                }
-                                                WeatherNavTab.SETTINGS -> {
-                                                    rotationZ = if (isSelected) phase * 360f else sWave * 14f
-                                                    val s = selectionScale * (1f + 0.035f * cWave * amp)
-                                                    scaleX = s
-                                                    scaleY = s
-                                                    translationY = if (isSelected) -1.2f else 0f
-                                                }
-                                            }
+                                            scaleX = selectionScale
+                                            scaleY = selectionScale
                                         }
                                 )
                             }

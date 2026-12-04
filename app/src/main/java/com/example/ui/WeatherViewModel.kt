@@ -2181,10 +2181,10 @@ class WeatherViewModel(
 
     companion object {
         const val FEEDBACK_RECIPIENT_EMAIL = ""
-        const val CURRENT_APP_VERSION_TAG = "v1.4.0"
-        const val CURRENT_APP_BUILD_NUMBER = 17
-        const val CURRENT_APP_VERSION_LABEL = "v1.4.0 (Build 17)"
-        const val CURRENT_APK_FILENAME = "ZephyrWeather.1.4.0.apk"
+        const val CURRENT_APP_VERSION_TAG = "v1.4.1"
+        const val CURRENT_APP_BUILD_NUMBER = 18
+        const val CURRENT_APP_VERSION_LABEL = "v1.4.1 (Build 18)"
+        const val CURRENT_APK_FILENAME = "ZephyrWeather.1.4.1.apk"
         private const val GITHUB_SYNC_THROTTLE_MS = 12L * 60L * 60L * 1000L
 
         fun extractSemanticVersionToken(raw: String): String? {
