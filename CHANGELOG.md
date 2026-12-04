@@ -4,7 +4,29 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.3.8] — Build 16 (Latest Official Release)
+## [v1.4.0] — Build 17 (Latest Official Release)
+
+### 📦 Release Assets
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.0.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.0.apk)
+- **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.0.apk`](./public/assets/ZephyrWeather.1.4.0.apk)
+- **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.0.apk`](./releases/ZephyrWeather.1.4.0.apk)
+- **Root APK Bundle**: [`ZephyrWeather.1.4.0.apk`](./ZephyrWeather.1.4.0.apk)
+
+### 🗺️ Completely Reworked Live Weather Radar System
+- **Full-Width Interactive Weather Map**: Replaced the cramped circular sonar UI with a full-width rounded interactive radar map supporting pinch-to-zoom, pan, double-tap zoom, and **Country / Region / City / Town** range presets.
+- **Keyless ArcGIS Basemaps (Dark / Satellite / Streets)**: Replaced CartoDB with zero-API-key **ArcGIS World Dark Gray Base + Reference**, **World Imagery Hybrid**, and **World Street Map** tiles for crisp, watermark-free global maps.
+- **Live RainViewer Doppler & Animated Playback**: Streams real-time global RainViewer precipitation frames at RainViewer's supported zoom ceiling with accurate sub-cropping for City/Town zoom, error-tile filtering, **Play / Pause** radar animation, auto-scrolled live timestamp chips, and aerodynamic wind flow streamlines.
+- **Clean Bilingual Wording**: Reworded all radar layers (*Precipitation / Βροχή*, *Wind Flow / Άνεμος*, *Cloud Cover / Νεφοκάλυψη*, *Temperature / Θερμοκρασία*), controls, and weather labels across English & Greek.
+
+### 🌧️ New "Rain Expected" Card
+- **Placed Directly Below the 24-Hour Hourly Forecast**: Highlights active rain, the exact upcoming hour rain is expected, or the next rainy day in the outlook alongside a 6-hour rain chance bar strip and one-tap **`Radar →`** button.
+
+### 🌅 Photorealistic Live Sunrise, Sunset & Weather Skies
+- **Real-Time Dawn & Dusk Horizon Glow**: Photorealistic 9:16 sky photography with minute-by-minute sunrise and sunset color progression paired with clean frosted dark-glass cards and zero background clutter inside cards.
+
+---
+
+## [v1.3.8] — Build 16
 
 ### 📦 Release Assets
 - **GitHub Releases Asset**: [`ZephyrWeather.1.3.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.8.apk)

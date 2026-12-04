@@ -4,9 +4,9 @@
 
 # 🌤️ Zephyr Weather
 
-### Silky-Smooth Multi-Model Android Weather, Animated Atmospheric Glass UI & Live Doppler Radar
+### Live Weather Radar Map, Photorealistic Sky Backdrops & Fast Android Forecasts
 
-[![Download APK](https://img.shields.io/badge/⬇_Download_APK-v1.3.8_(Build_16)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.8.apk)
+[![Download APK](https://img.shields.io/badge/⬇_Download_APK-v1.4.0_(Build_17)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.0.apk)
 [![Total Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=github&label=Downloads&color=0EA5E9)](https://github.com/JimKapsalis/Zephyr-Weather/releases)
 [![Latest Release](https://img.shields.io/github/v/release/JimKapsalis/Zephyr-Weather?style=for-the-badge&logo=tag&label=Release&color=38BDF8)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 [![Build APK](https://img.shields.io/github/actions/workflow/status/JimKapsalis/Zephyr-Weather/build-apk.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20Build)](https://github.com/JimKapsalis/Zephyr-Weather/actions/workflows/build-apk.yml)
@@ -14,13 +14,13 @@
 [![Android](https://img.shields.io/badge/Android-7.0%20–%2016%20(API%2024–36)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![60/120fps GPU](https://img.shields.io/badge/Motion-60%2F120fps_GPU_Animated-F59E0B?style=flat-square&logo=speedtest&logoColor=white)](#-whats-new-in-v138-build-16)
+[![Live Radar](https://img.shields.io/badge/Radar-Live_Doppler_%26_IR_Clouds-0EA5E9?style=flat-square&logo=googleearth&logoColor=white)](#-whats-new-in-v140-build-17)
 [![Zero Ads](https://img.shields.io/badge/Privacy-Zero_Ads_%26_No_Tracking-06B6D4?style=flat-square&logo=shield&logoColor=white)](#privacy--permissions)
 
 <p align="center">
-  <a href="#-download--install-v138--build-16">Download APK</a> •
+  <a href="#-download--install-v140--build-17">Download APK</a> •
   <a href="#-in-app-screenshots">Screenshots</a> •
-  <a href="#-whats-new-in-v138-build-16">What's New</a> •
+  <a href="#-whats-new-in-v140-build-17">What's New</a> •
   <a href="#-multi-model-meteorological-engine">Forecast Models</a> •
   <a href="#-home-screen-widgets">Widgets</a> •
   <a href="#-architecture--tech-stack">Architecture</a> •
@@ -28,25 +28,25 @@
 </p>
 
 <p align="center">
-  <b>Zephyr Weather v1.3.8 (Build 16)</b> is a fast, zero-ad Android weather application crafted with <b>Kotlin</b> and <b>Jetpack Compose (Material 3)</b>.<br/>
-  It fuses 6 numerical weather prediction models with elevation lapse-rate calibration, GPU-accelerated animated weather & navigation icons, an ultra-transparent frosted-glass floating dock, live Doppler & satellite radar, bilingual <b>English & Greek (Ελληνικά)</b> localization, 5 home-screen widgets, and an in-app <b>GitHub Releases APK Updater</b>.
+  <b>Zephyr Weather v1.4.0 (Build 17)</b> is a fast, zero-ad Android weather application crafted with <b>Kotlin</b> and <b>Jetpack Compose (Material 3)</b>.<br/>
+  It combines high-accuracy numerical weather models with a completely rebuilt interactive Live Weather Radar Map (RainViewer Doppler & Infrared clouds), photorealistic live sunrise/sunset skies, clean frosted-glass cards, bilingual <b>English & Greek (Ελληνικά)</b> support, 5 home-screen widgets, and an in-app <b>GitHub Releases APK Updater</b>.
 </p>
 
 </div>
 
 ---
 
-## 📲 Download & Install (`v1.3.8 • Build 16`)
+## 📲 Download & Install (`v1.4.0 • Build 17`)
 
 | Package | Version | Build | Android Support | Direct Download |
 | :--- | :---: | :---: | :---: | :---: |
-| **`ZephyrWeather.1.3.8.apk`** | `v1.3.8` | `Build 16` (`versionCode 16`) | Android 7.0 – 16 (API 24–36) | [**⬇ Download `ZephyrWeather.1.3.8.apk`**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.8.apk) |
+| **`ZephyrWeather.1.4.0.apk`** | `v1.4.0` | `Build 17` (`versionCode 17`) | Android 7.0 – 16 (API 24–36) | [**⬇ Download `ZephyrWeather.1.4.0.apk`**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.0.apk) |
 
 - **Official GitHub Releases**: [`https://github.com/JimKapsalis/Zephyr-Weather/releases/latest`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 - **Bundled Repository APK Mirrors**:
-  - [`./public/assets/ZephyrWeather.1.3.8.apk`](./public/assets/ZephyrWeather.1.3.8.apk)
-  - [`./releases/ZephyrWeather.1.3.8.apk`](./releases/ZephyrWeather.1.3.8.apk)
-  - [`./ZephyrWeather.1.3.8.apk`](./ZephyrWeather.1.3.8.apk)
+  - [`./public/assets/ZephyrWeather.1.4.0.apk`](./public/assets/ZephyrWeather.1.4.0.apk)
+  - [`./releases/ZephyrWeather.1.4.0.apk`](./releases/ZephyrWeather.1.4.0.apk)
+  - [`./ZephyrWeather.1.4.0.apk`](./ZephyrWeather.1.4.0.apk)
 - **In-App Updates**: Open **Settings → GitHub Releases App Updater** inside the app to check for releases and download APKs directly via Android's native `DownloadManager`.
 
 ---
@@ -69,22 +69,22 @@
 
 ---
 
-## ✨ What's New in `v1.3.8 (Build 16)`
+## ✨ What's New in `v1.4.0 (Build 17)`
 
-> Full release history: [`CHANGELOG.md`](./CHANGELOG.md) • [`releases/RELEASE_NOTES_v1.3.8.md`](./releases/RELEASE_NOTES_v1.3.8.md)
+> Full release history: [`CHANGELOG.md`](./CHANGELOG.md) • [`releases/RELEASE_NOTES_v1.4.0.md`](./releases/RELEASE_NOTES_v1.4.0.md)
 
-### 🔋 Instant Zero-Lag Launch & Ultra-Low Battery Background Sync
-- **Frame-1 Live Opening**: Background and foreground syncs persist complete live weather bundles atomically on-device so opening Zephyr displays fresh forecasts immediately without loading lag or synthetic preview flashes.
-- **Doze-Batched Background Sync**: Uses Android `JobScheduler` flex intervals, Battery Saver cadence control, lightweight background fetches, cached hourly AQI, and tight HTTP/2 connection pooling to keep widgets, alerts, and forecasts fresh with minimal battery impact.
-- **Zero Main-Thread Disk Stalls**: Non-blocking preference writes and throttled background release checks eliminate launch hiccups.
+### 🗺️ Completely Reworked Live Weather Radar System
+- **Real RainViewer Doppler & Infrared Cloud Tiles**: Full-width interactive rounded radar map displaying real-time global Doppler precipitation frames (past 2 hours + 30-minute nowcast) and Infrared satellite cloud cover without requiring any API key.
+- **Dark, Satellite & Streets Map Styles**: Instant one-tap switching between Dark Radar (CartoDB Dark Matter), Satellite Hybrid, and Streets map tiles, plus pinch-to-zoom, pan, double-tap zoom, and Country/Region/City/Town range selectors.
+- **Play/Pause Animated Radar Loop & Wind Streamlines**: Smooth animated playback across live radar frames or 12-hour forecast steps, aerodynamic wind flow streamlines aligned to live wind direction, and clean natural English & Greek wording across every control and card.
 
-### 🎯 Precision 4-Model Ensemble & Bold Filled Typography
-- **4-Model Parallel Consensus + 15-Min Nowcast**: Automatically fuses Open-Meteo Best-Match, **ECMWF IFS 0.25°**, **DWD ICON**, and **NOAA GFS** with circular wind vector averaging, 3-hour barometric pressure trends, nighttime UV clamping, and elevation lapse-rate calibration.
-- **Crisp Filled Words & Balanced Layout**: True bold `Manrope` + `Inter` typography with high-contrast legibility, balanced hero proportions, and a clean uncluttered Forecast hero card.
+### 🌅 Photorealistic Live Sunrise, Sunset & Weather Skies
+- **Real-Time Dawn & Dusk Progression**: Photorealistic 9:16 sky photography paired with minute-by-minute horizon glow transitions during sunrise and sunset.
+- **Clean Frosted-Glass Cards**: Translucent dark-glass cards with zero background clutter inside cards, bold legible `Manrope` + `Inter` numbers, and 60/120fps scrolling.
 
-### ⚡ 60/120fps Scrolling, Animated Icons & Ultra-Transparent Dock
-- **Zero Per-Frame Skia Shader Churn**: Offscreen GPU sky caching (`CompositingStrategy.Offscreen`) and memoized glass surfaces keep scrolling locked at 60/120fps.
-- **Animated Icons Everywhere**: GPU-animated weather icons across every card and all 4 bottom navigation tabs driven by one shared clock (**0 recompositions**), paired with an ultra-transparent frosted-glass floating dock.
+### 🔋 Instant Zero-Lag Launch & Battery-Smart Background Sync
+- **Frame-1 Live Opening**: Atomic on-device forecast snapshots display current conditions instantly on app launch with zero loading stall.
+- **Doze-Batched Background Updates**: `JobScheduler` flex intervals, Battery Saver cadence control, and compact HTTP/2 networking keep forecasts, widgets, and alerts fresh with minimal battery drain.
 
 ---
 
@@ -94,7 +94,7 @@ Zephyr Weather lets you switch forecast models on the fly and automatically cali
 
 | Forecast Engine | Resolution | Specialty |
 | :--- | :---: | :--- |
-| **Multi-Model + Live Radar (Best)** | `1–2 km` smart blend | Combines Open-Meteo Best-Match, 15-minute precipitation nowcasting, and **ECMWF IFS 0.25°** ensemble consensus |
+| **Best Forecast (Auto)** | `1–2 km` smart blend | Combines Open-Meteo Best-Match, **ECMWF IFS 0.25°**, **DWD ICON**, **NOAA GFS**, and live precipitation radar |
 | **ECMWF IFS (European Centre)** | `0.25°` global | Gold-standard medium-range European & global synoptic accuracy |
 | **DWD ICON (German Weather Service)** | `2–7 km` | High-resolution European terrain & mountain microclimate detail |
 | **Météo-France AROME / ARPEGE** | `1.3–10 km` | Mediterranean & Aegean convective storms, sea breezes, and local showers |
@@ -103,7 +103,7 @@ Zephyr Weather lets you switch forecast models on the fly and automatically cali
 
 Additional live telemetry fused into every forecast:
 - **Air Quality (US & EU AQI)**: Real-time `PM2.5`, `PM10`, `O₃`, `NO₂`, and `CO`.
-- **Doppler Radar Reflectivity**: Live Marshall-Palmer physical reflectivity (`Z = 200 · R^1.6 → dBZ`) with hybrid satellite town map, interactive zoom (`1×–5×`), and 12-hour timeline scrubber.
+- **Live Weather Radar Map**: Real RainViewer Doppler precipitation & Infrared cloud tiles, Play/Pause radar animation, Dark/Satellite/Streets map layers, wind flow streamlines, and 12-hour forecast playback.
 - **Greek Village & Elevation Registry**: Instant typo-tolerant Greek & Greeklish search (e.g., *Κάτω Παλαιοκαρυά*, *Άνω Παλαιοκαρυά*, *Μέση Παλαιοκαρυά*, islands, and worldwide cities) with accurate station elevation.
 
 ---
@@ -143,7 +143,7 @@ Zephyr Weather ships with **5 native Android Home Screen Widgets** backed by rel
 # 1. Run all unit & Robolectric verification tests
 gradle :app:testDebugUnitTest
 
-# 2. Build the Debug APK (automatically exports ZephyrWeather.1.3.8.apk to /, /releases, and /public/assets)
+# 2. Build the Debug APK (automatically exports ZephyrWeather.1.4.0.apk to /, /releases, and /public/assets)
 gradle assembleDebug
 ```
 

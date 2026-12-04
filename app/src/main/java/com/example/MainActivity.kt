@@ -105,6 +105,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.SavedCityEntity
 import com.example.model.AppLanguage
+import com.example.model.SkyAtmospherePreset
+import com.example.model.SkyParticleEffect
 import com.example.model.WmoWeatherMapper
 import com.example.ui.LoadingState
 import com.example.ui.WeatherNavTab
@@ -434,29 +436,60 @@ fun ZephyrWeatherApp(
         val currentLoadingState = state.loadingState
         val activeBundle = state.primaryBundle ?: (currentLoadingState as? LoadingState.Success)?.bundle
         val liveClock = rememberLiveGreeceClock(activeBundle?.timezoneId)
-        val sunsetTime = activeBundle?.daily?.firstOrNull()?.sunsetTime ?: "18:05"
-        val visualSpec = remember(activeBundle, state.selectedHourIndex, liveClock, sunsetTime, state.skyAtmospherePreset) {
+        val todayDaily = activeBundle?.daily?.firstOrNull()
+        val sunriseTime = todayDaily?.sunriseTime ?: "06:30"
+        val sunsetTime = todayDaily?.sunsetTime ?: "19:30"
+        val activeDisplayClock = remember(activeBundle, state.selectedHourIndex, liveClock) {
+            val inspectedHour = activeBundle?.hourly?.getOrNull(state.selectedHourIndex)
+            if (state.selectedHourIndex > 0 && inspectedHour != null) inspectedHour.displayHour else liveClock
+        }
+        val visualSpec = remember(activeBundle, state.selectedHourIndex, liveClock, sunriseTime, sunsetTime, state.skyAtmospherePreset) {
             if (activeBundle != null) {
                 val inspectedHour = activeBundle.hourly.getOrNull(state.selectedHourIndex)
                 if (state.selectedHourIndex > 0 && inspectedHour != null) {
-                    val isHourNight = !inspectedHour.isDay || WmoWeatherMapper.isNightHourLabel(inspectedHour.displayHour)
+                    val isHourNight = com.example.ui.screens.resolveIsNightForClock(
+                        apiIsDay = inspectedHour.isDay,
+                        clockLabel = inspectedHour.displayHour,
+                        sunriseLabel = sunriseTime,
+                        sunsetLabel = sunsetTime
+                    )
+                    val isHourSunrise = WmoWeatherMapper.isSunriseClockTime(inspectedHour.displayHour, sunriseTime)
                     val isHourSunset = WmoWeatherMapper.isSunsetClockTime(inspectedHour.displayHour, sunsetTime)
                     state.skyAtmospherePreset.resolveVisualSpec(
                         liveCode = inspectedHour.weatherCode,
                         liveIsDay = !isHourNight,
-                        liveIsSunset = isHourSunset
+                        liveIsSunset = isHourSunset,
+                        liveIsSunrise = isHourSunrise
                     )
                 } else {
-                    val isLiveNight = !activeBundle.current.isDay || WmoWeatherMapper.isNightHourLabel(liveClock)
+                    val isLiveNight = com.example.ui.screens.resolveIsNightForClock(
+                        apiIsDay = activeBundle.current.isDay,
+                        clockLabel = liveClock,
+                        sunriseLabel = sunriseTime,
+                        sunsetLabel = sunsetTime
+                    )
+                    val isLiveSunrise = WmoWeatherMapper.isSunriseClockTime(liveClock, sunriseTime)
                     val isLiveSunset = WmoWeatherMapper.isSunsetClockTime(liveClock, sunsetTime)
                     state.skyAtmospherePreset.resolveVisualSpec(
                         liveCode = activeBundle.current.weatherCode,
                         liveIsDay = !isLiveNight,
-                        liveIsSunset = isLiveSunset
+                        liveIsSunset = isLiveSunset,
+                        liveIsSunrise = isLiveSunrise
                     )
                 }
             } else {
                 null
+            }
+        }
+        val solarTransitionProgress = remember(visualSpec?.particleEffect, activeDisplayClock, sunriseTime, sunsetTime, state.skyAtmospherePreset) {
+            when {
+                state.skyAtmospherePreset == SkyAtmospherePreset.SUNRISE_DAWN -> 0.55f
+                state.skyAtmospherePreset == SkyAtmospherePreset.SUNSET_TWILIGHT -> 0.55f
+                visualSpec?.particleEffect == SkyParticleEffect.SUNRISE_DAWN ->
+                    WmoWeatherMapper.computeSolarEventProgress(activeDisplayClock, sunriseTime, 35, 50)
+                visualSpec?.particleEffect == SkyParticleEffect.SUNSET_DUSK ->
+                    WmoWeatherMapper.computeSolarEventProgress(activeDisplayClock, sunsetTime, 50, 40)
+                else -> 0.5f
             }
         }
 
@@ -492,6 +525,7 @@ fun ZephyrWeatherApp(
             if (visualSpec != null) {
                 WeatherSkyBackdrop(
                     visualSpec = visualSpec,
+                    solarTransitionProgress = solarTransitionProgress,
                     modifier = Modifier.fillMaxSize()
                 )
             }

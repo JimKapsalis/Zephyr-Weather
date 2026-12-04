@@ -71,8 +71,14 @@ class ExampleRobolectricTest {
     @Test
     fun `verify radar layer modes localized titles`() {
         assertEquals(4, RadarLayerMode.entries.size)
-        assertEquals("Ραντάρ Βροχής", RadarLayerMode.RAIN.localizedTitle(AppLanguage.GREEK))
-        assertEquals("Rain Radar", RadarLayerMode.RAIN.localizedTitle(AppLanguage.ENGLISH))
+        assertEquals("Βροχή", RadarLayerMode.RAIN.localizedTitle(AppLanguage.GREEK))
+        assertEquals("Precipitation", RadarLayerMode.RAIN.localizedTitle(AppLanguage.ENGLISH))
+        assertEquals("Άνεμος", RadarLayerMode.WIND.localizedTitle(AppLanguage.GREEK))
+        assertEquals("Wind Flow", RadarLayerMode.WIND.localizedTitle(AppLanguage.ENGLISH))
+        assertEquals("Νεφοκάλυψη", RadarLayerMode.CLOUDS.localizedTitle(AppLanguage.GREEK))
+        assertEquals("Cloud Cover", RadarLayerMode.CLOUDS.localizedTitle(AppLanguage.ENGLISH))
+        assertEquals("Θερμοκρασία", RadarLayerMode.TEMP.localizedTitle(AppLanguage.GREEK))
+        assertEquals("Temperature", RadarLayerMode.TEMP.localizedTitle(AppLanguage.ENGLISH))
     }
 
     @Test
@@ -196,15 +202,29 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `verify sky atmosphere presets resolve live, sunset, snow clouds, snow storm, and night moon background weather conditions`() {
+    fun `verify sky atmosphere presets resolve live, sunrise, sunset, snow clouds, snow storm, and night moon background weather conditions`() {
         val presets = com.example.model.SkyAtmospherePreset.entries
-        assertEquals(9, presets.size)
+        assertEquals(10, presets.size)
 
         val liveSpec = com.example.model.SkyAtmospherePreset.LIVE_GPS.resolveVisualSpec(liveCode = 65, liveIsDay = true)
         assertEquals(com.example.model.SkyParticleEffect.RAIN, liveSpec.particleEffect)
 
+        val sunriseSpec = com.example.model.SkyAtmospherePreset.SUNRISE_DAWN.resolveVisualSpec(liveCode = 0, liveIsDay = true)
+        assertEquals(com.example.model.SkyParticleEffect.SUNRISE_DAWN, sunriseSpec.particleEffect)
+
+        val liveSunriseSpec = com.example.model.SkyAtmospherePreset.LIVE_GPS.resolveVisualSpec(
+            liveCode = 1,
+            liveIsDay = true,
+            liveIsSunrise = true
+        )
+        assertEquals(com.example.model.SkyParticleEffect.SUNRISE_DAWN, liveSunriseSpec.particleEffect)
+        assertTrue(com.example.model.WmoWeatherMapper.isSunriseClockTime("06:40", "06:30"))
+        assertFalse(com.example.model.WmoWeatherMapper.isSunriseClockTime("13:00", "06:30"))
+
         val sunsetSpec = com.example.model.SkyAtmospherePreset.SUNSET_TWILIGHT.resolveVisualSpec(liveCode = 0, liveIsDay = true)
         assertEquals(com.example.model.SkyParticleEffect.SUNSET_DUSK, sunsetSpec.particleEffect)
+        assertTrue(com.example.model.WmoWeatherMapper.isSunsetClockTime("19:45", "20:05"))
+        assertFalse(com.example.model.WmoWeatherMapper.isSunsetClockTime("14:00", "20:05"))
 
         val stormSpec = com.example.model.SkyAtmospherePreset.THUNDERSTORM.resolveVisualSpec(liveCode = 0, liveIsDay = true)
         assertEquals(com.example.model.SkyParticleEffect.THUNDER, stormSpec.particleEffect)
@@ -657,18 +677,24 @@ class ExampleRobolectricTest {
 
     @Test
     fun `export debug apk and offline html installer to project root for zip download`() {
-        assertEquals("v1.3.8", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(16, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.3.8.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.3.8", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.3.8.apk"))
+        assertEquals("v1.4.0", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(17, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.4.0.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.4.0", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.4.0.apk"))
         assertEquals("v1.5", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.5 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5", "v1.3.8"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.apk", "v1.3.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.3.8", "v1.3.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.3.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.3.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.6.apk", "v1.3.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.3.8"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5", "v1.4.0"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.apk", "v1.4.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.4.0", "v1.4.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.4.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.4.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.4.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.4.0"))
+
+        // Verify Build 17 reworked radar layer titles and dark radar map style
+        assertEquals("Precipitation", com.example.model.RadarLayerMode.RAIN.localizedTitle(com.example.model.AppLanguage.ENGLISH))
+        assertEquals("Βροχή", com.example.model.RadarLayerMode.RAIN.localizedTitle(com.example.model.AppLanguage.GREEK))
+        assertEquals("Wind Flow", com.example.model.RadarLayerMode.WIND.localizedTitle(com.example.model.AppLanguage.ENGLISH))
+        assertEquals("dark_radar", com.example.util.SatelliteMapStyle.DARK_RADAR.id)
 
         // Verify cached rain weather code and day/night flag are preserved in instant preview bundle (Build 15 fix)
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -744,6 +770,7 @@ class ExampleRobolectricTest {
             "ZephyrWeather.1.3.5.apk",
             "ZephyrWeather.1.3.6.apk",
             "ZephyrWeather.1.3.7.apk",
+            "ZephyrWeather.1.3.8.apk",
             "ZephyrWeather.1.4.1.apk",
             "ZephyrWeather.1.4.2.apk"
         ).forEach { oldName ->
@@ -764,15 +791,15 @@ class ExampleRobolectricTest {
         val sourceApk = candidates.firstOrNull { it.exists() && it.length() > 100_000L }
         if (sourceApk != null) {
             val apkBytes = sourceApk.readBytes()
-            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.3.8.apk")
+            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.4.0.apk")
             rootApk.writeBytes(apkBytes)
             assertTrue(rootApk.exists() && rootApk.length() > 100_000L)
 
-            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.3.8.apk")
+            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.4.0.apk")
             assetsApk.writeBytes(apkBytes)
             assertTrue(assetsApk.exists() && assetsApk.length() > 100_000L)
 
-            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.3.8.apk")
+            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.4.0.apk")
             releasesApk.writeBytes(apkBytes)
             assertTrue(releasesApk.exists() && releasesApk.length() > 100_000L)
         }

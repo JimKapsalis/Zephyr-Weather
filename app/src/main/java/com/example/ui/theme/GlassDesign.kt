@@ -19,19 +19,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Reusable directional frosted-glass surface with a luminous top specular rim and
- * vertical obsidian-navy atmospheric depth. All shapes, borders, and brushes are
- * remembered to eliminate per-recomposition heap churn during LazyColumn scrolling.
+ * Clean Build 16 crystal-clear frosted dark-glass card surface.
+ * Keeps the card interior completely free of background shapes or clutter so the
+ * realistic live sky shines smoothly behind translucent glass while text remains razor-sharp.
+ * All shapes, borders, and brushes are remembered for locked 60/120fps scrolling.
  */
 @Composable
 fun ZephyrGlassCard(
@@ -39,46 +42,55 @@ fun ZephyrGlassCard(
     cornerRadius: Dp = 28.dp,
     accentColor: Color? = null,
     elevated: Boolean = false,
-    borderWidth: Dp = 1.dp,
+    borderWidth: Dp = 1.0.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+
     val borderStroke = remember(accentColor, borderWidth) {
         val borderBrush = if (accentColor != null) {
             Brush.verticalGradient(
                 colors = listOf(
-                    accentColor.copy(alpha = 0.65f),
-                    GlassRimSpecular.copy(alpha = 0.16f),
-                    accentColor.copy(alpha = 0.22f)
+                    accentColor.copy(alpha = 0.56f),
+                    GlassRimSpecular.copy(alpha = 0.22f),
+                    accentColor.copy(alpha = 0.14f)
                 )
             )
         } else {
             Brush.verticalGradient(
                 colors = listOf(
-                    GlassRimSpecular.copy(alpha = 0.28f),
-                    GlassRimSpecular.copy(alpha = 0.10f),
-                    GlassRimSpecular.copy(alpha = 0.05f)
+                    GlassRimSpecular.copy(alpha = 0.30f),
+                    GlassRimSpecular.copy(alpha = 0.12f),
+                    GlassRimSpecular.copy(alpha = 0.06f)
                 )
             )
         }
         BorderStroke(borderWidth, borderBrush)
     }
-    val fillBrush = remember(accentColor, elevated) {
+
+    val fillBrush = remember(elevated) {
         val topFill = if (elevated) {
-            GlassSurfaceElevatedTop.copy(alpha = 0.66f)
+            GlassSurfaceElevatedTop.copy(alpha = 0.50f)
         } else {
-            GlassSurfaceTop.copy(alpha = 0.52f)
+            GlassSurfaceTop.copy(alpha = 0.36f)
         }
         val bottomFill = if (elevated) {
-            GlassSurfaceElevatedBottom.copy(alpha = 0.78f)
+            GlassSurfaceElevatedBottom.copy(alpha = 0.64f)
         } else {
-            GlassSurfaceBottom.copy(alpha = 0.66f)
+            GlassSurfaceBottom.copy(alpha = 0.50f)
         }
         Brush.verticalGradient(
+            colors = listOf(topFill, bottomFill)
+        )
+    }
+
+    val topSheenBrush = remember {
+        Brush.horizontalGradient(
             colors = listOf(
-                if (accentColor != null) accentColor.copy(alpha = 0.12f) else topFill,
-                topFill,
-                bottomFill
+                Color.Transparent,
+                Color.White.copy(alpha = 0.24f),
+                Color.White.copy(alpha = 0.24f),
+                Color.Transparent
             )
         )
     }
@@ -92,7 +104,18 @@ fun ZephyrGlassCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(fillBrush),
+                .background(fillBrush)
+                .drawBehind {
+                    val w = size.width
+                    val inset = cornerRadius.toPx().coerceAtMost(w * 0.25f)
+                    drawLine(
+                        brush = topSheenBrush,
+                        start = Offset(inset, 0.8.dp.toPx()),
+                        end = Offset(w - inset, 0.8.dp.toPx()),
+                        strokeWidth = 0.9.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                },
             content = content
         )
     }
@@ -112,18 +135,18 @@ fun ZephyrIconBadge(
 ) {
     val badgeBorder = remember(tint) {
         BorderStroke(
-            width = 0.9.dp,
+            width = 1.dp,
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    tint.copy(alpha = 0.55f),
-                    tint.copy(alpha = 0.18f)
+                    tint.copy(alpha = 0.60f),
+                    tint.copy(alpha = 0.20f)
                 )
             )
         )
     }
     Surface(
         shape = CircleShape,
-        color = tint.copy(alpha = 0.16f),
+        color = tint.copy(alpha = 0.18f),
         border = badgeBorder,
         modifier = modifier.size(badgeSize)
     ) {
@@ -167,11 +190,11 @@ fun ZephyrTelemetryBar(
                 topLeft = Offset(0f, barTop),
                 size = Size(size.width, barHeight),
                 cornerRadius = corner,
-                alpha = 0.85f
+                alpha = 0.88f
             )
         } else {
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.12f),
+                color = Color.White.copy(alpha = 0.14f),
                 topLeft = Offset(0f, barTop),
                 size = Size(size.width, barHeight),
                 cornerRadius = corner
@@ -187,7 +210,7 @@ fun ZephyrTelemetryBar(
         val dotX = (size.width * clamped).coerceIn(barHeight, size.width - barHeight)
         val dotY = size.height / 2f
         drawCircle(
-            color = Color(0xFF071324).copy(alpha = 0.85f),
+            color = Color(0xFF071324).copy(alpha = 0.88f),
             radius = 4.6.dp.toPx(),
             center = Offset(dotX, dotY)
         )

@@ -166,6 +166,7 @@ class WeatherViewModel(
     private var searchJob: Job? = null
     private var autoRefreshJob: Job? = null
     private var gpsLocateJob: Job? = null
+    private var activeWeatherLoadJob: Job? = null
     private var isAppInForeground: Boolean = true
     private var hasAutoDetectedOnLoad: Boolean = false
     private var hasDispatchedInitialWeatherNotification: Boolean = false
@@ -579,7 +580,8 @@ class WeatherViewModel(
         val currentCity = _uiState.value.savedCities.find { it.id == _uiState.value.selectedCityId }
             ?: _uiState.value.savedCities.firstOrNull()
             ?: return
-        viewModelScope.launch {
+        activeWeatherLoadJob?.cancel()
+        activeWeatherLoadJob = viewModelScope.launch {
             loadWeatherForCity(currentCity, forceRefresh = forceRefresh)
         }
     }
@@ -667,7 +669,8 @@ class WeatherViewModel(
     fun selectCity(city: SavedCityEntity, switchToForecastTab: Boolean = true) {
         preferences?.saveSelectedCityId(city.id)
         val provider = _uiState.value.selectedProvider
-        viewModelScope.launch(Dispatchers.IO) {
+        activeWeatherLoadJob?.cancel()
+        activeWeatherLoadJob = viewModelScope.launch(Dispatchers.IO) {
             val diskBundle = repository.loadCachedBundleFromDisk(city, provider)
             val immediateBundle = diskBundle ?: repository.buildInstantPreviewBundle(city, provider)
             _uiState.update {
@@ -710,7 +713,8 @@ class WeatherViewModel(
             )
         }
         if (currentCity == null) return
-        viewModelScope.launch {
+        activeWeatherLoadJob?.cancel()
+        activeWeatherLoadJob = viewModelScope.launch {
             loadWeatherForCity(currentCity, forceRefresh = true, showRefreshConfirmation = true)
         }
     }
@@ -721,6 +725,10 @@ class WeatherViewModel(
         showRefreshConfirmation: Boolean = false
     ) = withContext(Dispatchers.IO) {
         val bundle = repository.fetchWeatherForCity(city, _uiState.value.selectedProvider, forceRefresh = forceRefresh)
+        val latestSelectedId = _uiState.value.selectedCityId
+        if (latestSelectedId != -1L && latestSelectedId != city.id) {
+            return@withContext
+        }
         val currentState = _uiState.value
         val evaluatedAlerts = withContext(Dispatchers.Default) {
             SevereWeatherNotifier.evaluateAllActiveAlerts(
@@ -739,6 +747,9 @@ class WeatherViewModel(
         } ?: primaryAlert
 
         _uiState.update { state ->
+            if (state.selectedCityId != -1L && state.selectedCityId != city.id) {
+                return@update state
+            }
             val refreshMsg = if (showRefreshConfirmation) {
                 if (state.language == AppLanguage.GREEK) {
                     "Η πρόγνωση ενημερώθηκε • ${bundle.cityName} (${bundle.currentLocalTimeLabel})"
@@ -1119,7 +1130,10 @@ class WeatherViewModel(
                     isRefreshing = false
                 )
             }
-            loadWeatherForCity(saved)
+            activeWeatherLoadJob?.cancel()
+            activeWeatherLoadJob = viewModelScope.launch {
+                loadWeatherForCity(saved)
+            }
         }
     }
 
@@ -1279,9 +1293,9 @@ class WeatherViewModel(
         val lang = _uiState.value.language
         val repoSlug = _uiState.value.githubRepoSlug.ifBlank { WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG }
         val checkingMsg = if (lang == AppLanguage.GREEK) {
-            "Έλεγχος GitHub Releases ($repoSlug) & συγχρονισμός 4 μοντέλων πρόγνωσης…"
+            "Έλεγχος GitHub Releases ($repoSlug) & ενημέρωση ζωντανής πρόγνωσης…"
         } else {
-            "Checking GitHub Releases ($repoSlug) & syncing 4-model ensemble…"
+            "Checking GitHub Releases ($repoSlug) & updating live forecast…"
         }
         _uiState.update {
             it.copy(
@@ -1442,7 +1456,11 @@ class WeatherViewModel(
                 preferences?.addDeletedCityName("Athens")
                 preferences?.addDeletedCityName("Αθήνα")
             }
+            if (_uiState.value.selectedCityId == city.id) {
+                activeWeatherLoadJob?.cancel()
+            }
             repository.deleteCity(city.id)
+            repository.clearCityDiskCache(city.id)
             val remaining = _uiState.value.savedCities.filter {
                 it.id != city.id && !it.name.equals(city.name, ignoreCase = true)
             }
@@ -2157,15 +2175,16 @@ class WeatherViewModel(
                 isRefreshing = true
             )
         }
+        activeWeatherLoadJob?.cancel()
         loadWeatherForCity(gpsCity, forceRefresh = true, showRefreshConfirmation = false)
     }
 
     companion object {
         const val FEEDBACK_RECIPIENT_EMAIL = ""
-        const val CURRENT_APP_VERSION_TAG = "v1.3.8"
-        const val CURRENT_APP_BUILD_NUMBER = 16
-        const val CURRENT_APP_VERSION_LABEL = "v1.3.8 (Build 16)"
-        const val CURRENT_APK_FILENAME = "ZephyrWeather.1.3.8.apk"
+        const val CURRENT_APP_VERSION_TAG = "v1.4.0"
+        const val CURRENT_APP_BUILD_NUMBER = 17
+        const val CURRENT_APP_VERSION_LABEL = "v1.4.0 (Build 17)"
+        const val CURRENT_APK_FILENAME = "ZephyrWeather.1.4.0.apk"
         private const val GITHUB_SYNC_THROTTLE_MS = 12L * 60L * 60L * 1000L
 
         fun extractSemanticVersionToken(raw: String): String? {

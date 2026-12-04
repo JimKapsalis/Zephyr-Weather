@@ -61,7 +61,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,10 +96,10 @@ import com.example.model.WeatherUnits
 import com.example.model.WmoWeatherMapper
 import com.example.ui.components.AirQualityArcCanvas
 import com.example.ui.components.AnimatedWeatherStatusIcon
-import com.example.ui.components.HeroWeatherSceneOverlay
 import com.example.ui.components.HomeCitySearchAndQuickSwitchCard
 import com.example.ui.components.InteractiveHourlyCurveChart
 import com.example.ui.components.LottieStyleWeatherHeroBadge
+import com.example.ui.components.RainExpectedCard
 import com.example.ui.components.SevereWeatherAlertsDashboardSection
 import com.example.ui.components.SolarHorizonCanvas
 import com.example.ui.components.TenDayRangeBar
@@ -517,7 +519,19 @@ fun ForecastTabScreen(
                 }
             }
 
-            // 4. Quick Environmental Bento Grid with Live Micro-Gauges
+            // 3b. Rain Expected Card (directly below the 24-Hour Hourly card)
+            item(key = "rain_expected_section", contentType = "rain_expected") {
+                RainExpectedCard(
+                    bundle = bundle,
+                    language = language,
+                    onNavigateToRadar = onNavigateToRadar,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                )
+            }
+
+            // 4. Clean Build 16 Frosted-Glass Environmental Bento Grid (Wind, Humidity, UV, Pressure)
             item(key = "environmental_bento_grid", contentType = "environmental_bento") {
                 val windProgress = (bundle.current.windSpeedKmh / 65.0).toFloat().coerceIn(0.05f, 0.97f)
                 val humidityProgress = (bundle.current.humidity / 100f).coerceIn(0.04f, 0.97f)
@@ -821,6 +835,10 @@ fun SwipeableCityHeroPager(
         pageCount = { savedCities.size }
     )
 
+    val latestCities by rememberUpdatedState(savedCities)
+    val latestSelectedId by rememberUpdatedState(selectedCityId)
+    val latestOnSelectCity by rememberUpdatedState(onSelectCity)
+
     // Sync external selectedCityId changes (e.g. clicking a chip) -> Pager page
     LaunchedEffect(selectedIndex) {
         if (pagerState.currentPage != selectedIndex) {
@@ -828,12 +846,17 @@ fun SwipeableCityHeroPager(
         }
     }
 
-    // Sync user swipe on HorizontalPager -> selectedCityId in ViewModel
-    LaunchedEffect(pagerState.settledPage) {
-        val targetCity = savedCities.getOrNull(pagerState.settledPage)
-        if (targetCity != null && targetCity.id != selectedCityId) {
-            onSelectCity(targetCity)
-        }
+    // Sync user swipe on HorizontalPager -> selectedCityId in ViewModel without mid-scroll bounce
+    LaunchedEffect(pagerState) {
+        snapshotFlow { Pair(pagerState.settledPage, pagerState.isScrollInProgress) }
+            .collect { (settled, scrolling) ->
+                if (!scrolling) {
+                    val targetCity = latestCities.getOrNull(settled)
+                    if (targetCity != null && targetCity.id != latestSelectedId) {
+                        latestOnSelectCity(targetCity)
+                    }
+                }
+            }
     }
 
     HorizontalPager(
@@ -900,35 +923,11 @@ fun CircularObservatoryDashboardCard(
     val daylightHrs = today?.daylightHours ?: 11.4
     val sunPct = (bundle.sunProgressFraction * 100f).roundToInt().coerceIn(0, 100)
 
-    Card(
+    ZephyrGlassCard(
         modifier = modifier.testTag("circular_observatory_card"),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF102238).copy(alpha = 0.48f)
-        ),
-        border = BorderStroke(
-            width = 1.05.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    AmberSol.copy(alpha = 0.50f),
-                    Color(0xFFEC4899).copy(alpha = 0.40f),
-                    CyanGlow.copy(alpha = 0.35f)
-                )
-            )
-        )
+        cornerRadius = 28.dp
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF2A1836).copy(alpha = 0.28f),
-                            Color(0xFF102238).copy(alpha = 0.46f)
-                        )
-                    )
-                )
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp)) {
                 // Header Row: Sunset & Solar Horizon Title + Daylight Pill
                 Row(
@@ -1125,36 +1124,34 @@ fun CurrentWeatherHeroSection(
     modifier: Modifier = Modifier
 ) {
     val liveClockLabel = rememberLiveGreeceClock(bundle?.timezoneId)
-    val sunsetTime = bundle?.daily?.firstOrNull()?.sunsetTime ?: "18:05"
+    val sunriseTime = bundle?.daily?.firstOrNull()?.sunriseTime ?: "06:42"
+    val sunsetTime = bundle?.daily?.firstOrNull()?.sunsetTime ?: "19:30"
+    val isLiveSunrise = remember(liveClockLabel, sunriseTime) {
+        WmoWeatherMapper.isSunriseClockTime(liveClockLabel, sunriseTime)
+    }
     val isLiveSunset = remember(liveClockLabel, sunsetTime) {
         WmoWeatherMapper.isSunsetClockTime(liveClockLabel, sunsetTime)
     }
-    val isLiveNight = remember(bundle?.current?.isDay, liveClockLabel) {
+    val isLiveNight = remember(bundle?.current?.isDay, liveClockLabel, sunriseTime, sunsetTime) {
         if (bundle != null) {
-            !bundle.current.isDay || WmoWeatherMapper.isNightHourLabel(liveClockLabel)
+            resolveIsNightForClock(
+                apiIsDay = bundle.current.isDay,
+                clockLabel = liveClockLabel,
+                sunriseLabel = sunriseTime,
+                sunsetLabel = sunsetTime
+            )
         } else {
             WmoWeatherMapper.isNightHourLabel(liveClockLabel)
         }
     }
 
-    val visualSpec = remember(bundle?.current?.weatherCode, isLiveNight, isLiveSunset, skyAtmospherePreset) {
+    val visualSpec = remember(bundle?.current?.weatherCode, isLiveNight, isLiveSunset, isLiveSunrise, skyAtmospherePreset) {
         skyAtmospherePreset.resolveVisualSpec(
             liveCode = bundle?.current?.weatherCode ?: 2,
             liveIsDay = !isLiveNight,
-            liveIsSunset = isLiveSunset
+            liveIsSunset = isLiveSunset,
+            liveIsSunrise = isLiveSunrise
         )
-    }
-
-    val isNightHeroScene = visualSpec.isNight || visualSpec.particleEffect == SkyParticleEffect.STARFIELD
-    val heroTextureRes = when {
-        visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK -> R.drawable.img_sunset_dusk
-        isNightHeroScene -> R.drawable.img_night_moon
-        else -> R.drawable.img_atmosphere_hero
-    }
-    val heroTextureAlpha = when {
-        visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK -> 0.50f
-        isNightHeroScene -> 0.56f
-        else -> 0.24f
     }
 
     val cityTitle = bundle?.cityName?.takeIf { it.isNotBlank() }
@@ -1214,51 +1211,12 @@ fun CurrentWeatherHeroSection(
         }
     }
 
-    Card(
+    ZephyrGlassCard(
         modifier = modifier.testTag("hero_weather_card"),
-        shape = RoundedCornerShape(32.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0A172B).copy(alpha = 0.62f)),
-        border = BorderStroke(
-            width = 1.2.dp,
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    GlassRimSpecular.copy(alpha = 0.36f),
-                    visualSpec.iconTint.copy(alpha = 0.24f),
-                    GlassRimSpecular.copy(alpha = 0.08f)
-                )
-            )
-        )
+        cornerRadius = 32.dp,
+        borderWidth = 1.1.dp
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            Image(
-                painter = painterResource(id = heroTextureRes),
-                contentDescription = "Atmospheric sky texture background",
-                contentScale = ContentScale.Crop,
-                alpha = heroTextureAlpha,
-                modifier = Modifier
-                    .matchParentSize()
-                    .clip(RoundedCornerShape(32.dp))
-            )
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                visualSpec.gradientTop.copy(alpha = 0.42f),
-                                Color(0xFF0A182E).copy(alpha = 0.56f),
-                                Color(0xFF061020).copy(alpha = 0.78f)
-                            )
-                        )
-                    )
-            )
-            // Live weather condition overlay inside the Hero Card
-            HeroWeatherSceneOverlay(
-                visualSpec = visualSpec,
-                modifier = Modifier
-                    .matchParentSize()
-                    .clip(RoundedCornerShape(32.dp))
-            )
 
             Column(
                 modifier = Modifier
@@ -2037,6 +1995,7 @@ private fun DailyRangeRow(
                                         ) { _, hItem ->
                                             DailyCompactHourChip(
                                                 item = hItem,
+                                                sunriseTime = day.sunriseTime,
                                                 sunsetTime = day.sunsetTime,
                                                 units = units,
                                                 language = language
@@ -2087,13 +2046,20 @@ private fun DailyRangeRow(
 @Composable
 private fun DailyCompactHourChip(
     item: HourlyForecastItem,
+    sunriseTime: String,
     sunsetTime: String,
     units: WeatherUnits,
     language: AppLanguage
 ) {
-    val isNightHour = !item.isDay || WmoWeatherMapper.isNightHourLabel(item.displayHour)
+    val isNightHour = resolveIsNightForClock(item.isDay, item.displayHour, sunriseTime, sunsetTime)
+    val isSunriseHour = WmoWeatherMapper.isSunriseClockTime(item.displayHour, sunriseTime)
     val isSunsetHour = WmoWeatherMapper.isSunsetClockTime(item.displayHour, sunsetTime)
-    val spec = WmoWeatherMapper.resolve(item.weatherCode, !isNightHour, isSunsetHour)
+    val spec = WmoWeatherMapper.resolve(
+        code = item.weatherCode,
+        isDay = !isNightHour,
+        isSunset = isSunsetHour,
+        isSunrise = isSunriseHour
+    )
     val precipPct = if (item.weatherCode >= 51 && item.precipProbability == 0) 65 else item.precipProbability
     val showPrecip = precipPct > 0 || item.weatherCode >= 51
     val isSnowCode = item.weatherCode in 71..77 || item.weatherCode in 85..86 || item.weatherCode in 56..57 || item.weatherCode in 66..67
@@ -2257,7 +2223,8 @@ private fun QuickMetricBentoCard(
         modifier = modifier
             .clip(RoundedCornerShape(26.dp))
             .clickable(onClick = onClick),
-        cornerRadius = 26.dp
+        cornerRadius = 26.dp,
+        accentColor = accent
     ) {
         Column(
             modifier = Modifier
@@ -2265,29 +2232,31 @@ private fun QuickMetricBentoCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ZephyrIconBadge(
+                    icon = icon,
+                    tint = accent,
+                    contentDescription = title,
+                    badgeSize = 28.dp,
+                    iconSize = 15.dp
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White.copy(alpha = 0.94f),
+                    letterSpacing = 0.4.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ZephyrIconBadge(
-                        icon = icon,
-                        tint = accent,
-                        contentDescription = title,
-                        badgeSize = 28.dp,
-                        iconSize = 15.dp
-                    )
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White.copy(alpha = 0.92f),
-                        letterSpacing = 0.4.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = primaryValue,
                     style = MaterialTheme.typography.headlineSmall,
@@ -2296,8 +2265,6 @@ private fun QuickMetricBentoCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-            Column {
                 Spacer(modifier = Modifier.height(8.dp))
                 ZephyrTelemetryBar(
                     progress = gaugeProgress,
@@ -2307,9 +2274,9 @@ private fun QuickMetricBentoCard(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White.copy(alpha = 0.92f),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = 0.90f),
                     minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -2317,6 +2284,30 @@ private fun QuickMetricBentoCard(
             }
         }
     }
+}
+
+internal fun resolveIsNightForClock(
+    apiIsDay: Boolean,
+    clockLabel: String,
+    sunriseLabel: String?,
+    sunsetLabel: String?
+): Boolean {
+    val nowMin = parseHourMinuteToMinutes(clockLabel)
+    val riseMin = parseHourMinuteToMinutes(sunriseLabel)
+    val setMin = parseHourMinuteToMinutes(sunsetLabel)
+    if (nowMin != null && riseMin != null && setMin != null && setMin > riseMin) {
+        return nowMin < riseMin || nowMin >= setMin
+    }
+    return !apiIsDay
+}
+
+private fun parseHourMinuteToMinutes(hhMm: String?): Int? {
+    val parts = hhMm?.trim()?.split(":") ?: return null
+    if (parts.size < 2) return null
+    val h = parts[0].toIntOrNull() ?: return null
+    val m = parts[1].take(2).toIntOrNull() ?: return null
+    if (h !in 0..23 || m !in 0..59) return null
+    return h * 60 + m
 }
 
 private fun dewPointComfortLabel(dewPointC: Double, language: AppLanguage): String =

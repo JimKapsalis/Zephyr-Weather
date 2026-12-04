@@ -21,10 +21,10 @@ enum class RadarLayerMode(
     val titleEn: String,
     val titleEl: String
 ) {
-    RAIN("rain", "Rain Radar", "Ραντάρ Βροχής"),
-    WIND("wind", "Wind & Gusts", "Άνεμοι & Ριπές"),
-    CLOUDS("clouds", "Cloud Deck", "Νεφοκάλυψη"),
-    TEMP("temp", "Thermal Map", "Θερμοκρασία");
+    RAIN("rain", "Precipitation", "Βροχή"),
+    WIND("wind", "Wind Flow", "Άνεμος"),
+    CLOUDS("clouds", "Cloud Cover", "Νεφοκάλυψη"),
+    TEMP("temp", "Temperature", "Θερμοκρασία");
 
     fun localizedTitle(lang: AppLanguage): String =
         if (lang == AppLanguage.GREEK) titleEl else titleEn
@@ -32,6 +32,7 @@ enum class RadarLayerMode(
 
 enum class SkyParticleEffect {
     SUN_RAYS,
+    SUNRISE_DAWN,
     SUNSET_DUSK,
     STARFIELD,
     CLOUDS,
@@ -48,9 +49,11 @@ enum class SkyAtmospherePreset(
     val labelEl: String,
     val weatherCode: Int?,
     val isDay: Boolean,
-    val isSunset: Boolean = false
+    val isSunset: Boolean = false,
+    val isSunrise: Boolean = false
 ) {
     LIVE_GPS("live", "Live Sky", "Ζωντανός", null, true),
+    SUNRISE_DAWN("sunrise", "Sunrise Dawn", "Ανατολή", 0, true, isSunrise = true),
     SUNSET_TWILIGHT("sunset", "Sunset Dusk", "Ηλιοβασίλεμα", 0, true, isSunset = true),
     STARLIT_NIGHT("night", "Night & Moon", "Νύχτα & Σελήνη", 0, false),
     SUNNY_CORONA("sunny", "Sunny Sky", "Ηλιοφάνεια", 0, true),
@@ -68,17 +71,28 @@ enum class SkyAtmospherePreset(
     fun resolveVisualSpec(
         liveCode: Int,
         liveIsDay: Boolean,
-        liveIsSunset: Boolean = false
+        liveIsSunset: Boolean = false,
+        liveIsSunrise: Boolean = false
     ): WeatherVisualSpec {
         return if (weatherCode == null) {
-            WmoWeatherMapper.resolve(liveCode, liveIsDay, liveIsSunset)
+            WmoWeatherMapper.resolve(
+                code = liveCode,
+                isDay = liveIsDay,
+                isSunset = liveIsSunset,
+                isSunrise = liveIsSunrise
+            )
         } else {
             val effectiveIsDay = when (this) {
                 STARLIT_NIGHT, THUNDERSTORM -> false
-                SUNNY_CORONA, SUNSET_TWILIGHT -> true
+                SUNNY_CORONA, SUNRISE_DAWN, SUNSET_TWILIGHT -> true
                 else -> liveIsDay
             }
-            WmoWeatherMapper.resolve(weatherCode, effectiveIsDay, this.isSunset)
+            WmoWeatherMapper.resolve(
+                code = weatherCode,
+                isDay = effectiveIsDay,
+                isSunset = this.isSunset,
+                isSunrise = this.isSunrise
+            )
         }
     }
 }
@@ -93,10 +107,10 @@ enum class WeatherProvider(
 ) {
     BEST_MATCH(
         id = "best_match",
-        displayName = "Multi-Model + Live Radar (Best)",
-        subtitleEn = "Auto-fuses ECMWF IFS, DWD ICON, NOAA GFS & 15-min Live Doppler Nowcast Radar",
-        subtitleEl = "Αυτόματος συνδυασμός ECMWF IFS, DWD ICON, GFS & Ζωντανού Ραντάρ 15 λεπτών",
-        resolutionBadge = "15m Radar + 4-Model Ensemble",
+        displayName = "Best Forecast (Auto)",
+        subtitleEn = "Blends ECMWF, ICON, GFS & live precipitation radar for top local accuracy",
+        subtitleEl = "Αυτόματος συνδυασμός ECMWF, ICON, GFS & ζωντανού ραντάρ για κορυφαία ακρίβεια",
+        resolutionBadge = "Auto • Live Radar",
         modelQuery = null
     ),
     ECMWF(
@@ -362,10 +376,32 @@ object WmoWeatherMapper {
         return hourInt >= 18 || hourInt <= 6
     }
 
-    fun isSunsetClockTime(clockLabel: String, sunsetLabel: String = "17:30"): Boolean {
+    fun isSunriseClockTime(clockLabel: String, sunriseLabel: String = "06:45"): Boolean {
         val curMins = parseClockMinutes(clockLabel) ?: return false
-        val setMins = parseClockMinutes(sunsetLabel) ?: (17 * 60 + 30)
-        return curMins in (setMins - 45)..(setMins + 40)
+        val riseMins = parseClockMinutes(sunriseLabel) ?: (6 * 60 + 45)
+        return curMins in (riseMins - 35)..(riseMins + 50)
+    }
+
+    fun isSunsetClockTime(clockLabel: String, sunsetLabel: String = "19:30"): Boolean {
+        val curMins = parseClockMinutes(clockLabel) ?: return false
+        val setMins = parseClockMinutes(sunsetLabel) ?: (19 * 60 + 30)
+        return curMins in (setMins - 50)..(setMins + 40)
+    }
+
+    /**
+     * Returns continuous progress (`0f..1f`) across a live sunrise or sunset window
+     * so horizon warmth, sun height, and twilight depth evolve smoothly minute-by-minute.
+     */
+    fun computeSolarEventProgress(
+        clockLabel: String,
+        targetLabel: String,
+        windowBeforeMins: Int,
+        windowAfterMins: Int
+    ): Float {
+        val curMins = parseClockMinutes(clockLabel) ?: return 0.5f
+        val targetMins = parseClockMinutes(targetLabel) ?: return 0.5f
+        val span = (windowBeforeMins + windowAfterMins).coerceAtLeast(1)
+        return ((curMins - (targetMins - windowBeforeMins)).toFloat() / span.toFloat()).coerceIn(0f, 1f)
     }
 
     private fun parseClockMinutes(clock: String): Int? {
@@ -376,7 +412,29 @@ object WmoWeatherMapper {
         return h * 60 + m
     }
 
-    fun resolve(code: Int, isDay: Boolean = true, isSunset: Boolean = false): WeatherVisualSpec {
+    fun resolve(
+        code: Int,
+        isDay: Boolean = true,
+        isSunset: Boolean = false,
+        isSunrise: Boolean = false
+    ): WeatherVisualSpec {
+        if (isSunrise && code < 51) {
+            return WeatherVisualSpec(
+                code = code,
+                label = "Golden Sunrise",
+                labelEl = "Ανατολή & Αυγή",
+                summary = "Soft pastel dawn light brightening into a warm golden Mediterranean sunrise.",
+                summaryEl = "Γλυκό φως αυγής που ζεσταίνει τον ορίζοντα καθώς ανατέλλει ο ήλιος.",
+                icon = if (code <= 1) WeatherIcons.WbSunny else WeatherIcons.PartlySunny,
+                iconTint = Color(0xFFFBBF24),
+                gradientTop = Color(0xFF1E325C),
+                gradientMid = Color(0xFF8B5E75),
+                gradientBottom = Color(0xFF1A1B2E),
+                particleEffect = SkyParticleEffect.SUNRISE_DAWN,
+                isNight = false
+            )
+        }
+
         if (isSunset && code < 51) {
             return WeatherVisualSpec(
                 code = code,

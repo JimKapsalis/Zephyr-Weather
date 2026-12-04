@@ -98,10 +98,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.3.8 (Build 16)",
+    appVersionLabel: String = "v1.4.0 (Build 17)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.3.8",
+    latestReleaseTag: String = "v1.4.0",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
@@ -982,28 +982,28 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.3.8 Build 16)
+        // Section 8: GitHub Releases App Updater (v1.4.0 Build 17)
         item {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = if (isGreek) {
-                "## 🌤️ Zephyr Weather v1.3.8 (Build 16) — Επίσημη Έκδοση\n" +
-                    "• Εξαιρετικά Ομαλό Scrolling (60/120fps): Μηδενικές δεσμεύσεις Skia shaders ανά καρέ σε σύννεφα/σωματίδια, GPU caching για τον ουρανό και cached γυάλινες κάρτες χωρίς κολλήματα.\n" +
-                    "• Κινούμενα Εικονίδια Παντού: Όλα τα εικονίδια καιρού (10ήμερο, ωριαία, πόλεις) και τα 4 εικονίδια της μπάρας πλοήγησης κινούνται ομαλά στην GPU μέσω ενός κοινού ρολογιού.\n" +
-                    "• Πιο Διάφανη Γυάλινη Μπάρα Πλοήγησης: Αναβαθμισμένη αιωρούμενη μπάρα με κρυστάλλινη διαφάνεια ώστε να φαίνεται ο ουρανός και οι κάρτες από πίσω.\n" +
-                    "• Νέο Glassmorphism & Τυπογραφία Manrope/Inter: Φωτεινά περιγράμματα, αναβαθμισμένα Bento gauges και άμεση λήψη του ZephyrWeather.1.3.8.apk."
+                "## 🌤️ Zephyr Weather v1.4.0 (Build 17) — Επίσημη Έκδοση\n" +
+                    "• Πλήρως Ανανεωμένο Ζωντανό Ραντάρ Καιρού: Διαδραστικός χάρτης πλήρους πλάτους με ζωντανά δεδομένα Doppler βροχής (RainViewer), καθαρούς χάρτες ArcGIS (Σκοτεινός / Δορυφόρος / Οδικός), Play/Pause κινούμενο βρόχο, γραμμές ανέμου και καθαρή διατύπωση παντού.\n" +
+                    "• Νέα Κάρτα «Αναμένεται Βροχή»: Κάτω από την 24ωρη ωριαία πρόγνωση, δείχνει αμέσως πότε έρχεται η επόμενη βροχή, μπάρα πιθανότητας 6 ωρών και άμεση μετάβαση στο Ραντάρ.\n" +
+                    "• Ζωντανός Ουρανός Ανατολής & Δύσης: Φωτορεαλιστικά υπόβαθρα ουρανού με πραγματική πρόοδο χρωμάτων λεπτό προς λεπτό κατά την ανατολή και τη δύση.\n" +
+                    "• Καθαρές Γυάλινες Κάρτες & Άμεση Εκκίνηση: Κρυστάλλινες κάρτες χωρίς θόρυβο στο φόντο, χαμηλή κατανάλωση μπαταρίας και άμεση λήψη του ZephyrWeather.1.4.0.apk."
             } else {
-                "## 🌤️ Zephyr Weather v1.3.8 (Build 16) — Official Release\n" +
-                    "• Silky-Smooth 60/120fps Scrolling: Eliminated per-frame Skia shader allocations in sky clouds & particles, enabled GPU Offscreen caching for the sky backdrop, and memoized glass card brushes.\n" +
-                    "• Animated Icons Everywhere: All weather status icons (10-Day, 24-Hour, Cities) and all 4 bottom navigation bar icons animate smoothly on the GPU from a single shared ticker with zero recompositions.\n" +
-                    "• Ultra-Transparent Floating Navigation Bar: Translucent frosted-glass bottom dock lets the live sky and scrolling cards shine cleanly beneath.\n" +
-                    "• Upgraded Glassmorphism & Bundled Manrope/Inter Typography: Precision telemetry bars and direct Android DownloadManager delivery of ZephyrWeather.1.3.8.apk."
+                "## 🌤️ Zephyr Weather v1.4.0 (Build 17) — Official Release\n" +
+                    "• Rebuilt Live Weather Radar Map: Full-width interactive map with live RainViewer Doppler precipitation, crisp keyless ArcGIS Dark / Satellite / Streets tiles, Play/Pause animated loop, wind streamlines, and clean natural wording.\n" +
+                    "• New Rain Expected Card: Positioned right beneath the 24-Hour Hourly forecast showing active or upcoming rain timing, 6-hour rain bars, and one-tap radar access.\n" +
+                    "• Live Sunrise & Sunset Skies: Photorealistic sky backdrops with real-time minute-by-minute horizon glow progression through dawn and dusk.\n" +
+                    "• Clean Frosted-Glass Cards & Zero-Lag Launch: Distraction-free translucent cards, battery-smart background updates, and direct delivery of ZephyrWeather.1.4.0.apk."
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingSectionHeader(
                     icon = WeatherIcons.Refresh,
                     title = if (isGreek) "Ενημέρωση Εφαρμογής GitHub Releases" else "GitHub Releases App Updater",
-                    subtitle = if (isGreek) "Έλεγχος GitHub Releases για νέες εκδόσεις APK & συγχρονισμός 4 μοντέλων" else "Check GitHub Releases for new APK versions & sync 4-model forecasts"
+                    subtitle = if (isGreek) "Έλεγχος GitHub Releases για νέες εκδόσεις APK & άμεση εγκατάσταση" else "Check GitHub Releases for new APK versions & direct updates"
                 )
 
                 ZephyrGlassCard(

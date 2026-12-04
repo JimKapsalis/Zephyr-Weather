@@ -106,9 +106,9 @@ fun HyperLocalRainAndCommuteCard(
 
     val nowcastHeadline = when {
         effectiveNowRateMm >= 0.35 || (isCurrentlyRainOrDrizzleCode && nowPrecipMm >= 0.20) -> if (isGreek) {
-            "Ενεργή βροχόπτωση τώρα • Ένταση ${String.format(Locale.US, "%.1f", effectiveNowRateMm.coerceAtLeast(0.3))} mm/h (4 Μοντέλα)"
+            "Ενεργή βροχόπτωση τώρα • Ένταση ${String.format(Locale.US, "%.1f", effectiveNowRateMm.coerceAtLeast(0.3))} mm/h"
         } else {
-            "Precipitation active right now • ${String.format(Locale.US, "%.1f", effectiveNowRateMm.coerceAtLeast(0.3))} mm/h (4-Model Consensus)"
+            "Precipitation active right now • ${String.format(Locale.US, "%.1f", effectiveNowRateMm.coerceAtLeast(0.3))} mm/h"
         }
         isCurrentlyRainOrDrizzleCode && effectiveNowRateMm >= 0.15 -> if (isGreek) {
             "Ασθενής τοπική βροχή τώρα • ${String.format(Locale.US, "%.2f", effectiveNowRateMm)} mm/h • Υγρασία ${bundle.current.humidity}%"
@@ -126,9 +126,9 @@ fun HyperLocalRainAndCommuteCard(
             "Dry right now • Cloud cover ${bundle.current.cloudCoverPercent}% (${maxMinuteProb}% rain chance)"
         }
         else -> if (isGreek) {
-            "Καμία βροχή τώρα ή τα επόμενα 60 λεπτά • Καθαρό ραντάρ 4 μοντέλων"
+            "Καμία βροχή τώρα ή τα επόμενα 60 λεπτά • Καθαρό ραντάρ"
         } else {
-            "No rain right now or for the next 60 minutes • Clear 4-model radar"
+            "No rain right now or for the next 60 minutes • Clear skies on radar"
         }
     }
 

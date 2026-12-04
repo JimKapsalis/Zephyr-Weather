@@ -118,6 +118,13 @@ class WeatherRepository(
         refreshed
     }
 
+    fun clearCityDiskCache(cityId: Long) {
+        diskCache?.clearCity(cityId)
+        val prefix = "${cityId}_"
+        bundleCache.keys.removeIf { it.startsWith(prefix) }
+        instantPreviewCache.keys.removeIf { it.startsWith(prefix) }
+    }
+
     fun findNearestKnownCity(
         lat: Double,
         lon: Double,

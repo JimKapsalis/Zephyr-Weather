@@ -72,10 +72,13 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -112,6 +115,7 @@ fun buildParticlesForEffect(
         SkyParticleEffect.CLOUDS -> if (isCompactOverlay) 6 else 10
         SkyParticleEffect.FOG -> if (isCompactOverlay) 8 else 14
         SkyParticleEffect.STARFIELD -> if (isCompactOverlay) 16 else 38
+        SkyParticleEffect.SUNRISE_DAWN -> if (isCompactOverlay) 10 else 18
         SkyParticleEffect.SUNSET_DUSK -> if (isCompactOverlay) 10 else 20
         SkyParticleEffect.SUN_RAYS -> if (isCompactOverlay) 10 else 18
     }
@@ -195,6 +199,18 @@ fun buildParticlesForEffect(
                 },
                 baseAlpha = 0.38f + (i % 4) * 0.14f,
                 driftAmplitude = 0.32f,
+                phaseOffset = seed3 * (2f * PI.toFloat()),
+                layerIndex = layer
+            )
+
+            SkyParticleEffect.SUNRISE_DAWN -> WeatherParticleSpec(
+                id = i,
+                baseX = seed1,
+                baseY = 0.14f + seed2 * 0.62f,
+                speed = 1.0f,
+                radiusFactor = 1.8f + (i % 3) * 0.8f,
+                baseAlpha = 0.22f + (i % 3) * 0.10f,
+                driftAmplitude = 8f + (i % 3) * 5f,
                 phaseOffset = seed3 * (2f * PI.toFloat()),
                 layerIndex = layer
             )
@@ -284,8 +300,6 @@ fun WeatherParticleSystem(
     }
     val cyclePhaseState: State<Float> = cyclePhaseAnim.asState()
 
-    val boltPath = remember { Path() }
-
     Canvas(
         modifier = modifier
             .fillMaxSize()
@@ -303,283 +317,109 @@ fun WeatherParticleSystem(
                 val flashWindow = (phase * 2f) % 1f
                 val lightningIntensity = if (isThunder) {
                     when {
-                        flashWindow in 0.10f..0.16f -> 0.85f
-                        flashWindow in 0.19f..0.23f -> 0.50f
+                        flashWindow in 0.10f..0.13f -> 0.24f
+                        flashWindow in 0.16f..0.185f -> 0.14f
                         else -> 0f
                     }
                 } else {
                     0f
                 }
 
-                // When raining at night, draw twinkling upper-sky nocturnal stars peeking between storm clouds
-                if (isNightRain) {
-                    for (s in 0 until 18) {
-                        val sx = ((s * 67 + 13) % 100) / 100f * w
-                        val sy = ((s * 43 + 7) % 100) / 100f * (h * 0.42f)
-                        val twinkle = 0.45f + 0.55f * sin(phase * twoPi * (1 + (s % 2)) + s)
-                        val starColor = if (s % 4 == 0) Color(0xFFFEF08A) else Color(0xFFE0F2FE)
-                        drawCircle(
-                            color = starColor.copy(alpha = (0.28f + 0.42f * twinkle).coerceIn(0.15f, 0.72f)),
-                            radius = if (s % 5 == 0) 2.2f else 1.4f,
-                            center = Offset(sx, sy)
-                        )
-                    }
-                }
-
-                // Multi-layered brooding volumetric cumulonimbus storm/rain cloud canopy (moonlit at night)
-                val stormCloudCount = if (isCompactOverlay) 3 else 4
-                for (c in 0 until stormCloudCount) {
-                    val cloudDrift = ((c * 0.30f + phase * (0.14f + (c % 2) * 0.06f)) % 1.38f - 0.19f) * w
-                    val cloudY = h * (if (isCompactOverlay) (0.10f + (c % 2) * 0.07f) else (0.06f + (c % 3) * 0.055f))
-                    val cloudR = w * (if (isCompactOverlay) (0.18f + (c % 2) * 0.04f) else (0.22f + (c % 2) * 0.045f))
-                    drawRealisticVolumetricCloud(
-                        centerX = cloudDrift,
-                        centerY = cloudY,
-                        baseRadius = cloudR,
-                        crestColor = when {
-                            lightningIntensity > 0f && c % 2 == 0 ->
-                                Color(0xFFFEF08A).copy(alpha = 0.36f * lightningIntensity + 0.20f)
-                            isNightRain ->
-                                Color(0xFFBAE6FD).copy(alpha = if (isCompactOverlay) 0.28f else 0.38f)
-                            else ->
-                                Color(0xFFCBD5E1).copy(alpha = if (isCompactOverlay) 0.24f else 0.32f)
-                        },
-                        bodyColor = if (isNightRain) {
-                            Color(0xFF1E293B).copy(alpha = if (isCompactOverlay) 0.38f else 0.50f)
-                        } else {
-                            Color(0xFF475569).copy(alpha = if (isCompactOverlay) 0.28f else 0.38f)
-                        },
-                        shadowColor = if (isNightRain) {
-                            Color(0xFF020617).copy(alpha = if (isCompactOverlay) 0.46f else 0.60f)
-                        } else {
-                            Color(0xFF0F172A).copy(alpha = if (isCompactOverlay) 0.34f else 0.48f)
-                        },
-                        rimLightColor = when {
-                            lightningIntensity > 0f ->
-                                Color(0xFFFDE047).copy(alpha = 0.45f * lightningIntensity)
-                            isNightRain ->
-                                Color(0xFFFEF9C3).copy(alpha = 0.34f)
-                            else ->
-                                Color(0xFF94A3B8).copy(alpha = 0.22f)
-                        }
+                // Authentic full-sky sheet-lightning atmospheric illumination during thunderstorms
+                if (lightningIntensity > 0f) {
+                    drawRect(
+                        color = Color(0xFFE0F2FE).copy(alpha = lightningIntensity)
                     )
                 }
 
-                // Falling slanted rain streaks with crisp two-layer core + splash rings
-                val maxDropY = if (isCompactOverlay) h * 0.95f else h * 0.90f
+                // Realistic fine translucent wind-slanted rain streaks with depth parallax
+                val maxDropY = if (isCompactOverlay) h * 0.96f else h * 0.94f
                 particles.forEach { p ->
                     val progress = (p.baseY + phase * p.speed + p.phaseOffset) % 1f
                     val dropY = progress * maxDropY
                     val windShift = progress * w * p.driftAmplitude
                     val dropX = ((p.baseX * w - windShift) + w) % w
-                    val streakLen = (if (isCompactOverlay) 24f else 44f) * p.radiusFactor
-                    val slantX = streakLen * 0.24f
+                    val streakLen = (if (isCompactOverlay) 22f else 48f) * p.radiusFactor
+                    val slantX = streakLen * 0.19f
                     val startPt = Offset(dropX, dropY)
-                    val midPt = Offset(dropX - slantX * 0.38f, dropY + streakLen * 0.38f)
                     val endPt = Offset(dropX - slantX, dropY + streakLen)
 
-                    // Outer cyan/moonlit rain trail
+                    val depthAlpha = (p.baseAlpha * (0.42f + p.layerIndex * 0.14f)).coerceIn(0.16f, 0.62f)
                     drawLine(
-                        color = (if (isNightRain) CyanGlow else CyanZephyr).copy(
-                            alpha = (p.baseAlpha * (if (isNightRain) 0.85f else 0.74f)).coerceIn(0.26f, 0.84f)
-                        ),
+                        color = (if (isNightRain) Color(0xFFBAE6FD) else Color(0xFFE0F2FE)).copy(alpha = depthAlpha),
                         start = startPt,
                         end = endPt,
-                        strokeWidth = 1.7f + p.layerIndex * 0.65f,
-                        cap = StrokeCap.Round
-                    )
-                    // Bright silver-white raindrop tip
-                    drawLine(
-                        color = Color(0xFFE0F2FE).copy(alpha = (p.baseAlpha * 1.20f).coerceIn(0.42f, 0.95f)),
-                        start = midPt,
-                        end = endPt,
-                        strokeWidth = 1.35f + p.layerIndex * 0.45f,
+                        strokeWidth = 0.95f + p.layerIndex * 0.45f,
                         cap = StrokeCap.Round
                     )
 
-                    // Subtle splash ripple when raindrop nears the bottom horizon
-                    if (progress > 0.86f && p.layerIndex >= 1) {
-                        val rippleProgress = (progress - 0.86f) / 0.14f
-                        drawCircle(
-                            color = Color(0xFFBAE6FD).copy(alpha = (1f - rippleProgress) * 0.52f),
-                            radius = 2.5f + rippleProgress * (if (isCompactOverlay) 9f else 16f),
-                            center = Offset(dropX - slantX, maxDropY),
-                            style = Stroke(width = 1.3f)
+                    // Bright catchlight tip on closer foreground drops
+                    if (p.layerIndex >= 1) {
+                        val tipStart = Offset(dropX - slantX * 0.62f, dropY + streakLen * 0.62f)
+                        drawLine(
+                            color = Color.White.copy(alpha = (depthAlpha * 1.15f).coerceAtMost(0.72f)),
+                            start = tipStart,
+                            end = endPt,
+                            strokeWidth = 0.85f + p.layerIndex * 0.30f,
+                            cap = StrokeCap.Round
                         )
                     }
-                }
-
-                // Periodic branched lightning flash & bolt during thunderstorm
-                if (isThunder) {
-                    val boltAlpha = if (lightningIntensity > 0f) lightningIntensity else 0.16f
-                    val boltStartX = w * (if (isCompactOverlay) 0.76f else 0.72f)
-                    val boltTopY = h * (if (isCompactOverlay) 0.08f else 0.05f)
-                    val boltSpanY = h * (if (isCompactOverlay) 0.36f else 0.24f)
-                    boltPath.reset()
-                    boltPath.moveTo(boltStartX, boltTopY)
-                    boltPath.lineTo(boltStartX - 18f, boltTopY + boltSpanY * 0.38f)
-                    boltPath.lineTo(boltStartX + 8f, boltTopY + boltSpanY * 0.46f)
-                    boltPath.lineTo(boltStartX - 24f, boltTopY + boltSpanY)
-                    drawPath(
-                        path = boltPath,
-                        color = Color(0xFFFDE047).copy(alpha = boltAlpha * 0.40f),
-                        style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                    drawPath(
-                        path = boltPath,
-                        color = Color(0xFFFEF9C3).copy(alpha = boltAlpha),
-                        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                    )
                 }
             }
 
             SkyParticleEffect.CLOUDS -> {
+                // Let the real DSLR cloud photography shine cleanly; add only subtle live atmospheric light shimmer
                 val isNightClouds = visualSpec.isNight
-                val lightPeekCenter = Offset(w * 0.78f, h * 0.15f)
-                val pulse = 0.94f + 0.06f * sin(phase * twoPi)
+                val shimmerPulse = 0.88f + 0.12f * sin(phase * twoPi)
                 if (isNightClouds) {
-                    // Twinkling nocturnal stars behind the drifting night cloud deck
-                    for (s in 0 until 22) {
-                        val sx = ((s * 61 + 17) % 100) / 100f * w
-                        val sy = ((s * 37 + 9) % 100) / 100f * (h * 0.56f)
-                        val twinkle = 0.45f + 0.55f * sin(phase * twoPi * (1 + (s % 2)) + s)
+                    // Faint twinkling stars peeking above the nocturnal cloud deck
+                    for (s in 0 until 14) {
+                        val sx = ((s * 67 + 17) % 100) / 100f * w
+                        val sy = ((s * 37 + 9) % 100) / 100f * (h * 0.34f)
+                        val twinkle = 0.35f + 0.65f * sin(phase * twoPi * (1 + (s % 2)) + s)
                         drawCircle(
-                            color = (if (s % 4 == 0) Color(0xFFFEF08A) else Color.White).copy(alpha = 0.30f + 0.50f * twinkle),
-                            radius = if (s % 5 == 0) 2.2f else 1.4f,
+                            color = Color(0xFFF8FAFC).copy(alpha = 0.14f + 0.28f * twinkle),
+                            radius = if (s % 4 == 0) 1.6f else 1.05f,
                             center = Offset(sx, sy)
                         )
                     }
-                    // Soft silver-blue lunar aura behind clouds (zero-allocation concentric glow)
-                    drawCircle(
-                        color = Color(0xFF93C5FD).copy(alpha = 0.08f),
-                        center = lightPeekCenter,
-                        radius = w * 0.36f * pulse
-                    )
-                    drawCircle(
-                        color = Color(0xFF93C5FD).copy(alpha = 0.14f),
-                        center = lightPeekCenter,
-                        radius = w * 0.24f * pulse
-                    )
-                    drawCircle(
-                        color = Color(0xFFFEF9C3).copy(alpha = 0.22f),
-                        center = lightPeekCenter,
-                        radius = w * 0.13f * pulse
-                    )
                 } else {
-                    // Daytime warm golden crepuscular sun glow (zero-allocation concentric glow)
+                    // Ultra-subtle warm solar diffusion drift across the upper cloud canopy
+                    val driftX = w * (0.72f + 0.05f * sin(phase * twoPi))
+                    val driftY = h * 0.13f
                     drawCircle(
-                        color = AmberSol.copy(alpha = 0.08f),
-                        center = lightPeekCenter,
-                        radius = w * 0.38f * pulse
-                    )
-                    drawCircle(
-                        color = AmberSol.copy(alpha = 0.16f),
-                        center = lightPeekCenter,
-                        radius = w * 0.24f * pulse
-                    )
-                    drawCircle(
-                        color = Color(0xFFFFFBEB).copy(alpha = 0.24f),
-                        center = lightPeekCenter,
-                        radius = w * 0.12f * pulse
-                    )
-                }
-
-                particles.forEach { p ->
-                    val parallaxSpeed = 0.28f + p.layerIndex * 0.18f
-                    val wrappedX = ((p.baseX + phase * p.speed * parallaxSpeed) % 1.44f - 0.22f) * w
-                    val bobbingY = p.baseY * h + sin(phase * twoPi + p.phaseOffset) * p.driftAmplitude
-                    val baseR = w * (p.radiusFactor * (0.95f + p.layerIndex * 0.16f))
-                    val layerAlphaScale = when (p.layerIndex) {
-                        0 -> 0.72f
-                        1 -> 0.94f
-                        else -> 1.18f
-                    }
-                    val effectiveAlpha = (p.baseAlpha * layerAlphaScale).coerceIn(0.14f, 0.52f)
-
-                    drawRealisticVolumetricCloud(
-                        centerX = wrappedX,
-                        centerY = bobbingY,
-                        baseRadius = baseR,
-                        crestColor = if (isNightClouds) {
-                            Color(0xFFE0F2FE).copy(alpha = (effectiveAlpha * 1.45f).coerceAtMost(0.56f))
-                        } else {
-                            Color.White.copy(alpha = (effectiveAlpha * 1.45f).coerceAtMost(0.58f))
-                        },
-                        bodyColor = if (isNightClouds) {
-                            Color(0xFF475569).copy(alpha = effectiveAlpha * 1.10f)
-                        } else {
-                            Color(0xFFE2E8F0).copy(alpha = effectiveAlpha)
-                        },
-                        shadowColor = if (isNightClouds) {
-                            Color(0xFF091326).copy(alpha = effectiveAlpha * 1.15f)
-                        } else {
-                            Color(0xFF334155).copy(alpha = effectiveAlpha * 0.78f)
-                        },
-                        rimLightColor = if (isNightClouds) {
-                            Color(0xFFFEF9C3).copy(alpha = effectiveAlpha * 1.05f)
-                        } else {
-                            Color(0xFFFEF3C7).copy(alpha = effectiveAlpha * 0.95f)
-                        }
+                        color = Color(0xFFFFFBEB).copy(alpha = 0.06f * shimmerPulse),
+                        center = Offset(driftX, driftY),
+                        radius = w * 0.42f
                     )
                 }
             }
 
             SkyParticleEffect.FOG -> {
-                // Foggy: Soft volumetric mist pillows and rolling low-visibility atmospheric fog banks
-                particles.forEach { p ->
-                    val dir = if (p.id % 2 == 0) 1f else -1f
-                    val swayX = dir * sin(phase * twoPi * p.speed + p.phaseOffset) * (w * 0.10f)
-                    val bandCenterX = (p.baseX * w + swayX).coerceIn(-w * 0.25f, w * 1.25f)
-                    val bandY = p.baseY * h + cos(phase * twoPi + p.phaseOffset) * (p.driftAmplitude * 0.45f)
-                    val bandWidth = w * (0.55f + p.radiusFactor * 1.2f)
-                    val bandHeight = (if (isCompactOverlay) 22f else 38f) + p.layerIndex * 10f
-
-                    val cornerR = CornerRadius(bandHeight / 2f, bandHeight / 2f)
-                    drawRoundRect(
-                        color = Color(0xFFCBD5E1).copy(alpha = p.baseAlpha * 0.55f),
-                        topLeft = Offset(bandCenterX - bandWidth / 2f, bandY),
-                        size = Size(bandWidth, bandHeight),
-                        cornerRadius = cornerR
+                // Soft translucent drifting atmospheric mist layers (no hard-edged boxes or cartoon clouds)
+                val mistCount = if (isCompactOverlay) 3 else 5
+                for (m in 0 until mistCount) {
+                    val dir = if (m % 2 == 0) 1f else -1f
+                    val swayX = dir * sin(phase * twoPi + m * 1.3f) * (w * 0.12f)
+                    val cx = w * (0.18f + (m * 0.19f) % 0.72f) + swayX
+                    val cy = h * (0.22f + m * 0.16f)
+                    val radius = w * (0.48f + (m % 2) * 0.16f)
+                    drawCircle(
+                        color = Color(0xFFE2E8F0).copy(alpha = 0.065f),
+                        center = Offset(cx, cy),
+                        radius = radius
                     )
-                    drawRoundRect(
-                        color = Color(0xFFF1F5F9).copy(alpha = p.baseAlpha * 0.72f),
-                        topLeft = Offset(bandCenterX - bandWidth * 0.32f, bandY + bandHeight * 0.14f),
-                        size = Size(bandWidth * 0.64f, bandHeight * 0.72f),
-                        cornerRadius = cornerR
+                    drawCircle(
+                        color = Color(0xFFF8FAFC).copy(alpha = 0.05f),
+                        center = Offset(cx + w * 0.06f, cy - h * 0.02f),
+                        radius = radius * 0.62f
                     )
-
-                    if (p.id % 2 == 0) {
-                        drawRealisticVolumetricCloud(
-                            centerX = bandCenterX,
-                            centerY = bandY + bandHeight * 0.2f,
-                            baseRadius = w * (0.14f + (p.id % 3) * 0.03f),
-                            crestColor = Color(0xFFF8FAFC).copy(alpha = p.baseAlpha * 0.90f),
-                            bodyColor = Color(0xFFCBD5E1).copy(alpha = p.baseAlpha * 0.70f),
-                            shadowColor = Color(0xFF475569).copy(alpha = p.baseAlpha * 0.45f),
-                            rimLightColor = Color.White.copy(alpha = p.baseAlpha * 0.60f)
-                        )
-                    }
                 }
             }
 
             SkyParticleEffect.SNOW -> {
-                // Volumetric frosted winter snow clouds + 6-point crystalline snowflakes
-                val snowCloudCount = if (isCompactOverlay) 2 else 4
-                for (c in 0 until snowCloudCount) {
-                    val cloudX = ((c * 0.32f + phase * (0.16f + (c % 2) * 0.05f)) % 1.38f - 0.19f) * w
-                    val cloudY = h * (if (isCompactOverlay) (0.10f + (c % 2) * 0.06f) else (0.06f + (c % 2) * 0.05f))
-                    drawRealisticVolumetricCloud(
-                        centerX = cloudX,
-                        centerY = cloudY,
-                        baseRadius = w * (if (isCompactOverlay) 0.16f else 0.19f),
-                        crestColor = Color.White.copy(alpha = if (isCompactOverlay) 0.24f else 0.30f),
-                        bodyColor = Color(0xFFE0F2FE).copy(alpha = if (isCompactOverlay) 0.18f else 0.24f),
-                        shadowColor = Color(0xFF475569).copy(alpha = 0.20f),
-                        rimLightColor = Color(0xFFBAE6FD).copy(alpha = 0.28f)
-                    )
-                }
-
-                val maxSnowY = if (isCompactOverlay) h * 0.96f else h * 0.88f
+                // Delicate drifting snowflakes over real winter photography
+                val maxSnowY = if (isCompactOverlay) h * 0.96f else h * 0.92f
                 particles.forEach { p ->
                     val progress = (p.baseY + phase * p.speed + p.phaseOffset / twoPi) % 1f
                     val snowY = progress * maxSnowY
@@ -588,268 +428,149 @@ fun WeatherParticleSystem(
                     val centerPt = Offset(snowX, snowY)
 
                     drawCircle(
-                        color = Color(0xFFBAE6FD).copy(alpha = p.baseAlpha * 0.36f),
-                        radius = p.radiusFactor * 1.65f,
+                        color = Color(0xFFE0F2FE).copy(alpha = p.baseAlpha * 0.28f),
+                        radius = p.radiusFactor * 1.45f,
                         center = centerPt
                     )
                     drawCircle(
-                        color = Color.White.copy(alpha = p.baseAlpha),
-                        radius = p.radiusFactor * 0.95f,
+                        color = Color.White.copy(alpha = (p.baseAlpha * 0.88f).coerceAtMost(0.86f)),
+                        radius = p.radiusFactor * 0.82f,
                         center = centerPt
                     )
-
-                    if (p.layerIndex >= 1 && p.id % 2 == 0) {
-                        val arm = p.radiusFactor * 1.45f
-                        val diagX = arm * 0.866f
-                        val diagY = arm * 0.5f
-                        val crystalColor = Color.White.copy(alpha = (p.baseAlpha * 1.1f).coerceAtMost(0.92f))
-                        drawLine(
-                            color = crystalColor,
-                            start = Offset(snowX, snowY - arm),
-                            end = Offset(snowX, snowY + arm),
-                            strokeWidth = 1.2f,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = crystalColor,
-                            start = Offset(snowX - diagX, snowY - diagY),
-                            end = Offset(snowX + diagX, snowY + diagY),
-                            strokeWidth = 1.2f,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = crystalColor,
-                            start = Offset(snowX + diagX, snowY - diagY),
-                            end = Offset(snowX - diagX, snowY + diagY),
-                            strokeWidth = 1.2f,
-                            cap = StrokeCap.Round
-                        )
-                    }
                 }
             }
 
             SkyParticleEffect.SNOW_STORM -> {
-                // Intense Greek Winter Snow Storm / Blizzard: Brooding frost-rimmed storm clouds,
-                // swirling icy gale wind ribbons, and high-velocity diagonal snow crystals
-                val stormCloudCount = if (isCompactOverlay) 3 else 5
-                for (c in 0 until stormCloudCount) {
-                    val cloudX = ((c * 0.26f + phase * (0.22f + (c % 2) * 0.08f)) % 1.38f - 0.19f) * w
-                    val cloudY = h * (if (isCompactOverlay) (0.09f + (c % 2) * 0.06f) else (0.05f + (c % 3) * 0.045f))
-                    drawRealisticVolumetricCloud(
-                        centerX = cloudX,
-                        centerY = cloudY,
-                        baseRadius = w * (if (isCompactOverlay) 0.18f else 0.21f),
-                        crestColor = Color(0xFFF1F5F9).copy(alpha = if (isCompactOverlay) 0.26f else 0.34f),
-                        bodyColor = Color(0xFF94A3B8).copy(alpha = if (isCompactOverlay) 0.24f else 0.32f),
-                        shadowColor = Color(0xFF1E293B).copy(alpha = 0.38f),
-                        rimLightColor = Color(0xFF7DD3FC).copy(alpha = 0.32f)
-                    )
-                }
-
-                // Swirling blizzard wind gale streaks
-                val galeCount = if (isCompactOverlay) 3 else 5
-                for (g in 0 until galeCount) {
-                    val galeProgress = (phase + g * 0.21f) % 1f
-                    val galeX = (1.15f - galeProgress * 1.45f) * w
-                    val galeY = h * (0.20f + g * 0.14f) + sin(galeProgress * twoPi) * 10f
-                    val galeLen = w * (0.26f + (g % 2) * 0.10f)
-                    drawLine(
-                        color = Color(0xFFBAE6FD).copy(alpha = 0.22f),
-                        start = Offset(galeX - galeLen, galeY + 12f),
-                        end = Offset(galeX + galeLen, galeY - 8f),
-                        strokeWidth = 2.8f,
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.30f),
-                        start = Offset(galeX - galeLen * 0.55f, galeY + 6f),
-                        end = Offset(galeX + galeLen * 0.55f, galeY - 2f),
-                        strokeWidth = 1.6f,
-                        cap = StrokeCap.Round
-                    )
-                }
-
-                // Wind-driven diagonal snowflakes & blowing ice pellets
-                val maxSnowY = if (isCompactOverlay) h * 0.96f else h * 0.90f
+                // High-velocity wind-driven diagonal snow flurries over winter storm sky
+                val maxSnowY = if (isCompactOverlay) h * 0.96f else h * 0.94f
                 particles.forEach { p ->
                     val progress = (p.baseY + phase * p.speed + p.phaseOffset / twoPi) % 1f
                     val snowY = progress * maxSnowY
                     val windDrift = progress * w * p.driftAmplitude
-                    val gustSway = sin(progress * twoPi + p.phaseOffset) * 14f
+                    val gustSway = sin(progress * twoPi + p.phaseOffset) * 12f
                     val snowX = ((p.baseX * w - windDrift + gustSway) + w * 2f) % w
                     val centerPt = Offset(snowX, snowY)
 
-                    // Diagonal motion-blurred snow streak + crystal
                     drawLine(
-                        color = Color(0xFFE0F2FE).copy(alpha = p.baseAlpha * 0.65f),
-                        start = Offset(snowX + p.radiusFactor * 2.2f, snowY - p.radiusFactor * 2.8f),
+                        color = Color(0xFFE0F2FE).copy(alpha = p.baseAlpha * 0.42f),
+                        start = Offset(snowX + p.radiusFactor * 2.0f, snowY - p.radiusFactor * 2.4f),
                         end = centerPt,
-                        strokeWidth = p.radiusFactor * 0.75f,
+                        strokeWidth = p.radiusFactor * 0.65f,
                         cap = StrokeCap.Round
                     )
-
                     drawCircle(
-                        color = Color.White.copy(alpha = p.baseAlpha),
-                        radius = p.radiusFactor * 1.15f,
+                        color = Color.White.copy(alpha = (p.baseAlpha * 0.92f).coerceAtMost(0.90f)),
+                        radius = p.radiusFactor * 0.92f,
                         center = centerPt
                     )
-
-                    if (p.id % 3 == 0) {
-                        val arm = p.radiusFactor * 1.55f
-                        val diagX = arm * 0.866f
-                        val diagY = arm * 0.5f
-                        val crystalColor = Color.White.copy(alpha = (p.baseAlpha * 1.15f).coerceAtMost(0.95f))
-                        drawLine(
-                            color = crystalColor,
-                            start = Offset(snowX, snowY - arm),
-                            end = Offset(snowX, snowY + arm),
-                            strokeWidth = 1.3f,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = crystalColor,
-                            start = Offset(snowX - diagX, snowY - diagY),
-                            end = Offset(snowX + diagX, snowY + diagY),
-                            strokeWidth = 1.3f,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = crystalColor,
-                            start = Offset(snowX + diagX, snowY - diagY),
-                            end = Offset(snowX - diagX, snowY + diagY),
-                            strokeWidth = 1.3f,
-                            cap = StrokeCap.Round
-                        )
-                    }
                 }
             }
 
             SkyParticleEffect.STARFIELD -> {
-                // Twinkling night sky stars + rich moonlit volumetric nocturnal clouds
-                val isCloudyNight = visualSpec.code >= 2
+                // Delicate pinpoint star twinkles + subtle occasional shooting star over real Milky Way night photo
                 particles.forEach { p ->
-                    val twinkle = 0.5f + 0.5f * sin(phase * twoPi * p.speed + p.phaseOffset)
-                    val alpha = (p.baseAlpha * (0.45f + 0.55f * twinkle)).coerceIn(0.12f, 0.95f)
-                    val starColor = if (p.id % 5 == 0) Color(0xFFFEF08A) else Color.White
-                    val centerPt = Offset(p.baseX * w, p.baseY * h)
+                    val twinkle = 0.45f + 0.55f * sin(phase * twoPi * p.speed + p.phaseOffset)
+                    val alpha = (p.baseAlpha * (0.35f + 0.65f * twinkle)).coerceIn(0.10f, 0.78f)
+                    val starColor = if (p.id % 5 == 0) Color(0xFFFEF08A) else Color(0xFFF8FAFC)
+                    val centerPt = Offset(p.baseX * w, p.baseY * h * 0.68f)
                     drawCircle(
-                        color = starColor.copy(alpha = alpha * 0.32f),
-                        radius = p.radiusFactor * (1.8f + 0.4f * twinkle),
+                        color = starColor.copy(alpha = alpha * 0.25f),
+                        radius = p.radiusFactor * 1.35f,
                         center = centerPt
                     )
                     drawCircle(
                         color = starColor.copy(alpha = alpha),
-                        radius = p.radiusFactor * (0.85f + 0.20f * twinkle),
+                        radius = p.radiusFactor * 0.58f,
                         center = centerPt
                     )
                 }
 
-                // Multi-layered moonlit silver-blue nocturnal clouds drifting across the night background
-                val nightCloudCount = if (isCompactOverlay) 3 else if (isCloudyNight) 6 else 4
-                for (c in 0 until nightCloudCount) {
-                    val cloudX = ((0.12f + c * 0.24f + phase * (0.18f + (c % 3) * 0.05f)) % 1.42f - 0.21f) * w
-                    val cloudY = h * (0.09f + (c % 3) * 0.085f) + sin(phase * twoPi + c) * 5f
-                    val cloudR = w * (if (isCompactOverlay) (0.15f + (c % 2) * 0.03f) else (0.18f + (c % 3) * 0.035f))
-                    drawRealisticVolumetricCloud(
-                        centerX = cloudX,
-                        centerY = cloudY,
-                        baseRadius = cloudR,
-                        crestColor = Color(0xFFE0F2FE).copy(alpha = if (isCloudyNight) 0.44f else 0.30f),
-                        bodyColor = Color(0xFF475569).copy(alpha = if (isCloudyNight) 0.36f else 0.22f),
-                        shadowColor = Color(0xFF091326).copy(alpha = if (isCloudyNight) 0.48f else 0.32f),
-                        rimLightColor = Color(0xFFFEF9C3).copy(alpha = if (isCloudyNight) 0.38f else 0.26f)
+                // Subtle occasional shooting star glint across the upper night sky
+                if (!isCompactOverlay && phase in 0.72f..0.79f) {
+                    val t = (phase - 0.72f) / 0.07f
+                    val headX = w * (0.22f + t * 0.34f)
+                    val headY = h * (0.09f + t * 0.11f)
+                    val tailX = headX - w * 0.09f * (1f - t * 0.3f)
+                    val tailY = headY - h * 0.03f * (1f - t * 0.3f)
+                    val meteorAlpha = sin(t * PI.toFloat()).coerceIn(0f, 1f) * 0.65f
+                    drawLine(
+                        color = Color(0xFFE0F2FE).copy(alpha = meteorAlpha),
+                        start = Offset(tailX, tailY),
+                        end = Offset(headX, headY),
+                        strokeWidth = 1.4f,
+                        cap = StrokeCap.Round
                     )
                 }
+            }
 
-                // Subtle nocturnal rain/mist streaks when night sky is overcast (code >= 3)
-                if (visualSpec.code >= 3) {
-                    val mistDropCount = if (isCompactOverlay) 8 else 14
-                    for (d in 0 until mistDropCount) {
-                        val p = ((d * 0.17f) + phase * (1.5f + (d % 2) * 0.5f)) % 1f
-                        val dx = ((((d * 71 + 19) % 100) / 100f * w - p * w * 0.06f) + w) % w
-                        val dy = h * 0.14f + p * (h * 0.72f)
-                        val len = if (isCompactOverlay) 18f else 30f
-                        drawLine(
-                            color = CyanGlow.copy(alpha = 0.28f),
-                            start = Offset(dx, dy),
-                            end = Offset(dx - len * 0.22f, dy + len),
-                            strokeWidth = 1.4f,
-                            cap = StrokeCap.Round
-                        )
-                    }
+            SkyParticleEffect.SUNRISE_DAWN -> {
+                // Soft rising golden-apricot dawn shimmer & floating sunlit morning dust motes
+                val dawnPulse = 0.90f + 0.10f * sin(phase * twoPi)
+                val horizonFocal = Offset(w * 0.64f, h * 0.52f)
+                drawCircle(
+                    color = Color(0xFFFDE68A).copy(alpha = 0.085f * dawnPulse),
+                    center = horizonFocal,
+                    radius = w * 0.48f
+                )
+                drawCircle(
+                    color = Color(0xFFFDBA74).copy(alpha = 0.06f * dawnPulse),
+                    center = horizonFocal,
+                    radius = w * 0.72f
+                )
+                particles.forEach { p ->
+                    val floatY = ((p.baseY - phase * 0.22f + 1f) % 1f) * (h * 0.76f)
+                    val floatX = p.baseX * w + sin(phase * twoPi + p.phaseOffset) * (p.driftAmplitude * 0.65f)
+                    val shimmer = 0.45f + 0.55f * sin(phase * twoPi + p.phaseOffset)
+                    drawCircle(
+                        color = Color(0xFFFEF3C7).copy(alpha = p.baseAlpha * 0.62f * shimmer),
+                        radius = p.radiusFactor * 0.62f,
+                        center = Offset(floatX, floatY)
+                    )
                 }
             }
 
             SkyParticleEffect.SUNSET_DUSK -> {
-                // Drifting golden-rose volumetric twilight clouds & emerging evening stars
+                // Emerging twilight stars in the upper indigo sky + soft warm horizon shimmer over real sunset photo
                 particles.forEach { p ->
-                    if (p.id < 5) {
-                        val cloudX = ((p.baseX + phase * (0.28f + (p.id % 2) * 0.10f)) % 1.38f - 0.19f) * w
-                        val cloudY = p.baseY * h
-                        val baseR = w * (p.radiusFactor * 1.15f)
-                        drawRealisticVolumetricCloud(
-                            centerX = cloudX,
-                            centerY = cloudY,
-                            baseRadius = baseR,
-                            crestColor = Color(0xFFFDE68A).copy(alpha = (p.baseAlpha * 1.6f).coerceAtMost(0.36f)),
-                            bodyColor = Color(0xFFFB923C).copy(alpha = (p.baseAlpha * 1.3f).coerceAtMost(0.28f)),
-                            shadowColor = Color(0xFF881337).copy(alpha = (p.baseAlpha * 1.1f).coerceAtMost(0.24f)),
-                            rimLightColor = Color(0xFFFEF08A).copy(alpha = (p.baseAlpha * 1.8f).coerceAtMost(0.42f))
-                        )
-                    } else {
+                    if (p.id >= 6) {
                         val twinkle = 0.5f + 0.5f * sin(phase * twoPi + p.phaseOffset)
                         drawCircle(
-                            color = Color(0xFFFFF7ED).copy(alpha = p.baseAlpha * (0.5f + 0.5f * twinkle)),
-                            radius = p.radiusFactor,
-                            center = Offset(p.baseX * w, (p.baseY * 0.55f) * h)
+                            color = Color(0xFFFFF7ED).copy(alpha = (p.baseAlpha * 0.52f) * (0.45f + 0.55f * twinkle)),
+                            radius = p.radiusFactor * 0.68f,
+                            center = Offset(p.baseX * w, (p.baseY * 0.34f) * h)
                         )
                     }
                 }
+                val glowPulse = 0.90f + 0.10f * sin(phase * twoPi)
+                drawCircle(
+                    color = Color(0xFFFB923C).copy(alpha = 0.075f * glowPulse),
+                    center = Offset(w * 0.72f, h * 0.49f),
+                    radius = w * 0.46f
+                )
             }
 
             SkyParticleEffect.SUN_RAYS -> {
-                // Rotating warm sunbeams, gentle fair-weather cirrus wisps & rising golden motes
-                if (!isCompactOverlay) {
-                    val sunCenter = Offset(w * 0.82f, h * 0.12f)
-                    val rayCount = 8
-                    val rotationOffset = phase * 45f // Seamless 45-degree symmetry step across 8 rays
-                    for (r in 0 until rayCount) {
-                        val angleDeg = r * (360f / rayCount) + rotationOffset
-                        rotate(degrees = angleDeg, pivot = sunCenter) {
-                            drawLine(
-                                color = AmberSol.copy(alpha = 0.11f),
-                                start = sunCenter,
-                                end = Offset(sunCenter.x, sunCenter.y + h * 0.46f),
-                                strokeWidth = w * 0.052f,
-                                cap = StrokeCap.Round
-                            )
-                        }
-                    }
-                }
+                // Subtle soft optical solar bloom in upper right + faint floating sunlit motes over real blue sky
+                val pulse = 0.92f + 0.08f * sin(phase * twoPi)
+                val sunGlowCenter = Offset(w * 0.84f, h * 0.10f)
+                drawCircle(
+                    color = Color(0xFFFEF9C3).copy(alpha = 0.09f * pulse),
+                    center = sunGlowCenter,
+                    radius = w * 0.44f
+                )
+                drawCircle(
+                    color = Color(0xFFFFFBEB).copy(alpha = 0.12f * pulse),
+                    center = sunGlowCenter,
+                    radius = w * 0.22f
+                )
 
-                // Subtle fair-weather sunlit cumulus wisp drifting gently
-                for (c in 0 until 2) {
-                    val cloudX = ((0.18f + c * 0.48f + phase * 0.24f) % 1.38f - 0.19f) * w
-                    val cloudY = h * (0.14f + c * 0.08f)
-                    drawRealisticVolumetricCloud(
-                        centerX = cloudX,
-                        centerY = cloudY,
-                        baseRadius = w * (if (isCompactOverlay) 0.12f else 0.15f),
-                        crestColor = Color.White.copy(alpha = 0.18f),
-                        bodyColor = Color(0xFFFFFBEB).copy(alpha = 0.12f),
-                        shadowColor = Color(0xFF94A3B8).copy(alpha = 0.08f),
-                        rimLightColor = Color(0xFFFEF08A).copy(alpha = 0.20f)
-                    )
-                }
-
-                // Floating sunlit pollen/light motes
                 particles.forEach { p ->
-                    val floatY = ((p.baseY - phase * 0.35f + 1f) % 1f) * (h * 0.78f)
-                    val floatX = p.baseX * w + sin(phase * twoPi + p.phaseOffset) * p.driftAmplitude
-                    val shimmer = 0.6f + 0.4f * sin(phase * twoPi + p.phaseOffset)
+                    val floatY = ((p.baseY - phase * 0.24f + 1f) % 1f) * (h * 0.72f)
+                    val floatX = p.baseX * w + sin(phase * twoPi + p.phaseOffset) * (p.driftAmplitude * 0.7f)
+                    val shimmer = 0.5f + 0.5f * sin(phase * twoPi + p.phaseOffset)
                     drawCircle(
-                        color = Color(0xFFFEF08A).copy(alpha = p.baseAlpha * shimmer),
-                        radius = p.radiusFactor,
+                        color = Color(0xFFFEF9C3).copy(alpha = p.baseAlpha * 0.58f * shimmer),
+                        radius = p.radiusFactor * 0.65f,
                         center = Offset(floatX, floatY)
                     )
                 }
@@ -929,6 +650,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRealisticVolume
 @Composable
 fun WeatherSkyBackdrop(
     visualSpec: WeatherVisualSpec,
+    solarTransitionProgress: Float = 0.5f,
     modifier: Modifier = Modifier
 ) {
     val topColor by animateColorAsState(
@@ -946,356 +668,146 @@ fun WeatherSkyBackdrop(
         animationSpec = tween(durationMillis = 600),
         label = "sky_bottom_color"
     )
-    val accentTint by animateColorAsState(
-        targetValue = visualSpec.iconTint,
-        animationSpec = tween(durationMillis = 600),
-        label = "sky_accent_tint"
-    )
-
-    val farAlpineRidgePath = remember { Path() }
-    val distantRidgePath = remember { Path() }
-    val horizonPath = remember { Path() }
-    val sunBeamPath = remember { Path() }
 
     val isNightScene = visualSpec.isNight || visualSpec.particleEffect == SkyParticleEffect.STARFIELD
+    val isSunriseScene = visualSpec.particleEffect == SkyParticleEffect.SUNRISE_DAWN
+    val isSunsetScene = visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK
+    val isStormyScene = visualSpec.particleEffect == SkyParticleEffect.RAIN ||
+        visualSpec.particleEffect == SkyParticleEffect.THUNDER
+    val isSnowScene = visualSpec.particleEffect == SkyParticleEffect.SNOW ||
+        visualSpec.particleEffect == SkyParticleEffect.SNOW_STORM
+    val clampedProgress = solarTransitionProgress.coerceIn(0f, 1f)
+
     val textureRes = when {
-        visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK -> R.drawable.img_sunset_dusk
+        isSunriseScene -> R.drawable.img_sky_sunrise_dawn
+        isSunsetScene -> R.drawable.img_sunset_dusk
+        isNightScene && isStormyScene -> R.drawable.img_sky_rain_storm
         isNightScene -> R.drawable.img_night_moon
-        else -> R.drawable.img_atmosphere_hero
+        isSnowScene -> R.drawable.img_sky_snow_winter
+        isStormyScene -> R.drawable.img_sky_rain_storm
+        visualSpec.particleEffect == SkyParticleEffect.CLOUDS ||
+            visualSpec.particleEffect == SkyParticleEffect.FOG -> R.drawable.img_sky_cloudy_day
+        else -> R.drawable.img_sky_clear_day
     }
-    val textureAlpha = when {
-        visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK -> 0.56f
-        isNightScene && (visualSpec.particleEffect == SkyParticleEffect.RAIN || visualSpec.particleEffect == SkyParticleEffect.THUNDER) -> 0.52f
-        isNightScene -> 0.60f
-        visualSpec.particleEffect == SkyParticleEffect.SUN_RAYS -> 0.24f
-        visualSpec.particleEffect == SkyParticleEffect.CLOUDS -> 0.42f
-        visualSpec.particleEffect == SkyParticleEffect.SNOW || visualSpec.particleEffect == SkyParticleEffect.SNOW_STORM -> 0.36f
-        else -> 0.34f
+
+    // Photorealistic exposure + live dawn/dusk depth grading so white frosted glass stays crisp
+    val topScrimAlpha = when {
+        isNightScene && isStormyScene -> 0.56f
+        isNightScene -> 0.20f
+        isSunriseScene -> 0.26f - clampedProgress * 0.06f
+        isSunsetScene -> 0.16f + clampedProgress * 0.14f
+        isStormyScene -> 0.30f
+        isSnowScene -> 0.34f
+        else -> 0.24f
+    }
+    val midScrimAlpha = when {
+        isNightScene && isStormyScene -> 0.42f
+        isNightScene -> 0.08f
+        isSunriseScene -> 0.10f - clampedProgress * 0.03f
+        isSunsetScene -> 0.08f + clampedProgress * 0.08f
+        isStormyScene -> 0.18f
+        isSnowScene -> 0.24f
+        else -> 0.12f
+    }
+    val bottomScrimAlpha = when {
+        isNightScene && isStormyScene -> 0.70f
+        isNightScene -> 0.46f
+        isSunriseScene -> 0.42f
+        isSunsetScene -> 0.44f + clampedProgress * 0.12f
+        else -> 0.56f
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Static atmospheric layers cached into a hardware RenderNode via graphicsLayer (no full-screen saveLayer stall)
+        // 1. Real 9:16 sky photography crossfade (cached in hardware RenderNode for 120fps scrolling)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer()
-        ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-
-            // 1. Rich multi-stop Rayleigh/Mie atmospheric sky gradient
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to topColor,
-                        0.28f to topColor.copy(alpha = 0.96f),
-                        0.56f to midColor,
-                        0.82f to midColor.copy(alpha = 0.94f),
-                        1.0f to bottomColor
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(topColor, midColor, bottomColor)
                     )
                 )
-            )
-
-            // 1b. Upper atmospheric zenith light scattering bloom
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        accentTint.copy(alpha = 0.26f),
-                        midColor.copy(alpha = 0.16f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.78f, h * 0.12f),
-                    radius = w * 0.85f
-                ),
-                center = Offset(w * 0.78f, h * 0.12f),
-                radius = w * 0.85f
-            )
-
-            // 1c. Warm Mie horizon scattering belt
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        accentTint.copy(alpha = 0.12f),
-                        CyanZephyr.copy(alpha = 0.10f),
-                        bottomColor.copy(alpha = 0.45f)
-                    ),
-                    startY = h * 0.48f,
-                    endY = h
+                .graphicsLayer()
+        ) {
+            Crossfade(
+                targetState = textureRes,
+                animationSpec = tween(durationMillis = 700),
+                label = "photorealistic_sky_crossfade"
+            ) { activeSkyDrawable ->
+                Image(
+                    painter = painterResource(id = activeSkyDrawable),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = if (isNightScene && isStormyScene) 0.86f else 0.95f,
+                    modifier = Modifier.fillMaxSize()
                 )
-            )
-        }
+            }
 
-        // 2. High-detail photographic sky atmosphere layer
-        Image(
-            painter = painterResource(id = textureRes),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alpha = textureAlpha,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // 3. Realistic Celestial Bodies, Crepuscular Light Shafts & 3-Layer Mountain Horizon
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-
-            if (isNightScene) {
-                val moonCenter = Offset(w * 0.80f, h * 0.13f)
-                val isStormyNight = visualSpec.particleEffect == SkyParticleEffect.RAIN ||
-                    visualSpec.particleEffect == SkyParticleEffect.THUNDER ||
-                    visualSpec.particleEffect == SkyParticleEffect.SNOW ||
-                    visualSpec.particleEffect == SkyParticleEffect.SNOW_STORM
-                val moonVisibility = if (isStormyNight) 0.76f else 1.0f
-
-                // Lunar atmospheric ice-crystal halo shining behind night clouds & rain
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFFFEF9C3).copy(alpha = 0.32f * moonVisibility),
-                            Color(0xFFBAE6FD).copy(alpha = 0.18f * moonVisibility),
-                            Color(0xFF818CF8).copy(alpha = 0.08f * moonVisibility),
-                            Color.Transparent
-                        ),
-                        center = moonCenter,
-                        radius = w * 0.40f
-                    ),
-                    center = moonCenter,
-                    radius = w * 0.40f
-                )
-                drawCircle(
-                    color = Color(0xFFE0F2FE).copy(alpha = 0.25f * moonVisibility),
-                    radius = w * 0.15f,
-                    center = moonCenter,
-                    style = Stroke(width = 1.2.dp.toPx())
-                )
-                // Subtle earthshine full lunar disc
-                drawCircle(
-                    color = Color(0xFF38BDF8).copy(alpha = 0.14f * moonVisibility),
-                    radius = w * 0.070f,
-                    center = moonCenter
-                )
-                // Sunlit lunar crescent
-                drawCircle(
-                    color = Color(0xFFFEFCE8).copy(alpha = 0.94f * moonVisibility),
-                    radius = w * 0.070f,
-                    center = moonCenter
-                )
-                drawCircle(
-                    color = topColor.copy(alpha = 0.90f),
-                    radius = w * 0.058f,
-                    center = Offset(moonCenter.x - w * 0.025f, moonCenter.y - w * 0.016f)
-                )
-            } else {
-                when (visualSpec.particleEffect) {
-                    SkyParticleEffect.SUN_RAYS -> {
-                        val sunCenter = Offset(w * 0.82f, h * 0.11f)
-                        // Crepuscular atmospheric light shafts (God rays) fanning diagonally downward
-                        val beamAngles = floatArrayOf(-0.62f, -0.38f, -0.16f, 0.08f)
-                        val beamWidths = floatArrayOf(0.14f, 0.20f, 0.16f, 0.12f)
-                        for (i in beamAngles.indices) {
-                            val baseX = sunCenter.x + beamAngles[i] * w
-                            val span = beamWidths[i] * w
-                            sunBeamPath.reset()
-                            sunBeamPath.moveTo(sunCenter.x - w * 0.02f, sunCenter.y)
-                            sunBeamPath.lineTo(sunCenter.x + w * 0.02f, sunCenter.y)
-                            sunBeamPath.lineTo(baseX + span, h * 0.88f)
-                            sunBeamPath.lineTo(baseX - span, h * 0.88f)
-                            sunBeamPath.close()
-                            drawPath(
-                                path = sunBeamPath,
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color(0xFFFEF08A).copy(alpha = 0.16f - i * 0.025f),
-                                        AmberSol.copy(alpha = 0.06f),
-                                        Color.Transparent
-                                    ),
-                                    startY = sunCenter.y,
-                                    endY = h * 0.88f
-                                )
-                            )
-                        }
-                        // Outer atmospheric solar corona
+            // 2. Live solar horizon warmth progression during actual Sunrise & Sunset minutes
+            if (isSunriseScene || isSunsetScene) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    if (isSunriseScene) {
+                        // Rising warm apricot-gold horizon glow that subtly climbs & brightens as sun rises
+                        val sunY = h * (0.58f - clampedProgress * 0.14f)
+                        val sunCenter = Offset(w * 0.64f, sunY)
+                        val glowStrength = 0.14f + clampedProgress * 0.12f
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFFFEF9C3).copy(alpha = 0.55f),
-                                    AmberSol.copy(alpha = 0.34f),
-                                    Color(0xFFF97316).copy(alpha = 0.12f),
+                                    Color(0xFFFEF3C7).copy(alpha = glowStrength),
+                                    Color(0xFFFDBA74).copy(alpha = glowStrength * 0.58f),
+                                    Color(0xFFF472B6).copy(alpha = glowStrength * 0.24f),
                                     Color.Transparent
                                 ),
                                 center = sunCenter,
-                                radius = w * 0.52f
+                                radius = w * 0.76f
                             ),
                             center = sunCenter,
-                            radius = w * 0.52f
+                            radius = w * 0.76f
                         )
-                        // Optical atmospheric halo ring
-                        drawCircle(
-                            color = Color(0xFFFEF08A).copy(alpha = 0.24f),
-                            radius = w * 0.21f,
-                            center = sunCenter,
-                            style = Stroke(width = 1.8.dp.toPx())
-                        )
-                        // Blinding photosphere core
+                    } else {
+                        // Setting molten copper-rose glow that gently sinks & melts into twilight indigo
+                        val sunY = h * (0.44f + clampedProgress * 0.14f)
+                        val sunCenter = Offset(w * 0.72f, sunY)
+                        val glowStrength = (0.24f - clampedProgress * 0.08f).coerceAtLeast(0.10f)
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color.White,
-                                    Color(0xFFFEF9C3),
-                                    AmberSol.copy(alpha = 0.85f)
+                                    Color(0xFFFDE68A).copy(alpha = glowStrength),
+                                    Color(0xFFFB923C).copy(alpha = glowStrength * 0.62f),
+                                    Color(0xFFE11D48).copy(alpha = glowStrength * 0.28f),
+                                    Color.Transparent
                                 ),
                                 center = sunCenter,
-                                radius = w * 0.095f
+                                radius = w * 0.78f
                             ),
                             center = sunCenter,
-                            radius = w * 0.095f
+                            radius = w * 0.78f
                         )
                     }
-
-                    SkyParticleEffect.SUNSET_DUSK -> {
-                        val sunsetSunCenter = Offset(w * 0.78f, h * 0.21f)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFFFEF08A).copy(alpha = 0.52f),
-                                    Color(0xFFFB923C).copy(alpha = 0.34f),
-                                    Color(0xFFE11D48).copy(alpha = 0.18f),
-                                    Color.Transparent
-                                ),
-                                center = sunsetSunCenter,
-                                radius = w * 0.58f
-                            ),
-                            center = sunsetSunCenter,
-                            radius = w * 0.58f
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFFFFFBEB),
-                                    Color(0xFFFDE047),
-                                    Color(0xFFFB923C)
-                                ),
-                                center = sunsetSunCenter,
-                                radius = w * 0.085f
-                            ),
-                            center = sunsetSunCenter,
-                            radius = w * 0.085f
-                        )
-                    }
-
-                    SkyParticleEffect.SNOW, SkyParticleEffect.SNOW_STORM -> {
-                        val frostCenter = Offset(w * 0.55f, h * 0.14f)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFFE0F2FE).copy(alpha = 0.30f),
-                                    Color(0xFF7DD3FC).copy(alpha = 0.14f),
-                                    Color.Transparent
-                                ),
-                                center = frostCenter,
-                                radius = w * 0.62f
-                            ),
-                            center = frostCenter,
-                            radius = w * 0.62f
-                        )
-                    }
-
-                    else -> {}
                 }
             }
 
-            // 4a. Far Alpine / Pindus mountain range silhouette with aerial perspective haze
-            val isSnowScene = visualSpec.particleEffect == SkyParticleEffect.SNOW ||
-                visualSpec.particleEffect == SkyParticleEffect.SNOW_STORM
-            farAlpineRidgePath.reset()
-            farAlpineRidgePath.moveTo(0f, h * 0.78f)
-            farAlpineRidgePath.cubicTo(
-                w * 0.18f, h * 0.72f,
-                w * 0.36f, h * 0.79f,
-                w * 0.58f, h * 0.73f
-            )
-            farAlpineRidgePath.cubicTo(
-                w * 0.76f, h * 0.69f,
-                w * 0.90f, h * 0.76f,
-                w, h * 0.74f
-            )
-            farAlpineRidgePath.lineTo(w, h)
-            farAlpineRidgePath.lineTo(0f, h)
-            farAlpineRidgePath.close()
-            drawPath(
-                path = farAlpineRidgePath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        if (isSnowScene) Color(0xFFE0F2FE).copy(alpha = 0.26f) else midColor.copy(alpha = 0.32f),
-                        bottomColor.copy(alpha = 0.42f)
-                    ),
-                    startY = h * 0.70f,
-                    endY = h
-                )
-            )
-
-            // 4b. Mid-distance mountain ridge with valley mist cushion
-            distantRidgePath.reset()
-            distantRidgePath.moveTo(0f, h * 0.83f)
-            distantRidgePath.cubicTo(
-                w * 0.22f, h * 0.78f,
-                w * 0.48f, h * 0.85f,
-                w * 0.74f, h * 0.79f
-            )
-            distantRidgePath.cubicTo(
-                w * 0.88f, h * 0.77f,
-                w * 0.95f, h * 0.81f,
-                w, h * 0.80f
-            )
-            distantRidgePath.lineTo(w, h)
-            distantRidgePath.lineTo(0f, h)
-            distantRidgePath.close()
-            drawPath(
-                path = distantRidgePath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        if (isSnowScene) Color(0xFFBAE6FD).copy(alpha = 0.32f) else midColor.copy(alpha = 0.48f),
-                        bottomColor.copy(alpha = 0.68f)
-                    ),
-                    startY = h * 0.77f,
-                    endY = h
-                )
-            )
-
-            // Soft valley fog band between mid and foreground ridges
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color.White.copy(alpha = if (isSnowScene) 0.14f else 0.07f),
-                        Color.Transparent
-                    ),
-                    startY = h * 0.80f,
-                    endY = h * 0.90f
-                )
-            )
-
-            // 4c. Foreground coastal/valley horizon silhouette
-            horizonPath.reset()
-            horizonPath.moveTo(0f, h * 0.88f)
-            horizonPath.cubicTo(
-                w * 0.28f, h * 0.85f,
-                w * 0.65f, h * 0.91f,
-                w, h * 0.87f
-            )
-            horizonPath.lineTo(w, h)
-            horizonPath.lineTo(0f, h)
-            horizonPath.close()
-            drawPath(
-                path = horizonPath,
-                color = bottomColor.copy(alpha = 0.84f)
+            // 3. Subtle atmospheric readability vignette (zero cartoon mountains, zero fake moons)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.00f to Color(0xFF030B17).copy(alpha = topScrimAlpha),
+                                0.28f to topColor.copy(alpha = midScrimAlpha),
+                                0.68f to bottomColor.copy(alpha = (midScrimAlpha + 0.14f).coerceAtMost(0.54f)),
+                                1.00f to Color(0xFF020814).copy(alpha = bottomScrimAlpha)
+                            )
+                        )
+                    )
             )
         }
-        }
 
-        // 5. Animated Weather Particle System (falling rain, drifting clouds, snow, snow storm, stars, or sun motes)
+        // 4. Subtle live weather motion layered over the real sky photography
         WeatherParticleSystem(
             visualSpec = visualSpec,
             isCompactOverlay = false,
@@ -1373,7 +885,7 @@ fun HeroWeatherSceneOverlay(
                     )
                 }
 
-                SkyParticleEffect.SUNSET_DUSK -> {
+                SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
@@ -1724,15 +1236,16 @@ fun WeatherConditionAnimation(
                 }
             }
 
-            SkyParticleEffect.SUNSET_DUSK -> {
-                // Glowing golden-crimson setting sun on horizon + drifting twilight clouds
-                val sunCenter = Offset(w * 0.22f, h * 0.68f)
+            SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> {
+                // Glowing golden-rose rising/setting sun on horizon + drifting twilight clouds
+                val isDawn = visualSpec.particleEffect == SkyParticleEffect.SUNRISE_DAWN
+                val sunCenter = Offset(w * (if (isDawn) 0.24f else 0.78f), h * 0.68f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFFFEF08A).copy(alpha = 0.75f),
-                            Color(0xFFFB923C).copy(alpha = 0.42f),
-                            Color(0xFFE11D48).copy(alpha = 0.18f),
+                            Color(0xFFFEF08A).copy(alpha = 0.78f),
+                            (if (isDawn) Color(0xFFFDBA74) else Color(0xFFFB923C)).copy(alpha = 0.44f),
+                            (if (isDawn) Color(0xFFF472B6) else Color(0xFFE11D48)).copy(alpha = 0.18f),
                             Color.Transparent
                         ),
                         center = sunCenter,
@@ -1748,8 +1261,8 @@ fun WeatherConditionAnimation(
                         centerY = h * (0.36f + (c % 2) * 0.18f),
                         baseRadius = h * 0.48f,
                         crestColor = Color(0xFFFDE68A).copy(alpha = 0.42f),
-                        bodyColor = Color(0xFFFB923C).copy(alpha = 0.30f),
-                        shadowColor = Color(0xFF881337).copy(alpha = 0.26f),
+                        bodyColor = (if (isDawn) Color(0xFFFDBA74) else Color(0xFFFB923C)).copy(alpha = 0.30f),
+                        shadowColor = (if (isDawn) Color(0xFF6B21A8) else Color(0xFF881337)).copy(alpha = 0.24f),
                         rimLightColor = Color(0xFFFEF08A).copy(alpha = 0.48f)
                     )
                 }
@@ -1924,7 +1437,7 @@ fun AnimatedWeatherStatusIcon(
                     }
                 }
 
-                SkyParticleEffect.CLOUDS, SkyParticleEffect.SUNSET_DUSK -> {
+                SkyParticleEffect.CLOUDS, SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> {
                     val sunCenter = Offset(center.x - baseR * 0.24f, center.y - baseR * 0.20f)
                     drawCircle(
                         color = AmberSol.copy(alpha = 0.26f + 0.10f * sinWave),
@@ -2016,7 +1529,7 @@ fun AnimatedWeatherStatusIcon(
                         scaleX = sf
                         scaleY = sf
                         translationX = when (visualSpec.particleEffect) {
-                            SkyParticleEffect.CLOUDS, SkyParticleEffect.FOG, SkyParticleEffect.SUNSET_DUSK -> sinWave * 2.8f
+                            SkyParticleEffect.CLOUDS, SkyParticleEffect.FOG, SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> sinWave * 2.8f
                             SkyParticleEffect.SNOW_STORM -> sinWave * 3.2f
                             SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> cosWave * 1.6f
                             else -> 0f
@@ -2186,9 +1699,9 @@ private val RadarLayerMode.accentColor: Color
     }
 
 /**
- * Circular Doppler Weather Radar Canvas displaying a real satellite aerial photo of the active town,
- * live rotating radar sweep, concentric range rings (10 km, 25 km, 50 km, 100 km), cardinal axes, and
- * weather cells for Rain, Wind, Clouds, and Thermal layers.
+ * Modern full-width rounded interactive weather radar map displaying live Dark/Satellite/Street
+ * map tiles, real RainViewer Doppler precipitation & Infrared cloud tile overlays, animated wind
+ * streamlines, meteorological temperature fields, and smooth pinch-zoom / pan / double-tap controls.
  */
 @Composable
 fun LiveWeatherRadarCanvas(
@@ -2198,35 +1711,34 @@ fun LiveWeatherRadarCanvas(
     language: AppLanguage,
     showSatellitePhoto: Boolean = true,
     satelliteOnlyMode: Boolean = false,
-    satelliteZoom: Int = 13,
-    mapStyle: com.example.util.SatelliteMapStyle = com.example.util.SatelliteMapStyle.HYBRID_SATELLITE,
+    satelliteZoom: Int = 10,
+    mapStyle: com.example.util.SatelliteMapStyle = com.example.util.SatelliteMapStyle.DARK_RADAR,
+    liveRadarOverlayBitmap: ImageBitmap? = null,
     zoomScale: Float = 1f,
     panOffset: Offset = Offset.Zero,
     onZoomPanChange: ((Float, Offset) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val isResumed = rememberIsAppResumed()
-    val sweepAngleAnim = remember { Animatable(120f) }
-    LaunchedEffect(bundle.cityId, layerMode, timelineIndex, satelliteZoom, isResumed) {
-        if (isResumed) {
-            sweepAngleAnim.snapTo(0f)
-            sweepAngleAnim.animateTo(
-                targetValue = 360f,
-                animationSpec = tween(durationMillis = 2800, easing = LinearEasing)
-            )
-            sweepAngleAnim.snapTo(120f)
+    val flowPhaseAnim = remember { Animatable(0f) }
+    LaunchedEffect(layerMode, isResumed) {
+        if (isResumed && (layerMode == RadarLayerMode.WIND || !satelliteOnlyMode)) {
+            while (isResumed) {
+                flowPhaseAnim.snapTo(0f)
+                flowPhaseAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 3600, easing = LinearEasing)
+                )
+            }
         } else {
-            sweepAngleAnim.snapTo(120f)
+            flowPhaseAnim.snapTo(0.25f)
         }
     }
-    val sweepAngleState: State<Float> = sweepAngleAnim.asState()
-    val cellPulseState: State<Float> = rememberUpdatedState(1.0f)
-    val sweepAngle = sweepAngleState.value
-    val cellPulse = cellPulseState.value
+    val flowPhaseState: State<Float> = flowPhaseAnim.asState()
     val currentScaleState = rememberUpdatedState(zoomScale)
     val currentPanState = rememberUpdatedState(panOffset)
 
-    val liveSatelliteBitmap = if (showSatellitePhoto) {
+    val liveBaseMapBitmap = if (showSatellitePhoto) {
         rememberTownSatelliteImageBitmap(
             latitude = bundle.latitude,
             longitude = bundle.longitude,
@@ -2241,13 +1753,15 @@ fun LiveWeatherRadarCanvas(
     val precipProb = selectedHour?.precipProbability ?: 0
     val precipMm = selectedHour?.precipMm ?: (if (timelineIndex == 0) bundle.current.precipitationMm else 0.0)
     val windSpeed = selectedHour?.windSpeedKmh ?: bundle.current.windSpeedKmh
+    val windDirDeg = selectedHour?.windDirectionDeg ?: bundle.current.windDirectionDeg
     val cloudCover = selectedHour?.cloudCoverPercent ?: bundle.current.cloudCoverPercent
     val tempC = selectedHour?.tempC ?: bundle.current.tempC
+    val mapShape = RoundedCornerShape(24.dp)
 
     Box(
         modifier = modifier
-            .clip(CircleShape)
-            .background(Color(0xFF061527))
+            .clip(mapShape)
+            .background(Color(0xFF071323))
             .then(
                 if (onZoomPanChange != null) {
                     Modifier
@@ -2264,12 +1778,12 @@ fun LiveWeatherRadarCanvas(
                                         onZoomPanChange(1.0f, Offset.Zero)
                                     } else {
                                         val center = Offset(size.width / 2f, size.height / 2f)
-                                        val minDim = minOf(size.width, size.height).toFloat()
-                                        val maxPan = (minDim / 2f) * (nextScale - 1f) * 0.72f
-                                        val focusShift = (center - tapOffset) * 0.45f
+                                        val maxPanX = (size.width / 2f) * (nextScale - 1f) * 0.85f
+                                        val maxPanY = (size.height / 2f) * (nextScale - 1f) * 0.85f
+                                        val focusShift = (center - tapOffset) * 0.50f
                                         val clampedPan = Offset(
-                                            focusShift.x.coerceIn(-maxPan, maxPan),
-                                            focusShift.y.coerceIn(-maxPan, maxPan)
+                                            focusShift.x.coerceIn(-maxPanX, maxPanX),
+                                            focusShift.y.coerceIn(-maxPanY, maxPanY)
                                         )
                                         onZoomPanChange(nextScale, clampedPan)
                                     }
@@ -2280,16 +1794,16 @@ fun LiveWeatherRadarCanvas(
                             detectTransformGestures { _, pan, zoom, _ ->
                                 val curScale = currentScaleState.value
                                 val curPan = currentPanState.value
-                                val nextScale = (curScale * zoom).coerceIn(1.0f, 5.0f)
+                                val nextScale = (curScale * zoom).coerceIn(1.0f, 4.5f)
                                 if (nextScale <= 1.01f) {
                                     onZoomPanChange(1.0f, Offset.Zero)
                                 } else {
-                                    val minDim = minOf(size.width, size.height).toFloat()
-                                    val maxPan = (minDim / 2f) * (nextScale - 1f) * 0.75f
+                                    val maxPanX = (size.width / 2f) * (nextScale - 1f) * 0.85f
+                                    val maxPanY = (size.height / 2f) * (nextScale - 1f) * 0.85f
                                     val rawPan = curPan + pan
                                     val clampedPan = Offset(
-                                        rawPan.x.coerceIn(-maxPan, maxPan),
-                                        rawPan.y.coerceIn(-maxPan, maxPan)
+                                        rawPan.x.coerceIn(-maxPanX, maxPanX),
+                                        rawPan.y.coerceIn(-maxPanY, maxPanY)
                                     )
                                     onZoomPanChange(nextScale, clampedPan)
                                 }
@@ -2301,6 +1815,7 @@ fun LiveWeatherRadarCanvas(
             ),
         contentAlignment = Alignment.Center
     ) {
+        // Zoomable / pannable map + weather layer stack
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -2312,335 +1827,251 @@ fun LiveWeatherRadarCanvas(
                 },
             contentAlignment = Alignment.Center
         ) {
+            // 1. Live Web Mercator Base Map (Dark Radar, Satellite Hybrid, or Street Terrain)
             if (showSatellitePhoto) {
-                if (liveSatelliteBitmap != null) {
+                if (liveBaseMapBitmap != null) {
                     Image(
-                        bitmap = liveSatelliteBitmap,
-                        contentDescription = "Satellite photo of ${bundle.cityName}",
+                        bitmap = liveBaseMapBitmap,
+                        contentDescription = "Weather radar map of ${bundle.cityName}",
                         contentScale = ContentScale.Crop,
-                        alpha = if (satelliteOnlyMode) 0.98f else 0.88f,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
+                        alpha = if (mapStyle == com.example.util.SatelliteMapStyle.HYBRID_SATELLITE) 0.90f else 0.96f,
+                        modifier = Modifier.fillMaxSize()
                     )
                 } else {
                     Image(
                         painter = painterResource(id = R.drawable.img_satellite_town),
-                        contentDescription = "Satellite aerial photo of ${bundle.cityName}",
+                        contentDescription = "Map preview of ${bundle.cityName}",
                         contentScale = ContentScale.Crop,
-                        alpha = if (satelliteOnlyMode) 0.96f else 0.74f,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
+                        alpha = 0.65f,
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
             }
 
-            Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val maxRadius = (size.minDimension / 2f) - 3.dp.toPx()
-
-            // Subtle atmospheric vignette over satellite photo or dark ocean radar base
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (showSatellitePhoto) {
-                        if (satelliteOnlyMode) {
-                            listOf(
-                                Color.Transparent,
-                                Color(0xFF040D1A).copy(alpha = 0.12f),
-                                Color(0xFF040D1A).copy(alpha = 0.45f)
-                            )
-                        } else {
-                            listOf(
-                                Color(0xFF061527).copy(alpha = 0.14f),
-                                Color(0xFF061527).copy(alpha = 0.32f),
-                                Color(0xFF040D1A).copy(alpha = 0.58f)
-                            )
-                        }
-                    } else {
-                        listOf(
-                            Color(0xFF0A2239),
-                            Color(0xFF061527),
-                            Color(0xFF040D1A)
-                        )
-                    },
-                    center = center,
-                    radius = maxRadius
-                ),
-                center = center,
-                radius = maxRadius
-            )
-
-            // Concentric radar range rings (25%, 50%, 75%, 100%)
-            val ringFractions = listOf(0.25f, 0.50f, 0.75f, 1.0f)
-            ringFractions.forEach { frac ->
-                drawCircle(
-                    color = CyanZephyr.copy(
-                        alpha = when {
-                            frac == 1.0f -> 0.55f
-                            satelliteOnlyMode -> 0.18f
-                            else -> 0.26f
-                        }
-                    ),
-                    radius = maxRadius * frac,
-                    center = center,
-                    style = Stroke(
-                        width = if (frac == 1.0f) 2.dp.toPx() else 1.dp.toPx(),
-                        pathEffect = if (frac < 1.0f) PathEffect.dashPathEffect(floatArrayOf(8f, 8f)) else null
-                    )
+            // 2. Real Live RainViewer Doppler Precipitation / Infrared Satellite Cloud Tile Layer
+            if (!satelliteOnlyMode && liveRadarOverlayBitmap != null &&
+                (layerMode == RadarLayerMode.RAIN || layerMode == RadarLayerMode.CLOUDS)
+            ) {
+                Image(
+                    bitmap = liveRadarOverlayBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = if (layerMode == RadarLayerMode.RAIN) 0.82f else 0.62f,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
-            // Crosshair axes
-            drawLine(
-                color = CyanZephyr.copy(alpha = if (satelliteOnlyMode) 0.20f else 0.28f),
-                start = Offset(center.x - maxRadius, center.y),
-                end = Offset(center.x + maxRadius, center.y),
-                strokeWidth = 1.dp.toPx()
-            )
-            drawLine(
-                color = CyanZephyr.copy(alpha = if (satelliteOnlyMode) 0.20f else 0.28f),
-                start = Offset(center.x, center.y - maxRadius),
-                end = Offset(center.x, center.y + maxRadius),
-                strokeWidth = 1.dp.toPx()
-            )
+            // 3. Vector Meteorological Layers (Wind Streamlines, Forecast Rain/Cloud/Thermal Field, Range Ring & City Beacon)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val center = Offset(w / 2f, h / 2f)
+                val minDim = size.minDimension
+                val radiusRef = minDim * 0.44f
+                val flowPhase = flowPhaseState.value
+                val twoPi = (2.0 * PI).toFloat()
 
-            // Dynamic radar weather cells based on selected layer mode & timeline index
-            if (!satelliteOnlyMode) {
-                val timeShift = timelineIndex * 0.14f
-                when (layerMode) {
-                    RadarLayerMode.RAIN -> {
-                        if (precipProb >= 15 || precipMm >= 0.05) {
-                            val intensityFactor = (precipProb / 100f).coerceIn(0.25f, 1f)
-                            val centralRainRadius = maxRadius * (0.32f + 0.24f * intensityFactor) * cellPulse
-                            val coreIntensityColor = when {
-                                precipMm >= 4.0 || precipProb >= 80 -> Color(0xFFF59E0B)
-                                precipMm >= 1.2 || precipProb >= 55 -> Color(0xFF10B981)
-                                else -> CyanZephyr
-                            }
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        coreIntensityColor.copy(alpha = 0.54f * intensityFactor),
-                                        CyanZephyr.copy(alpha = 0.34f * intensityFactor),
-                                        EmeraldBreeze.copy(alpha = 0.16f * intensityFactor),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(
-                                        center.x + cos(timeShift) * maxRadius * 0.06f,
-                                        center.y + sin(timeShift) * maxRadius * 0.06f
-                                    ),
-                                    radius = centralRainRadius
-                                ),
-                                center = center,
-                                radius = centralRainRadius
-                            )
+                // Subtle edge vignette for crisp contrast with floating glass controls
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(0xFF040D1B).copy(alpha = 0.42f),
+                            0.20f to Color.Transparent,
+                            0.78f to Color.Transparent,
+                            1.0f to Color(0xFF040D1B).copy(alpha = 0.56f)
+                        )
+                    )
+                )
 
-                            val cellCount = when {
-                                precipProb >= 70 -> 7
-                                precipProb >= 40 -> 5
-                                else -> 3
-                            }
-                            for (c in 0 until cellCount) {
-                                val angle = (c * 1.15f + timeShift) % (2 * PI.toFloat())
-                                val dist = maxRadius * (0.16f + ((c * 19 + timelineIndex * 7) % 48) / 100f)
-                                val cx = center.x + cos(angle) * dist
-                                val cy = center.y + sin(angle) * dist
-                                val blobRadius = maxRadius * (0.15f + (c % 3) * 0.06f) * cellPulse
-                                val coreColor = when {
-                                    precipProb >= 80 && c % 3 == 0 -> Color(0xFFEF4444)
-                                    precipProb >= 60 && c % 2 == 0 -> Color(0xFFF59E0B)
-                                    precipProb >= 35 -> CyanZephyr
-                                    else -> EmeraldBreeze
+                val hasLiveTileOverlay = liveRadarOverlayBitmap != null &&
+                    (layerMode == RadarLayerMode.RAIN || layerMode == RadarLayerMode.CLOUDS)
+
+                if (!satelliteOnlyMode) {
+                    val windAngleRad = Math.toRadians((windDirDeg - 90).toDouble())
+                    val windCos = cos(windAngleRad).toFloat()
+                    val windSin = sin(windAngleRad).toFloat()
+                    val timeDrift = timelineIndex * 0.16f
+
+                    when (layerMode) {
+                        RadarLayerMode.RAIN -> {
+                            // When inspecting future forecast hours or offline (no live RainViewer tile),
+                            // render smooth wind-advected meteorological precipitation cells
+                            if (!hasLiveTileOverlay && (precipProb >= 15 || precipMm >= 0.05)) {
+                                val intensity = (precipProb / 100f).coerceIn(0.24f, 1.0f)
+                                val cellCount = when {
+                                    precipProb >= 70 -> 6
+                                    precipProb >= 40 -> 4
+                                    else -> 3
                                 }
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            coreColor.copy(alpha = 0.50f * intensityFactor),
-                                            CyanZephyr.copy(alpha = 0.22f * intensityFactor),
-                                            Color.Transparent
+                                for (c in 0 until cellCount) {
+                                    val bandShift = ((c * 0.27f + timeDrift) % 1.0f) - 0.5f
+                                    val lateral = ((c % 3) - 1) * minDim * 0.20f
+                                    val cx = center.x + windCos * bandShift * minDim * 0.52f - windSin * lateral
+                                    val cy = center.y + windSin * bandShift * minDim * 0.52f + windCos * lateral
+                                    val cellR = minDim * (0.22f + (c % 2) * 0.10f)
+                                    val coreColor = when {
+                                        precipMm >= 4.0 || precipProb >= 80 -> Color(0xFFF59E0B)
+                                        precipMm >= 1.2 || precipProb >= 55 -> EmeraldBreeze
+                                        else -> CyanZephyr
+                                    }
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                coreColor.copy(alpha = 0.46f * intensity),
+                                                CyanZephyr.copy(alpha = 0.24f * intensity),
+                                                Color.Transparent
+                                            ),
+                                            center = Offset(cx, cy),
+                                            radius = cellR
                                         ),
                                         center = Offset(cx, cy),
-                                        radius = blobRadius
-                                    ),
-                                    center = Offset(cx, cy),
-                                    radius = blobRadius
-                                )
+                                        radius = cellR
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    RadarLayerMode.WIND -> {
-                        val windAngleRad = Math.toRadians((bundle.current.windDirectionDeg - 90).toDouble())
-                        for (s in -3..3) {
-                            val perpX = (-sin(windAngleRad) * s * maxRadius * 0.22f).toFloat()
-                            val perpY = (cos(windAngleRad) * s * maxRadius * 0.22f).toFloat()
-                            val flowOffset = ((sweepAngle / 360f + abs(s) * 0.15f) % 1f) * 2f - 1f
-                            val startX = center.x + perpX - (cos(windAngleRad) * maxRadius * 0.55f).toFloat()
-                            val startY = center.y + perpY - (sin(windAngleRad) * maxRadius * 0.55f).toFloat()
-                            val endX = center.x + perpX + (cos(windAngleRad) * maxRadius * 0.55f).toFloat()
-                            val endY = center.y + perpY + (sin(windAngleRad) * maxRadius * 0.55f).toFloat()
-                            drawLine(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        EmeraldBreeze.copy(alpha = 0.55f),
-                                        CyanZephyr.copy(alpha = 0.70f),
-                                        Color.Transparent
+                        RadarLayerMode.WIND -> {
+                            // Flowing multi-lane aerodynamic wind streamlines oriented to true live bearing
+                            val speedBoost = (windSpeed / 25.0).toFloat().coerceIn(0.55f, 1.8f)
+                            for (lane in -4..4) {
+                                val perpOffset = lane * (minDim * 0.115f)
+                                val perpX = -windSin * perpOffset
+                                val perpY = windCos * perpOffset
+                                val laneLength = minDim * 0.72f
+                                val startX = center.x + perpX - windCos * (laneLength * 0.5f)
+                                val startY = center.y + perpY - windSin * (laneLength * 0.5f)
+                                val endX = center.x + perpX + windCos * (laneLength * 0.5f)
+                                val endY = center.y + perpY + windSin * (laneLength * 0.5f)
+
+                                drawLine(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            EmeraldBreeze.copy(alpha = 0.34f),
+                                            CyanZephyr.copy(alpha = 0.48f),
+                                            Color.Transparent
+                                        ),
+                                        start = Offset(startX, startY),
+                                        end = Offset(endX, endY)
                                     ),
                                     start = Offset(startX, startY),
-                                    end = Offset(endX, endY)
-                                ),
-                                start = Offset(startX, startY),
-                                end = Offset(endX, endY),
-                                strokeWidth = (2.5f + (windSpeed / 18.0).toFloat()).dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                            val particleX = (startX + (endX - startX) * ((flowOffset + 1f) / 2f))
-                            val particleY = (startY + (endY - startY) * ((flowOffset + 1f) / 2f))
-                            drawCircle(
-                                color = Color.White,
-                                radius = 3.5.dp.toPx(),
-                                center = Offset(particleX, particleY)
-                            )
-                        }
-                    }
+                                    end = Offset(endX, endY),
+                                    strokeWidth = (1.6f + speedBoost * 0.9f).dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
 
-                    RadarLayerMode.CLOUDS -> {
-                        if (cloudCover >= 8) {
-                            val cloudDensity = (cloudCover / 18).coerceIn(1, 6)
-                            val cloudAlphaScale = (cloudCover / 100f).coerceIn(0.25f, 0.90f)
-                            for (c in 0 until cloudDensity) {
-                                val angle = (c * 1.3f + timeShift * 0.8f)
-                                val dist = maxRadius * (0.16f + (c % 3) * 0.22f)
-                                val cx = center.x + cos(angle) * dist
-                                val cy = center.y + sin(angle) * dist
-                                val r = maxRadius * (0.22f + (c % 2) * 0.08f) * cellPulse
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            Color(0xFFE2E8F0).copy(alpha = 0.46f * cloudAlphaScale),
-                                            Color(0xFF94A3B8).copy(alpha = 0.20f * cloudAlphaScale),
-                                            Color.Transparent
+                                // Two moving glowing wind parcels per streamline
+                                for (k in 0..1) {
+                                    val t = (flowPhase + abs(lane) * 0.13f + k * 0.5f) % 1f
+                                    val px = startX + (endX - startX) * t
+                                    val py = startY + (endY - startY) * t
+                                    val tailT = (t - 0.14f).coerceAtLeast(0f)
+                                    val tx = startX + (endX - startX) * tailT
+                                    val ty = startY + (endY - startY) * tailT
+                                    val edgeFade = sin(t * PI.toFloat()).coerceIn(0f, 1f)
+                                    drawLine(
+                                        color = Color(0xFFE0F2FE).copy(alpha = 0.78f * edgeFade),
+                                        start = Offset(tx, ty),
+                                        end = Offset(px, py),
+                                        strokeWidth = (2.1f + speedBoost * 0.5f).dp.toPx(),
+                                        cap = StrokeCap.Round
+                                    )
+                                    drawCircle(
+                                        color = Color.White.copy(alpha = 0.90f * edgeFade),
+                                        radius = 2.6.dp.toPx(),
+                                        center = Offset(px, py)
+                                    )
+                                }
+                            }
+                        }
+
+                        RadarLayerMode.CLOUDS -> {
+                            if (!hasLiveTileOverlay && cloudCover >= 10) {
+                                val alphaScale = (cloudCover / 100f).coerceIn(0.22f, 0.75f)
+                                val bankCount = (cloudCover / 20).coerceIn(2, 5)
+                                for (c in 0 until bankCount) {
+                                    val shift = ((c * 0.24f + timeDrift * 0.7f) % 1f) - 0.5f
+                                    val cx = center.x + shift * w * 0.65f
+                                    val cy = center.y + ((c % 3) - 1) * h * 0.22f
+                                    val r = minDim * (0.28f + (c % 2) * 0.12f)
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                Color(0xFFF1F5F9).copy(alpha = 0.36f * alphaScale),
+                                                Color(0xFF94A3B8).copy(alpha = 0.16f * alphaScale),
+                                                Color.Transparent
+                                            ),
+                                            center = Offset(cx, cy),
+                                            radius = r
                                         ),
                                         center = Offset(cx, cy),
                                         radius = r
-                                    ),
-                                    center = Offset(cx, cy),
-                                    radius = r
-                                )
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    RadarLayerMode.TEMP -> {
-                        val thermalColor = when {
-                            tempC >= 26.0 -> CoralWarmth
-                            tempC >= 18.0 -> AmberSol
-                            else -> CyanZephyr
+                        RadarLayerMode.TEMP -> {
+                            val thermalPrimary = when {
+                                tempC >= 30.0 -> CoralWarmth
+                                tempC >= 22.0 -> AmberSol
+                                tempC >= 15.0 -> EmeraldBreeze
+                                else -> CyanZephyr
+                            }
+                            val thermalSecondary = when {
+                                tempC >= 26.0 -> AmberSol
+                                tempC >= 15.0 -> CyanZephyr
+                                else -> Color(0xFF3B82F6)
+                            }
+                            drawRect(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        thermalPrimary.copy(alpha = 0.34f),
+                                        thermalSecondary.copy(alpha = 0.22f),
+                                        Color(0xFF0A1628).copy(alpha = 0.12f)
+                                    ),
+                                    center = Offset(
+                                        center.x + sin(timeDrift) * w * 0.08f,
+                                        center.y + cos(timeDrift) * h * 0.08f
+                                    ),
+                                    radius = minDim * 0.85f
+                                )
+                            )
                         }
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    thermalColor.copy(alpha = 0.45f),
-                                    AmberSol.copy(alpha = 0.20f),
-                                    CyanZephyr.copy(alpha = 0.12f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(
-                                    center.x + sin(timeShift) * maxRadius * 0.10f,
-                                    center.y + cos(timeShift) * maxRadius * 0.10f
-                                ),
-                                radius = maxRadius * 0.80f * cellPulse
-                            ),
-                            center = center,
-                            radius = maxRadius * 0.80f * cellPulse
-                        )
                     }
                 }
 
-                // Rotating Doppler sweep beam
-                rotate(degrees = sweepAngle, pivot = center) {
-                    drawArc(
-                        brush = Brush.sweepGradient(
-                            0.0f to Color.Transparent,
-                            0.82f to Color.Transparent,
-                            0.95f to layerMode.accentColor.copy(alpha = 0.18f),
-                            1.0f to layerMode.accentColor.copy(alpha = 0.48f),
-                            center = center
-                        ),
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = true,
-                        topLeft = Offset(center.x - maxRadius, center.y - maxRadius),
-                        size = Size(maxRadius * 2f, maxRadius * 2f)
+                // Clean subtle single meteorological distance ring around city station
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.20f),
+                    radius = radiusRef * 0.58f,
+                    center = center,
+                    style = Stroke(
+                        width = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 9f))
                     )
-                    drawLine(
-                        color = layerMode.accentColor.copy(alpha = 0.88f),
-                        start = center,
-                        end = Offset(center.x + maxRadius, center.y),
-                        strokeWidth = 2.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
+                )
+
+                // Crisp pulsing center city location pin
+                val beaconPulse = 0.88f + 0.12f * sin(flowPhase * twoPi)
+                drawCircle(
+                    color = layerMode.accentColor.copy(alpha = 0.30f),
+                    radius = 14.dp.toPx() * beaconPulse,
+                    center = center
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = 6.dp.toPx(),
+                    center = center
+                )
+                drawCircle(
+                    color = layerMode.accentColor,
+                    radius = 3.5.dp.toPx(),
+                    center = center
+                )
             }
-
-            // Center station beacon (Active GPS / Town pin at exact center)
-            drawCircle(
-                color = layerMode.accentColor.copy(alpha = 0.35f * cellPulse),
-                radius = 14.dp.toPx() * cellPulse,
-                center = center
-            )
-            drawCircle(
-                color = Color.White,
-                radius = 6.dp.toPx(),
-                center = center
-            )
-            drawCircle(
-                color = layerMode.accentColor,
-                radius = 3.5.dp.toPx(),
-                center = center
-            )
         }
-        }
-
-        // Cardinal compass labels around the circular radar perimeter
-        Text(
-            text = if (language == AppLanguage.GREEK) "Β" else "N",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.ExtraBold,
-            color = CoralWarmth,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 6.dp)
-        )
-        Text(
-            text = if (language == AppLanguage.GREEK) "Ν" else "S",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = Color.White.copy(alpha = 0.78f),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 6.dp)
-        )
-        Text(
-            text = if (language == AppLanguage.GREEK) "Δ" else "W",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = Color.White.copy(alpha = 0.78f),
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 8.dp)
-        )
-        Text(
-            text = if (language == AppLanguage.GREEK) "Α" else "E",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = Color.White.copy(alpha = 0.78f),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 8.dp)
-        )
     }
 }
 
@@ -2838,38 +2269,63 @@ fun TenDayRangeBar(
         )
     }
 
-    Canvas(modifier = modifier.height(8.dp)) {
+    Canvas(modifier = modifier.height(9.dp)) {
         val w = size.width
         val h = size.height
-        val radius = CornerRadius(h / 2f, h / 2f)
+        val barH = 7.dp.toPx()
+        val barTop = (h - barH) / 2f
+        val radius = CornerRadius(barH / 2f, barH / 2f)
 
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.12f),
-            size = Size(w, h),
+            color = Color.White.copy(alpha = 0.14f),
+            topLeft = Offset(0f, barTop),
+            size = Size(w, barH),
             cornerRadius = radius
         )
 
         val barStart = w * startFraction
-        val barWidth = (w * (endFraction - startFraction)).coerceAtLeast(h)
+        val barWidth = (w * (endFraction - startFraction)).coerceAtLeast(barH)
+
+        // Subtle ambient thermal glow under the active temperature capsule
+        drawRoundRect(
+            brush = rangeBrush,
+            topLeft = Offset((barStart - 1.dp.toPx()).coerceAtLeast(0f), (barTop - 1.5.dp.toPx()).coerceAtLeast(0f)),
+            size = Size((barWidth + 2.dp.toPx()).coerceAtMost(w), barH + 3.dp.toPx()),
+            cornerRadius = CornerRadius((barH + 3.dp.toPx()) / 2f, (barH + 3.dp.toPx()) / 2f),
+            alpha = 0.24f
+        )
 
         drawRoundRect(
             brush = rangeBrush,
-            topLeft = Offset(barStart, 0f),
-            size = Size(barWidth, h),
+            topLeft = Offset(barStart, barTop),
+            size = Size(barWidth, barH),
             cornerRadius = radius
+        )
+
+        // Top specular glass highlight inside the thermal bar
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.28f),
+            topLeft = Offset(barStart + 2.dp.toPx(), barTop + 1.dp.toPx()),
+            size = Size((barWidth - 4.dp.toPx()).coerceAtLeast(2f), 1.6.dp.toPx()),
+            cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
         )
 
         if (currentTempC != null) {
             val dotFrac = ((currentTempC - overallMinC) / totalSpan).toFloat().coerceIn(0f, 1f)
-            val dotX = (w * dotFrac).coerceIn(h / 2f, w - h / 2f)
+            val dotX = (w * dotFrac).coerceIn(barH / 2f, w - barH / 2f)
+            drawCircle(
+                color = CyanGlow.copy(alpha = 0.34f),
+                radius = barH * 0.96f,
+                center = Offset(dotX, h / 2f)
+            )
             drawCircle(
                 color = Color(0xFF07111E),
-                radius = h * 0.72f,
+                radius = barH * 0.72f,
                 center = Offset(dotX, h / 2f)
             )
             drawCircle(
                 color = Color.White,
-                radius = h * 0.48f,
+                radius = barH * 0.46f,
                 center = Offset(dotX, h / 2f)
             )
         }
@@ -2953,35 +2409,86 @@ fun SolarHorizonCanvas(
     isDay: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val horizonDash = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 8f)) }
+    val horizonDash = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 7f)) }
+    val altitudeDash = remember { PathEffect.dashPathEffect(floatArrayOf(5f, 5f)) }
     val fullArc = remember { Path() }
     val activeArc = remember { Path() }
-    val activeArcBrush = remember { Brush.horizontalGradient(listOf(AmberSol, CoralWarmth)) }
+    val filledAreaPath = remember { Path() }
+    val mountainPath = remember { Path() }
+    val activeArcBrush = remember(isDay) {
+        if (isDay) {
+            Brush.horizontalGradient(listOf(AmberSol, Color(0xFFFB923C), CoralWarmth))
+        } else {
+            Brush.horizontalGradient(listOf(CyanZephyr, Color(0xFFA78BFA), Color(0xFFEC4899)))
+        }
+    }
+    val daylightFillBrush = remember(isDay) {
+        if (isDay) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    AmberSol.copy(alpha = 0.28f),
+                    Color(0xFFFB923C).copy(alpha = 0.12f),
+                    Color.Transparent
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color(0xFFA78BFA).copy(alpha = 0.24f),
+                    CyanZephyr.copy(alpha = 0.08f),
+                    Color.Transparent
+                )
+            )
+        }
+    }
+    val mountainBrush = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF1E3A5F).copy(alpha = 0.55f),
+                Color(0xFF071222).copy(alpha = 0.90f)
+            )
+        )
+    }
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(110.dp)
+            .height(126.dp)
     ) {
         val w = size.width
         val h = size.height
         val horizonY = h * 0.78f
-
-        drawLine(
-            color = Color.White.copy(alpha = 0.22f),
-            start = Offset(12.dp.toPx(), horizonY),
-            end = Offset(w - 12.dp.toPx(), horizonY),
-            strokeWidth = 1.5.dp.toPx(),
-            pathEffect = horizonDash
-        )
-
-        val leftX = 24.dp.toPx()
-        val rightX = w - 24.dp.toPx()
+        val leftX = 22.dp.toPx()
+        val rightX = w - 22.dp.toPx()
         val arcWidth = (rightX - leftX).coerceAtLeast(10f)
         val peakY = h * 0.16f
+        val clamped = sunProgress.coerceIn(0.03f, 0.97f)
 
+        // Subtle zenith elevation guide lines
+        drawLine(
+            color = Color.White.copy(alpha = 0.06f),
+            start = Offset(leftX, peakY + (horizonY - peakY) * 0.5f),
+            end = Offset(rightX, peakY + (horizonY - peakY) * 0.5f),
+            strokeWidth = 1.dp.toPx()
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.07f),
+            start = Offset(w * 0.5f, peakY - 4.dp.toPx()),
+            end = Offset(w * 0.5f, horizonY),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = altitudeDash
+        )
+
+        // Subtle ambient twilight star sparkles in upper corners
+        val starAlpha = if (isDay) 0.16f else 0.55f
+        drawCircle(Color.White.copy(alpha = starAlpha), 1.4.dp.toPx(), Offset(w * 0.12f, h * 0.22f))
+        drawCircle(CyanGlow.copy(alpha = starAlpha * 0.9f), 1.1.dp.toPx(), Offset(w * 0.21f, h * 0.14f))
+        drawCircle(Color.White.copy(alpha = starAlpha), 1.5.dp.toPx(), Offset(w * 0.84f, h * 0.18f))
+        drawCircle(AmberSol.copy(alpha = starAlpha * 0.85f), 1.2.dp.toPx(), Offset(w * 0.91f, h * 0.30f))
+
+        // Full dotted trajectory arc
         fullArc.reset()
-        val fullSteps = 40
+        val fullSteps = 44
         for (s in 0..fullSteps) {
             val t = s / fullSteps.toFloat()
             val x = leftX + arcWidth * t
@@ -2990,38 +2497,94 @@ fun SolarHorizonCanvas(
         }
         drawPath(
             path = fullArc,
-            color = Color.White.copy(alpha = 0.16f),
-            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            color = Color.White.copy(alpha = 0.18f),
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, pathEffect = altitudeDash)
         )
 
-        val clamped = sunProgress.coerceIn(0.02f, 0.98f)
+        // Warm translucent twilight glow filled beneath the elapsed sun trajectory
+        val sunX = leftX + arcWidth * clamped
+        val sunY = horizonY - sin(clamped * PI).toFloat() * (horizonY - peakY)
         activeArc.reset()
-        val activeSteps = 25
+        filledAreaPath.reset()
+        filledAreaPath.moveTo(leftX, horizonY)
+        val activeSteps = 28
         for (s in 0..activeSteps) {
             val t = (s / activeSteps.toFloat()) * clamped
             val x = leftX + arcWidth * t
             val y = horizonY - sin(t * PI).toFloat() * (horizonY - peakY)
             if (s == 0) activeArc.moveTo(x, y) else activeArc.lineTo(x, y)
+            filledAreaPath.lineTo(x, y)
         }
+        filledAreaPath.lineTo(sunX, horizonY)
+        filledAreaPath.close()
+        drawPath(path = filledAreaPath, brush = daylightFillBrush)
+
+        // Soft glowing mountain ridge silhouette resting along the horizon
+        mountainPath.reset()
+        mountainPath.moveTo(0f, h)
+        mountainPath.lineTo(0f, horizonY + 8.dp.toPx())
+        mountainPath.lineTo(w * 0.16f, horizonY - 3.dp.toPx())
+        mountainPath.lineTo(w * 0.34f, horizonY + 4.dp.toPx())
+        mountainPath.lineTo(w * 0.56f, horizonY - 6.dp.toPx())
+        mountainPath.lineTo(w * 0.78f, horizonY + 3.dp.toPx())
+        mountainPath.lineTo(w * 0.92f, horizonY - 2.dp.toPx())
+        mountainPath.lineTo(w, horizonY + 6.dp.toPx())
+        mountainPath.lineTo(w, h)
+        mountainPath.close()
+        drawPath(path = mountainPath, brush = mountainBrush)
+
+        // Crisp dashed horizon reference line
+        drawLine(
+            color = Color.White.copy(alpha = 0.28f),
+            start = Offset(10.dp.toPx(), horizonY),
+            end = Offset(w - 10.dp.toPx(), horizonY),
+            strokeWidth = 1.3.dp.toPx(),
+            pathEffect = horizonDash
+        )
+
+        // Completed luminous arc path
         drawPath(
             path = activeArc,
             brush = activeArcBrush,
-            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            style = Stroke(width = 3.4.dp.toPx(), cap = StrokeCap.Round)
         )
 
-        val sunX = leftX + arcWidth * clamped
-        val sunY = horizonY - sin(clamped * PI).toFloat() * (horizonY - peakY)
-        val orbColor = if (isDay) AmberSol else Color(0xFFA78BFA)
+        // Sunrise & Sunset glowing horizon beacon dots
+        drawCircle(AmberSol.copy(alpha = 0.28f), 6.5.dp.toPx(), Offset(leftX, horizonY))
+        drawCircle(AmberSol, 3.2.dp.toPx(), Offset(leftX, horizonY))
+        drawCircle(CyanGlow.copy(alpha = 0.28f), 6.5.dp.toPx(), Offset(rightX, horizonY))
+        drawCircle(CyanGlow, 3.2.dp.toPx(), Offset(rightX, horizonY))
 
+        // Vertical altitude drop-beam from the sun orb to the horizon
+        val orbColor = if (isDay) AmberSol else Color(0xFFA78BFA)
+        drawLine(
+            color = orbColor.copy(alpha = 0.42f),
+            start = Offset(sunX, sunY + 7.dp.toPx()),
+            end = Offset(sunX, horizonY),
+            strokeWidth = 1.3.dp.toPx(),
+            pathEffect = altitudeDash
+        )
+
+        // Multi-layered radiant Sun / Moon orb corona
         drawCircle(
-            color = orbColor.copy(alpha = 0.28f),
-            radius = 16.dp.toPx(),
+            color = orbColor.copy(alpha = 0.14f),
+            radius = 22.dp.toPx(),
+            center = Offset(sunX, sunY)
+        )
+        drawCircle(
+            color = orbColor.copy(alpha = 0.30f),
+            radius = 14.dp.toPx(),
             center = Offset(sunX, sunY)
         )
         drawCircle(
             color = orbColor,
-            radius = 7.dp.toPx(),
+            radius = 7.5.dp.toPx(),
             center = Offset(sunX, sunY)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.90f),
+            radius = 3.5.dp.toPx(),
+            center = Offset(sunX - 1.5.dp.toPx(), sunY - 1.5.dp.toPx())
         )
     }
 }

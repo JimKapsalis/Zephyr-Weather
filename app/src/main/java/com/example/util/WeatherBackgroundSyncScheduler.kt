@@ -18,6 +18,7 @@ import com.example.data.WeatherRepository
 import com.example.widget.ZephyrWeatherWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -210,15 +211,19 @@ object WeatherBackgroundSyncScheduler {
  */
 class WeatherBackgroundJobService : JobService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var activeJob: Job? = null
 
     override fun onStartJob(params: JobParameters?): Boolean {
-        serviceScope.launch {
+        activeJob?.cancel()
+        activeJob = serviceScope.launch {
             try {
                 WeatherBackgroundSyncScheduler.performBackgroundWeatherCheckAndNotify(
                     context = applicationContext,
                     forceNotification = false
                 )
             } finally {
+                activeJob = null
                 jobFinished(params, false)
             }
         }
@@ -226,11 +231,15 @@ class WeatherBackgroundJobService : JobService() {
     }
 
     override fun onStopJob(params: JobParameters?): Boolean {
-        serviceScope.cancel()
-        return false
+        val wasRunning = activeJob?.isActive == true
+        activeJob?.cancel()
+        activeJob = null
+        return wasRunning
     }
 
     override fun onDestroy() {
+        activeJob?.cancel()
+        activeJob = null
         serviceScope.cancel()
         super.onDestroy()
     }
