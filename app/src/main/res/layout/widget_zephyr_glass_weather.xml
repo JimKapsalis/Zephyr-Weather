@@ -7,7 +7,7 @@
     android:background="@drawable/bg_widget_frosted_glass_weather"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="15dp">
 
     <!-- Top Row: City Name + Location Arrow Icon -->
     <LinearLayout
@@ -27,20 +27,20 @@
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="2"
-            android:text="Zephyr Weather"
+            android:text="Athens"
             android:textColor="#FFFFFF"
-            android:textSize="14.5sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <ImageView
-            android:layout_width="13dp"
-            android:layout_height="13dp"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
             android:layout_marginStart="5dp"
             android:contentDescription="@null"
             android:src="@drawable/ic_widget_location_arrow" />
     </LinearLayout>
 
-    <!-- Middle Row: Giant Temp + Condition on Left, Crisp White Weather Icon on Right -->
+    <!-- Middle Row: Giant Light Temp + Condition on Left, Crisp Weather Icon on Right -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -76,8 +76,8 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Clear"
-                android:textColor="#F8FAFC"
-                android:textSize="13.5sp"
+                android:textColor="#67E8F9"
+                android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -89,7 +89,7 @@
             android:src="@drawable/ic_widget_white_sun" />
     </LinearLayout>
 
-    <!-- Bottom Row: Stacked High/Low Arrows on Left, Stacked AQI & Wind Pill on Right -->
+    <!-- Bottom Row: Color-Coded High/Low on Left, Frosted AQI & Wind Pills on Right -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -108,9 +108,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:text="↑ 22°"
-                android:textColor="#FFFFFF"
-                android:textSize="12.5sp"
+                android:text="↑ 25°"
+                android:textColor="#FBBF24"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -119,9 +119,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:maxLines="1"
-                android:text="↓ 8°"
-                android:textColor="#E2E8F0"
-                android:textSize="12.5sp"
+                android:text="↓ 13°"
+                android:textColor="#7DD3FC"
+                android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -135,24 +135,28 @@
                 android:id="@+id/glass_weather_aqi"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_widget_chip"
                 android:maxLines="1"
-                android:text="AQI: 34"
-                android:textColor="#E2E8F0"
-                android:textSize="11.5sp" />
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="1.5dp"
+                android:text="AQI 34"
+                android:textColor="#6EE7B7"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/glass_weather_wind_pill"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="4dp"
                 android:background="@drawable/bg_widget_wind_pill"
                 android:maxLines="1"
                 android:paddingHorizontal="9dp"
-                android:paddingVertical="2.5dp"
-                android:text="West,4km/h"
+                android:paddingVertical="2dp"
+                android:text="West · 4 km/h"
                 android:textColor="#FFFFFF"
-                android:textSize="11sp" />
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 

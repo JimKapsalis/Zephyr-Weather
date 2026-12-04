@@ -5,9 +5,10 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_zephyr"
     android:orientation="vertical"
-    android:padding="13dp">
+    android:paddingHorizontal="13dp"
+    android:paddingVertical="11dp">
 
-    <!-- Top Row: Live Digital Clock + Date + Town on Left, Current Icon + Temp + Condition on Right -->
+    <!-- Top Row: Live Digital Clock + Date + Location on Left, Current Icon + Temp + Condition Chip on Right -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -30,8 +31,10 @@
                     android:id="@+id/hourly_widget_clock"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-condensed"
                     android:format12Hour="HH:mm"
                     android:format24Hour="HH:mm"
+                    android:includeFontPadding="false"
                     android:textColor="#FFFFFF"
                     android:textSize="26sp"
                     android:textStyle="bold"
@@ -46,29 +49,43 @@
                     android:format12Hour="EEE, d MMM"
                     android:format24Hour="EEE, d MMM"
                     android:textColor="#67E8F9"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:timeZone="Europe/Athens" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/hourly_widget_city"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="📍 Zephyr Weather"
-                android:textColor="#F8FAFC"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_marginEnd="4dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_location_arrow" />
+
+                <TextView
+                    android:id="@+id/hourly_widget_city"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Athens, Greece"
+                    android:textColor="#F8FAFC"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
 
         <ImageView
             android:id="@+id/hourly_widget_current_icon"
             android:layout_width="32dp"
             android:layout_height="32dp"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="7dp"
             android:contentDescription="@null"
             android:src="@drawable/ic_widget_sun" />
 
@@ -82,24 +99,30 @@
                 android:id="@+id/hourly_widget_current_temp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:includeFontPadding="false"
                 android:text="22°C"
                 android:textColor="#FFFFFF"
-                android:textSize="23sp"
-                android:textStyle="bold" />
+                android:textSize="24sp" />
 
             <TextView
                 android:id="@+id/hourly_widget_condition"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:background="@drawable/bg_widget_chip"
+                android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Clear Sky • H:25° L:13°"
-                android:textColor="#67E8F9"
-                android:textSize="10sp"
+                android:paddingHorizontal="7dp"
+                android:paddingVertical="1.5dp"
+                android:text="Clear · H 25° · L 13°"
+                android:textColor="#E0F2FE"
+                android:textSize="9sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Bottom Row: 5-Hour Forecast Strip -->
+    <!-- Bottom Row: 5-Hour Frosted Forecast Strip with Live Rain % -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -110,12 +133,12 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="2dp"
+            android:layout_marginEnd="2.5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_widget_pill_active"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="5dp">
 
             <TextView
                 android:id="@+id/hourly_slot_1_time"
@@ -124,7 +147,7 @@
                 android:maxLines="1"
                 android:text="Now"
                 android:textColor="#67E8F9"
-                android:textSize="10sp"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <ImageView
@@ -144,17 +167,26 @@
                 android:textColor="#FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/hourly_slot_1_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="5%"
+                android:textColor="#9967E8F9"
+                android:textSize="8.5sp" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="2dp"
+            android:layout_marginHorizontal="2.5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_widget_pill"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="5dp">
 
             <TextView
                 android:id="@+id/hourly_slot_2_time"
@@ -163,7 +195,7 @@
                 android:maxLines="1"
                 android:text="14:00"
                 android:textColor="#CCFFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/hourly_slot_2_icon"
@@ -182,17 +214,26 @@
                 android:textColor="#FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/hourly_slot_2_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="10%"
+                android:textColor="#9967E8F9"
+                android:textSize="8.5sp" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="2dp"
+            android:layout_marginHorizontal="2.5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_widget_pill"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="5dp">
 
             <TextView
                 android:id="@+id/hourly_slot_3_time"
@@ -201,7 +242,7 @@
                 android:maxLines="1"
                 android:text="16:00"
                 android:textColor="#CCFFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/hourly_slot_3_icon"
@@ -220,17 +261,26 @@
                 android:textColor="#FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/hourly_slot_3_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="15%"
+                android:textColor="#9967E8F9"
+                android:textSize="8.5sp" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="2dp"
+            android:layout_marginHorizontal="2.5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_widget_pill"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="5dp">
 
             <TextView
                 android:id="@+id/hourly_slot_4_time"
@@ -239,7 +289,7 @@
                 android:maxLines="1"
                 android:text="18:00"
                 android:textColor="#CCFFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/hourly_slot_4_icon"
@@ -258,17 +308,26 @@
                 android:textColor="#FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/hourly_slot_4_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="45%"
+                android:textColor="#67E8F9"
+                android:textSize="8.5sp" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="2dp"
+            android:layout_marginStart="2.5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_widget_pill"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="5dp">
 
             <TextView
                 android:id="@+id/hourly_slot_5_time"
@@ -277,7 +336,7 @@
                 android:maxLines="1"
                 android:text="20:00"
                 android:textColor="#CCFFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/hourly_slot_5_icon"
@@ -296,6 +355,15 @@
                 android:textColor="#FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/hourly_slot_5_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="20%"
+                android:textColor="#9967E8F9"
+                android:textSize="8.5sp" />
         </LinearLayout>
     </LinearLayout>
 

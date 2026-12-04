@@ -402,9 +402,9 @@ fun WeatherWidgetsShowcaseSection(
                 )
                 Text(
                     text = if (isGreek) {
-                        "Widgets Ώρας & Καιρού (${bundle.cityName})"
+                        "Ζωντανά Widgets Καιρού (${bundle.cityName})"
                     } else {
-                        "Clock, Hourly & Daily Widgets (${bundle.cityName})"
+                        "Live Weather Widgets (${bundle.cityName})"
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
@@ -420,7 +420,7 @@ fun WeatherWidgetsShowcaseSection(
                 modifier = Modifier.testTag("widgets_background_sync_badge")
             ) {
                 Text(
-                    text = if (isGreek) "ΩΡΑ • ΑΝΑ ΩΡΑ • ΑΝΑ ΜΕΡΑ" else "TIME • HOURLY • DAILY",
+                    text = if (isGreek) "ΖΩΝΤΑΝΗ ΕΙΚΟΝΑ" else "LIVE OVERVIEW",
                     style = MaterialTheme.typography.labelSmall,
                     color = CyanGlow,
                     fontWeight = FontWeight.Bold,
@@ -521,7 +521,7 @@ fun Helios24hChronoDialWidget(
                         border = BorderStroke(1.dp, CyanGlow.copy(alpha = 0.45f))
                     ) {
                         Text(
-                            text = if (isGreek) "WIDGET ΩΡΑΣ • ΑΝΑ ΩΡΑ & ΗΜΕΡΑ" else "CLOCK • HOURLY & DAILY WIDGET",
+                            text = if (isGreek) "ΡΟΛΟΪ & ΠΡΟΓΝΩΣΗ" else "LIVE CLOCK & FORECAST",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = CyanGlow,
@@ -573,11 +573,10 @@ fun Helios24hChronoDialWidget(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Icon(
-                            imageVector = spec.icon,
-                            contentDescription = spec.localizedLabel(language),
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(30.dp)
+                        AnimatedWeatherStatusIcon(
+                            visualSpec = spec,
+                            iconSize = 28.dp,
+                            contentDescription = spec.localizedLabel(language)
                         )
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
@@ -608,7 +607,7 @@ fun Helios24hChronoDialWidget(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isGreek) "ΚΑΙΡΟΣ ΑΝΑ ΩΡΑ" else "WEATHER BY HOUR",
+                        text = if (isGreek) "ΩΡΙΑΙΑ ΠΡΟΓΝΩΣΗ" else "HOURLY OUTLOOK",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = AmberSol
@@ -691,13 +690,13 @@ fun Helios24hChronoDialWidget(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isGreek) "ΚΑΙΡΟΣ ΑΝΑ ΗΜΕΡΑ" else "WEATHER BY DAY",
+                        text = if (isGreek) "ΠΡΟΓΝΩΣΗ 5 ΗΜΕΡΩΝ" else "5-DAY OUTLOOK",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = CyanGlow
                     )
                     Text(
-                        text = if (isGreek) "Πρόγνωση 5 Ημερών" else "5-Day Outlook",
+                        text = if (isGreek) "Μέγ / Ελάχ" else "High / Low",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.65f)
                     )
@@ -790,16 +789,16 @@ fun SmartComfortAndOutfitWidget(
     val comfortScore = (100.0 - tempPenalty - rainPenalty - windPenalty).roundToInt().coerceIn(38, 99)
 
     val outfitSuggestion = when {
-        rainProb >= 50 -> if (isGreek) "Ομπρέλα & Αδιάβροχο" else "Umbrella & Waterproof"
-        tempC < 12.0 -> if (isGreek) "Ζεστό Παλτό / Μπουφάν" else "Warm Coat & Layers"
-        tempC < 19.0 -> if (isGreek) "Ελαφρύ Μπουφάν / Ζακέτα" else "Light Jacket / Hoodie"
-        else -> if (isGreek) "Άνετα Ρούχα & Γυαλιά Ηλίου" else "Light Tee & Sunglasses"
+        rainProb >= 50 -> if (isGreek) "Ομπρέλα & Αδιάβροχο" else "Umbrella & Rain Jacket"
+        tempC < 12.0 -> if (isGreek) "Ζεστό Παλτό & Στρώσεις" else "Warm Coat & Layers"
+        tempC < 19.0 -> if (isGreek) "Ελαφρύ Μπουφάν ή Ζακέτα" else "Light Jacket or Hoodie"
+        else -> if (isGreek) "Ελαφριά Ρούχα & Γυαλιά Ηλίου" else "Breathable Tee & Sunglasses"
     }
 
     val outdoorStatus = when {
-        rainProb >= 60 -> if (isGreek) "Προτιμήστε εσωτερικούς χώρους" else "Prefer indoor venues"
-        comfortScore >= 80 -> if (isGreek) "Ιδανικός καιρός για βόλτα & καφέ" else "Ideal for outdoor walk & coffee"
-        else -> if (isGreek) "Καλές συνθήκες για μετακίνηση" else "Good conditions for commuting"
+        rainProb >= 60 -> if (isGreek) "Καλύτερα σε εσωτερικό χώρο" else "Best suited for indoor plans"
+        comfortScore >= 80 -> if (isGreek) "Ιδανικός καιρός για βόλτα" else "Great weather to head outside"
+        else -> if (isGreek) "Ευχάριστες συνθήκες για μετακίνηση" else "Comfortable for daily errands"
     }
 
     Card(
@@ -848,7 +847,7 @@ fun SmartComfortAndOutfitWidget(
                         border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.48f))
                     ) {
                         Text(
-                            text = if (isGreek) "WIDGET 2 • ΑΝΕΣΗ & ΣΥΜΒΟΥΛΟΣ ΗΜΕΡΑΣ" else "WIDGET 2 • COMFORT & LIFESTYLE",
+                            text = if (isGreek) "ΑΝΕΣΗ & ΕΝΔΥΜΑΣΙΑ" else "DAILY COMFORT & OUTFIT",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = EmeraldBreeze,
@@ -925,19 +924,19 @@ fun SmartComfortAndOutfitWidget(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 LifestyleMiniPill(
-                    title = if (isGreek) "Έξοδος" else "Outdoor",
+                    title = if (isGreek) "Καλύτερη Ώρα" else "Best Window",
                     value = bundle.bestOutdoorWindow,
                     accent = CyanGlow,
                     modifier = Modifier.weight(1f)
                 )
                 LifestyleMiniPill(
                     title = if (isGreek) "Υγρασία" else "Humidity",
-                    value = "${bundle.current.humidity}% • ${units.formatTemp(bundle.current.dewPointC)}",
+                    value = "${bundle.current.humidity}% · ${units.formatTemp(bundle.current.dewPointC)}",
                     accent = EmeraldBreeze,
                     modifier = Modifier.weight(1f)
                 )
                 LifestyleMiniPill(
-                    title = if (isGreek) "Αέρας AQI" else "Clean Air",
+                    title = if (isGreek) "Ποιότητα Αέρα" else "Air Quality",
                     value = "${bundle.airQuality.usAqi} (${bundle.airQuality.localizedCategory(language)})",
                     accent = bundle.airQuality.badgeColor,
                     modifier = Modifier.weight(1f)
@@ -958,9 +957,9 @@ fun AnalogBarometerAndRainPulseWidget(
     val isGreek = language == AppLanguage.GREEK
     val pressureHpa = bundle.current.pressureHpa
     val tendencyText = when {
-        pressureHpa >= 1018.0 -> if (isGreek) "Υψηλή • Σταθερός Καιρός" else "High • Fair Weather"
-        pressureHpa >= 1010.0 -> if (isGreek) "Κανονική • Ήπιες Συνθήκες" else "Normal • Steady Sky"
-        else -> if (isGreek) "Χαμηλή • Πιθανή Βροχή" else "Low • Rain System"
+        pressureHpa >= 1018.0 -> if (isGreek) "Υψηλή · Αίθριος Καιρός" else "High · Fair & Dry"
+        pressureHpa >= 1010.0 -> if (isGreek) "Σταθερή · Ήπιες Συνθήκες" else "Steady · Mild Conditions"
+        else -> if (isGreek) "Χαμηλή · Πιθανή Βροχή" else "Low · Rain Likely"
     }
 
     Card(
@@ -1087,7 +1086,7 @@ fun AnalogBarometerAndRainPulseWidget(
                     border = BorderStroke(1.dp, CyanGlow.copy(alpha = 0.45f))
                 ) {
                     Text(
-                        text = if (isGreek) "WIDGET 3 • ΒΑΡΟΜΕΤΡΟ & ΠΑΛΜΟΣ ΒΡΟΧΗΣ" else "WIDGET 3 • BAROMETER & RAIN PULSE",
+                        text = if (isGreek) "ΠΙΕΣΗ & ΠΑΛΜΟΣ ΒΡΟΧΗΣ" else "PRESSURE & RAIN PULSE",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = CyanGlow,

@@ -3,28 +3,28 @@
     <!-- Base Translucent Atmospheric Sky-Slate Frosted Glass -->
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="30dp" />
+            <corners android:radius="28dp" />
             <gradient
                 android:angle="135"
-                android:startColor="#D91B3147"
-                android:centerColor="#CC2B455F"
-                android:endColor="#DF182B3E"
+                android:startColor="#E0183552"
+                android:centerColor="#D4244666"
+                android:endColor="#E80F2238"
                 android:type="linear" />
         </shape>
     </item>
-    <!-- Upper-Right Atmospheric Cloud Glow & Crisp Glass Border -->
+    <!-- Upper-Right Atmospheric Horizon Glow + Refined Glass Rim -->
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="30dp" />
+            <corners android:radius="28dp" />
             <gradient
                 android:angle="45"
-                android:startColor="#12FFFFFF"
-                android:centerColor="#1EE2E8F0"
-                android:endColor="#33FFFFFF"
+                android:startColor="#10FFFFFF"
+                android:centerColor="#1A67E8F9"
+                android:endColor="#2CFFFFFF"
                 android:type="linear" />
             <stroke
-                android:width="1.8dp"
-                android:color="#A6FFFFFF" />
+                android:width="1.2dp"
+                android:color="#6CE0F2FE" />
         </shape>
     </item>
 </layer-list>

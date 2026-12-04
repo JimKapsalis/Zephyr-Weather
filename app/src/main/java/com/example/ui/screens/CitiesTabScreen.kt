@@ -445,8 +445,7 @@ private fun SavedCityWeatherCard(
                     AnimatedWeatherStatusIcon(
                         visualSpec = spec,
                         iconSize = 20.dp,
-                        contentDescription = spec.localizedLabel(language),
-                        animateContinuous = false
+                        contentDescription = spec.localizedLabel(language)
                     )
                     val elevMeters = city.elevationMeters.coerceAtLeast(1.0).toInt()
                     val elevText = if (language == AppLanguage.GREEK) {

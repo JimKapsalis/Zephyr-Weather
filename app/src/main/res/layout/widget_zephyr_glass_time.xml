@@ -6,9 +6,9 @@
     android:background="@drawable/bg_widget_frosted_glass_time"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="15dp">
 
-    <!-- Top Row: Day of Week on Left, Time Period (Afternoon/Morning/Evening) on Right -->
+    <!-- Top Row: Day of Week on Left, Frosted Day-Period Pill on Right -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -30,7 +30,7 @@
             android:shadowRadius="2"
             android:text="Monday"
             android:textColor="#FFFFFF"
-            android:textSize="14sp"
+            android:textSize="13.5sp"
             android:textStyle="bold"
             android:timeZone="Europe/Athens" />
 
@@ -38,24 +38,28 @@
             android:id="@+id/glass_time_period_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:background="@drawable/bg_widget_chip"
             android:maxLines="1"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="2dp"
             android:text="Afternoon"
-            android:textColor="#CCE2E8F0"
-            android:textSize="13sp" />
+            android:textColor="#67E8F9"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Center: Large Bold Display Digital Clock -->
+    <!-- Center: Large Condensed Display Digital Clock -->
     <TextClock
         android:id="@+id/glass_time_clock_digits"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="4dp"
+        android:layout_marginTop="5dp"
+        android:layout_marginBottom="5dp"
         android:fontFamily="sans-serif-condensed"
         android:format12Hour="HH:mm"
         android:format24Hour="HH:mm"
         android:includeFontPadding="false"
-        android:letterSpacing="0.04"
+        android:letterSpacing="0.03"
         android:maxLines="1"
         android:shadowColor="#55000000"
         android:shadowDx="0"
@@ -63,11 +67,11 @@
         android:shadowRadius="4"
         android:text="15:05"
         android:textColor="#FFFFFF"
-        android:textSize="42sp"
+        android:textSize="44sp"
         android:textStyle="bold"
         android:timeZone="Europe/Athens" />
 
-    <!-- Middle-Bottom Row: Vertical White Accent Bar + City Theme & Full Date -->
+    <!-- Middle-Bottom Row: Cyan-to-Amber Vertical Accent Bar + City/Weather & Full Date -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -76,8 +80,8 @@
         android:orientation="horizontal">
 
         <ImageView
-            android:layout_width="4dp"
-            android:layout_height="34dp"
+            android:layout_width="3.5dp"
+            android:layout_height="32dp"
             android:layout_marginEnd="9dp"
             android:contentDescription="@null"
             android:src="@drawable/bg_widget_vertical_bar" />
@@ -93,9 +97,10 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Zephyr Weather"
-                android:textColor="#E6E2E8F0"
-                android:textSize="12sp" />
+                android:text="Athens · Clear · 22°"
+                android:textColor="#E0F2FE"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
 
             <TextClock
                 android:id="@+id/glass_time_full_date"
@@ -106,20 +111,19 @@
                 android:format12Hour="d MMMM, yyyy"
                 android:format24Hour="d MMMM, yyyy"
                 android:maxLines="1"
-                android:text="23 November, 2026"
-                android:textColor="#FFFFFF"
-                android:textSize="11.5sp"
-                android:textStyle="bold"
+                android:text="4 December, 2026"
+                android:textColor="#CCFFFFFF"
+                android:textSize="11sp"
                 android:timeZone="Europe/Athens" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Bottom: Capsule Day Progress Bar -->
+    <!-- Bottom: Luminous Cyan-to-Amber Daylight Progress Capsule -->
     <ProgressBar
         android:id="@+id/glass_time_day_progress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="9dp"
+        android:layout_height="7.5dp"
         android:layout_marginTop="10dp"
         android:max="100"
         android:progress="62"

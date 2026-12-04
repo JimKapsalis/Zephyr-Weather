@@ -63,6 +63,7 @@ import com.example.ui.theme.CoralWarmth
 import com.example.ui.theme.CyanGlow
 import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
+import com.example.ui.components.HomeScreenWidgetsGalleryCard
 import com.example.ui.theme.WeatherIcons
 import com.example.ui.theme.ZephyrGlassCard
 import com.example.ui.theme.ZephyrIconBadge
@@ -753,6 +754,22 @@ fun SettingsTabScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Section 6b: Home Screen Widgets Gallery (All 5 Reworked Widgets)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingSectionHeader(
+                    icon = WeatherIcons.AutoAwesome,
+                    title = if (isGreek) "Widgets Αρχικής Οθόνης (5)" else "Home Screen Widgets (5)",
+                    subtitle = if (isGreek) "Ανασχεδιασμένα frosted-glass widgets με ζωντανή πρόγνωση & προσθήκη με ένα πάτημα" else "Reworked frosted-glass widgets with live forecast previews & one-tap pinning"
+                )
+                HomeScreenWidgetsGalleryCard(
+                    bundle = bundle,
+                    units = units,
+                    language = language
+                )
             }
         }
 

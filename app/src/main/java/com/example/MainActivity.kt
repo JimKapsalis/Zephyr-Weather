@@ -111,6 +111,7 @@ import com.example.model.WmoWeatherMapper
 import com.example.ui.LoadingState
 import com.example.ui.WeatherNavTab
 import com.example.ui.WeatherViewModel
+import com.example.ui.components.ProvideSharedWeatherIconAnimation
 import com.example.ui.components.WeatherSkyBackdrop
 import kotlin.math.PI
 import kotlin.math.abs
@@ -725,6 +726,7 @@ fun ZephyrWeatherApp(
                             )
                         }
                     } else {
+                        ProvideSharedWeatherIconAnimation {
                         Crossfade(
                             targetState = state.activeTab,
                             animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
@@ -971,6 +973,7 @@ fun ZephyrWeatherApp(
                                     viewModel.sendFeedbackEmail(context, category, rating, message)
                                 }
                             )
+                        }
                         }
                         }
                     }

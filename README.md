@@ -120,11 +120,11 @@ Additional live telemetry fused into every forecast:
 ## 🧩 Home Screen Widgets
 
 Zephyr Weather ships with **5 native Android Home Screen Widgets** backed by reliable `goAsync()` background sync:
-1. **Master Clock, Hourly & Daily (`4×3`)** — Live timezone clock, hero temperature, 4-hour strip, and 4-day outlook.
-2. **Clock & 5-Hour Forecast Strip (`4×2`)** — Live clock paired with next 5 hours of conditions and temperatures.
-3. **5-Day Weather Outlook (`4×2`)** — Live clock, current summary, and 5-day high/low breakdown.
-4. **Frosted Glass Time (`2×2`)** — Minimal translucent clock with day period (*Morning / Afternoon / Evening / Night*) and solar day progress bar.
-5. **Frosted Glass Weather (`2×2`)** — Translucent temperature, high/low arrows, live US AQI, and cardinal wind pill.
+1. **Full Forecast & Clock (`4×3`)** — Live clock with current conditions, 4-hour strip, and 4-day forecast.
+2. **Hourly Forecast & Clock (`4×2`)** — Live clock paired with current temperature and next 5 hours.
+3. **5-Day Forecast (`4×2`)** — Live clock, current conditions, and 5-day high and low breakdown.
+4. **Glass Clock (`2×2`)** — Compact frosted-glass digital clock with live city condition, date, and daily progress bar.
+5. **Glass Weather (`2×2`)** — Compact frosted-glass weather tile with temperature, high/low arrows, US AQI, and wind speed.
 
 ---
 

@@ -147,9 +147,9 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                 val currentIconRes = iconResForCode(bundle.current.weatherCode, isDay = bundle.current.isDay)
 
                 val highLowLine = if (isGreek) {
-                    "Μέγ:${units.formatTemp(bundle.current.highC, false)} Ελάχ:${units.formatTemp(bundle.current.lowC, false)}"
+                    "Μέγ ${units.formatTemp(bundle.current.highC, false)} · Ελάχ ${units.formatTemp(bundle.current.lowC, false)}"
                 } else {
-                    "H:${units.formatTemp(bundle.current.highC, false)} L:${units.formatTemp(bundle.current.lowC, false)}"
+                    "H ${units.formatTemp(bundle.current.highC, false)} · L ${units.formatTemp(bundle.current.lowC, false)}"
                 }
 
                 // 1. Update Master 4x3 Widget (Clock + 4 Hourly + 4 Daily)
@@ -175,6 +175,12 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                         R.id.widget_hour_3_temp,
                         R.id.widget_hour_4_temp
                     )
+                    val hRainIds = intArrayOf(
+                        R.id.widget_hour_1_rain,
+                        R.id.widget_hour_2_rain,
+                        R.id.widget_hour_3_rain,
+                        R.id.widget_hour_4_rain
+                    )
                     val dNameIds = intArrayOf(
                         R.id.widget_day_1_name,
                         R.id.widget_day_2_name,
@@ -193,16 +199,34 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                         R.id.widget_day_3_temp,
                         R.id.widget_day_4_temp
                     )
+                    val feelsText = if (isGreek) {
+                        "Αίσθ. ${units.formatTemp(bundle.current.feelsLikeC, false)}"
+                    } else {
+                        "Feels ${units.formatTemp(bundle.current.feelsLikeC, false)}"
+                    }
+                    val humidityText = if (isGreek) {
+                        "Υγρ. ${bundle.current.humidity}%"
+                    } else {
+                        "Humidity ${bundle.current.humidity}%"
+                    }
+                    val windText = if (isGreek) {
+                        "Άν. ${formatCompactWindSpeed(bundle.current.windSpeedKmh, units)}"
+                    } else {
+                        "Wind ${formatCompactWindSpeed(bundle.current.windSpeedKmh, units)}"
+                    }
 
                     for (widgetId in masterIds) {
                         val views = RemoteViews(context.packageName, R.layout.widget_zephyr_weather).apply {
                             setString(R.id.widget_live_clock, "setTimeZone", effectiveZone)
                             setString(R.id.widget_live_date, "setTimeZone", effectiveZone)
-                            setTextViewText(R.id.widget_city_name, "📍 ${bundle.cityName}, ${bundle.countryName}")
+                            setTextViewText(R.id.widget_city_name, "${bundle.cityName}, ${bundle.countryName}")
                             setImageViewResource(R.id.widget_hero_icon, currentIconRes)
                             setTextViewText(R.id.widget_temp_text, units.formatTemp(bundle.current.tempC))
                             setTextViewText(R.id.widget_condition_text, spec.localizedLabel(language))
                             setTextViewText(R.id.widget_high_low_text, highLowLine)
+                            setTextViewText(R.id.widget_telemetry_feels, feelsText)
+                            setTextViewText(R.id.widget_telemetry_humidity, humidityText)
+                            setTextViewText(R.id.widget_telemetry_wind, windText)
 
                             bundle.hourly.take(4).forEachIndexed { idx, h ->
                                 val hourLbl = if (idx == 0) {
@@ -214,6 +238,7 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                                 setTextViewText(hTimeIds[idx], hourLbl)
                                 setImageViewResource(hIconIds[idx], iconResForCode(h.weatherCode, isDay = isHourDay))
                                 setTextViewText(hTempIds[idx], units.formatTemp(h.tempC, false))
+                                setTextViewText(hRainIds[idx], "${h.precipProbability}%")
                             }
 
                             bundle.daily.take(4).forEachIndexed { idx, d ->
@@ -258,17 +283,24 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                         R.id.hourly_slot_4_temp,
                         R.id.hourly_slot_5_temp
                     )
+                    val slotRainIds = intArrayOf(
+                        R.id.hourly_slot_1_rain,
+                        R.id.hourly_slot_2_rain,
+                        R.id.hourly_slot_3_rain,
+                        R.id.hourly_slot_4_rain,
+                        R.id.hourly_slot_5_rain
+                    )
 
                     for (widgetId in hourlyIds) {
                         val views = RemoteViews(context.packageName, R.layout.widget_zephyr_hourly_clock).apply {
                             setString(R.id.hourly_widget_clock, "setTimeZone", effectiveZone)
                             setString(R.id.hourly_widget_date, "setTimeZone", effectiveZone)
-                            setTextViewText(R.id.hourly_widget_city, "📍 ${bundle.cityName}, ${bundle.countryName}")
+                            setTextViewText(R.id.hourly_widget_city, "${bundle.cityName}, ${bundle.countryName}")
                             setImageViewResource(R.id.hourly_widget_current_icon, currentIconRes)
                             setTextViewText(R.id.hourly_widget_current_temp, units.formatTemp(bundle.current.tempC))
                             setTextViewText(
                                 R.id.hourly_widget_condition,
-                                "${spec.localizedLabel(language)} • $highLowLine"
+                                "${spec.localizedLabel(language)} · $highLowLine"
                             )
 
                             bundle.hourly.take(5).forEachIndexed { idx, h ->
@@ -281,6 +313,7 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                                 setTextViewText(slotTimeIds[idx], hourLbl)
                                 setImageViewResource(slotIconIds[idx], iconResForCode(h.weatherCode, isDay = isHourDay))
                                 setTextViewText(slotTempIds[idx], units.formatTemp(h.tempC, false))
+                                setTextViewText(slotRainIds[idx], "${h.precipProbability}%")
                             }
 
                             setOnClickPendingIntent(R.id.hourly_widget_root, pendingIntent)
@@ -315,15 +348,22 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                         R.id.daily_slot_4_temp,
                         R.id.daily_slot_5_temp
                     )
+                    val slotRainIds = intArrayOf(
+                        R.id.daily_slot_1_rain,
+                        R.id.daily_slot_2_rain,
+                        R.id.daily_slot_3_rain,
+                        R.id.daily_slot_4_rain,
+                        R.id.daily_slot_5_rain
+                    )
 
                     for (widgetId in dailyIds) {
                         val views = RemoteViews(context.packageName, R.layout.widget_zephyr_daily_outlook).apply {
                             setString(R.id.daily_widget_clock, "setTimeZone", effectiveZone)
                             setString(R.id.daily_widget_date, "setTimeZone", effectiveZone)
-                            setTextViewText(R.id.daily_widget_city, "📍 ${bundle.cityName}, ${bundle.countryName}")
+                            setTextViewText(R.id.daily_widget_city, "${bundle.cityName}, ${bundle.countryName}")
                             setTextViewText(
                                 R.id.daily_widget_condition,
-                                "${spec.localizedLabel(language)} • $highLowLine"
+                                "${spec.localizedLabel(language)} · $highLowLine"
                             )
                             setImageViewResource(R.id.daily_widget_current_icon, currentIconRes)
                             setTextViewText(R.id.daily_widget_current_temp, units.formatTemp(bundle.current.tempC))
@@ -336,6 +376,7 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                                     slotTempIds[idx],
                                     "${units.formatTemp(d.maxTempC, false)}/${units.formatTemp(d.minTempC, false)}"
                                 )
+                                setTextViewText(slotRainIds[idx], "${d.maxPrecipProb}%")
                             }
 
                             setOnClickPendingIntent(R.id.daily_widget_root, pendingIntent)
@@ -351,6 +392,8 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                 if (glassTimeIds.isNotEmpty()) {
                     val currentHour = WeatherRepository.getCurrentHourInTimezone(effectiveZone)
                     val periodLabel = formatDayPeriodLabel(currentHour, isGreek)
+                    val shortCond = formatShortGlassCondition(bundle.current.weatherCode, isGreek)
+                    val tempChip = units.formatTemp(bundle.current.tempC, includeUnit = false)
                     val progressPercent = ((currentHour * 60 + 30) * 100 / 1440).coerceIn(15, 96)
                     for (widgetId in glassTimeIds) {
                         val views = RemoteViews(context.packageName, R.layout.widget_zephyr_glass_time).apply {
@@ -360,7 +403,7 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                             setTextViewText(R.id.glass_time_period_label, periodLabel)
                             setTextViewText(
                                 R.id.glass_time_theme_subtitle,
-                                if (isGreek) "Θέμα ${bundle.cityName}" else "Theme ${bundle.cityName}"
+                                "${bundle.cityName} · $shortCond · $tempChip"
                             )
                             setProgressBar(R.id.glass_time_day_progress, 100, progressPercent, false)
                             setOnClickPendingIntent(R.id.glass_time_widget_root, pendingIntent)
@@ -390,8 +433,8 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
                             setImageViewResource(R.id.glass_weather_icon, glassIconRes)
                             setTextViewText(R.id.glass_weather_high, "↑ ${units.formatTemp(bundle.current.highC, includeUnit = false)}")
                             setTextViewText(R.id.glass_weather_low, "↓ ${units.formatTemp(bundle.current.lowC, includeUnit = false)}")
-                            setTextViewText(R.id.glass_weather_aqi, "AQI: ${bundle.airQuality.usAqi}")
-                            setTextViewText(R.id.glass_weather_wind_pill, "$fullCardinal,$windCompact")
+                            setTextViewText(R.id.glass_weather_aqi, "AQI ${bundle.airQuality.usAqi}")
+                            setTextViewText(R.id.glass_weather_wind_pill, "$fullCardinal · $windCompact")
                             setOnClickPendingIntent(R.id.glass_weather_widget_root, pendingIntent)
                         }
                         appWidgetManager.updateAppWidget(widgetId, views)
@@ -409,9 +452,9 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
 
         fun formatShortGlassCondition(weatherCode: Int, isGreek: Boolean): String = when (weatherCode) {
             0, 1 -> if (isGreek) "Αίθριος" else "Clear"
-            2 -> if (isGreek) "Λίγα Σύννεφα" else "Partly Cloudy"
+            2 -> if (isGreek) "Λίγα σύννεφα" else "Partly Cloudy"
             3 -> if (isGreek) "Συννεφιά" else "Cloudy"
-            45, 48 -> if (isGreek) "Ομίχλη" else "Fog"
+            45, 48 -> if (isGreek) "Ομίχλη" else "Foggy"
             in 51..67, in 80..82 -> if (isGreek) "Βροχή" else "Rain"
             in 71..77, 85, 86 -> if (isGreek) "Χιόνι" else "Snow"
             95, 96, 99 -> if (isGreek) "Καταιγίδα" else "Storm"
@@ -419,24 +462,24 @@ class ZephyrWeatherWidgetProvider : AppWidgetProvider() {
         }
 
         fun formatFullCardinalDirection(cardinal: String, isGreek: Boolean): String = when (cardinal.uppercase()) {
-            "N" -> if (isGreek) "Βοριάς" else "North"
-            "S" -> if (isGreek) "Νοτιάς" else "South"
+            "N" -> if (isGreek) "Βόρειος" else "North"
+            "S" -> if (isGreek) "Νότιος" else "South"
             "E" -> if (isGreek) "Ανατολικός" else "East"
             "W" -> if (isGreek) "Δυτικός" else "West"
-            "NE" -> if (isGreek) "ΒΑ" else "NorthEast"
-            "NW" -> if (isGreek) "ΒΔ" else "NorthWest"
-            "SE" -> if (isGreek) "ΝΑ" else "SouthEast"
-            "SW" -> if (isGreek) "ΝΔ" else "SouthWest"
+            "NE" -> if (isGreek) "ΒΑ" else "NE"
+            "NW" -> if (isGreek) "ΒΔ" else "NW"
+            "SE" -> if (isGreek) "ΝΑ" else "SE"
+            "SW" -> if (isGreek) "ΝΔ" else "SW"
             else -> cardinal
         }
 
         fun formatCompactWindSpeed(speedKmh: Double, units: WeatherUnits): String {
             return if (units.useMph) {
                 val mph = (speedKmh * 0.621371).toInt().coerceAtLeast(1)
-                "${mph}mph"
+                "$mph mph"
             } else {
                 val kmh = speedKmh.toInt().coerceAtLeast(1)
-                "${kmh}km/h"
+                "$kmh km/h"
             }
         }
     }

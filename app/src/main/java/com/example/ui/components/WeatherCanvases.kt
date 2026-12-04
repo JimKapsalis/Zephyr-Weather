@@ -282,6 +282,7 @@ fun rememberIsAppResumed(): Boolean {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
     DisposableEffect(lifecycleOwner) {
+        isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         val observer = LifecycleEventObserver { _, _ ->
             isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         }
@@ -312,13 +313,14 @@ fun WeatherParticleSystem(
                 SkyParticleEffect.SNOW_STORM -> if (isCompactOverlay) 7000 else 5800
                 else -> if (isCompactOverlay) 12000 else 10000
             }
-            while (isResumed) {
-                cyclePhaseAnim.snapTo(0f)
-                cyclePhaseAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = cycleDurationMs, easing = LinearEasing)
+            cyclePhaseAnim.snapTo(0f)
+            cyclePhaseAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = cycleDurationMs, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
                 )
-            }
+            )
         } else {
             cyclePhaseAnim.snapTo(0.25f)
         }
@@ -1355,13 +1357,14 @@ fun ProvideSharedWeatherIconAnimation(content: @Composable () -> Unit) {
     val sharedPhaseAnim = remember { Animatable(0f) }
     LaunchedEffect(isResumed) {
         if (isResumed) {
-            while (isResumed) {
-                sharedPhaseAnim.snapTo(0f)
-                sharedPhaseAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 3200, easing = LinearEasing)
+            sharedPhaseAnim.snapTo(0f)
+            sharedPhaseAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 3200, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
                 )
-            }
+            )
         } else {
             sharedPhaseAnim.snapTo(0.20f)
         }
@@ -1381,7 +1384,7 @@ fun AnimatedWeatherStatusIcon(
     visualSpec: WeatherVisualSpec,
     iconSize: Dp = 22.dp,
     contentDescription: String? = visualSpec.label,
-    animateContinuous: Boolean = false,
+    animateContinuous: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     // Fast zero-allocation static path for scrolling lists (10-Day, 24-Hour, Cities):
@@ -1409,13 +1412,14 @@ fun AnimatedWeatherStatusIcon(
         val localPhaseAnim = remember { Animatable(0.20f) }
         LaunchedEffect(isResumed) {
             if (isResumed) {
-                while (isResumed) {
-                    localPhaseAnim.snapTo(0f)
-                    localPhaseAnim.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(durationMillis = 3200, easing = LinearEasing)
+                localPhaseAnim.snapTo(0f)
+                localPhaseAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 3200, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
                     )
-                }
+                )
             } else {
                 localPhaseAnim.snapTo(0.20f)
             }
@@ -1552,6 +1556,25 @@ fun AnimatedWeatherStatusIcon(
                     }
                 }
 
+                SkyParticleEffect.FOG -> {
+                    val drift = sinWave * (w * 0.12f)
+                    val mistStroke = (iconSize.toPx() * 0.085f).coerceAtLeast(1.8f)
+                    drawLine(
+                        color = Color(0xFFCBD5E1).copy(alpha = 0.55f + 0.18f * abs(sinWave)),
+                        start = Offset(w * 0.14f + drift, h * 0.64f),
+                        end = Offset(w * 0.78f + drift, h * 0.64f),
+                        strokeWidth = mistStroke,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = Color(0xFFBAE6FD).copy(alpha = 0.45f + 0.20f * abs(cosWave)),
+                        start = Offset(w * 0.22f - drift * 0.8f, h * 0.78f),
+                        end = Offset(w * 0.86f - drift * 0.8f, h * 0.78f),
+                        strokeWidth = mistStroke * 0.9f,
+                        cap = StrokeCap.Round
+                    )
+                }
+
                 else -> {}
             }
         }
@@ -1569,27 +1592,27 @@ fun AnimatedWeatherStatusIcon(
                         val cosWave = cos(phase * twoPi)
                         rotationZ = when (visualSpec.particleEffect) {
                             SkyParticleEffect.SUN_RAYS -> phase * 360f
-                            SkyParticleEffect.STARFIELD -> sinWave * 10f
-                            SkyParticleEffect.THUNDER, SkyParticleEffect.SNOW_STORM -> sinWave * 5f
-                            else -> sinWave * 3.2f
+                            SkyParticleEffect.STARFIELD -> sinWave * 11f
+                            SkyParticleEffect.THUNDER, SkyParticleEffect.SNOW_STORM -> sinWave * 6f
+                            else -> sinWave * 4.2f
                         }
                         val sf = when (visualSpec.particleEffect) {
-                            SkyParticleEffect.SUN_RAYS -> 1f + 0.08f * sinWave
-                            SkyParticleEffect.THUNDER -> if (phase in 0.14f..0.24f || phase in 0.58f..0.66f) 1.14f else 1f + 0.05f * cosWave
-                            else -> 1f + 0.055f * cosWave
+                            SkyParticleEffect.SUN_RAYS -> 1f + 0.09f * sinWave
+                            SkyParticleEffect.THUNDER -> if (phase in 0.14f..0.24f || phase in 0.58f..0.66f) 1.15f else 1f + 0.055f * cosWave
+                            else -> 1f + 0.06f * cosWave
                         }
                         scaleX = sf
                         scaleY = sf
                         translationX = when (visualSpec.particleEffect) {
-                            SkyParticleEffect.CLOUDS, SkyParticleEffect.FOG, SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> sinWave * 2.8f
-                            SkyParticleEffect.SNOW_STORM -> sinWave * 3.2f
-                            SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> cosWave * 1.6f
+                            SkyParticleEffect.CLOUDS, SkyParticleEffect.FOG, SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> sinWave * 3.6f
+                            SkyParticleEffect.SNOW_STORM -> sinWave * 3.8f
+                            SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> cosWave * 2.0f
                             else -> 0f
                         }
                         translationY = when (visualSpec.particleEffect) {
-                            SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> sinWave * 2.2f
-                            SkyParticleEffect.SNOW, SkyParticleEffect.SNOW_STORM -> cosWave * 2.4f
-                            SkyParticleEffect.CLOUDS, SkyParticleEffect.STARFIELD -> cosWave * 1.8f
+                            SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> sinWave * 2.5f
+                            SkyParticleEffect.SNOW, SkyParticleEffect.SNOW_STORM -> cosWave * 2.6f
+                            SkyParticleEffect.CLOUDS, SkyParticleEffect.STARFIELD, SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> cosWave * 2.0f
                             else -> 0f
                         }
                     }
@@ -1631,13 +1654,14 @@ fun LottieStyleWeatherHeroBadge(
         val localOrbitPhase = remember { Animatable(0.125f) }
         LaunchedEffect(isResumed) {
             if (isResumed) {
-                while (isResumed) {
-                    localOrbitPhase.snapTo(0f)
-                    localOrbitPhase.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(durationMillis = 4800, easing = LinearEasing)
+                localOrbitPhase.snapTo(0f)
+                localOrbitPhase.animateTo(
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 4800, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
                     )
-                }
+                )
             }
         }
         localOrbitPhase.asState()

@@ -666,13 +666,19 @@ class ExampleRobolectricTest {
         assertTrue(tile.offsetPxX in 0f..256f)
         assertTrue(tile.offsetPxY in 0f..256f)
 
-        // Verify Frosted Glass 2x2 Time & Weather widget formatting
+        // Verify reworded widget labels and Frosted Glass 2x2 Time & Weather widget formatting
+        assertEquals("Full Forecast & Clock", context.getString(R.string.widget_master_label))
+        assertEquals("Hourly Forecast & Clock", context.getString(R.string.widget_hourly_label))
+        assertEquals("5-Day Forecast", context.getString(R.string.widget_daily_label))
+        assertEquals("Glass Clock", context.getString(R.string.widget_glass_time_label))
+        assertEquals("Glass Weather", context.getString(R.string.widget_glass_weather_label))
         assertEquals("Afternoon", com.example.widget.ZephyrWeatherWidgetProvider.formatDayPeriodLabel(15, isGreek = false))
         assertEquals("Απόγευμα", com.example.widget.ZephyrWeatherWidgetProvider.formatDayPeriodLabel(15, isGreek = true))
         assertEquals("Clear", com.example.widget.ZephyrWeatherWidgetProvider.formatShortGlassCondition(0, isGreek = false))
         assertEquals("Αίθριος", com.example.widget.ZephyrWeatherWidgetProvider.formatShortGlassCondition(0, isGreek = true))
         assertEquals("West", com.example.widget.ZephyrWeatherWidgetProvider.formatFullCardinalDirection("W", isGreek = false))
-        assertEquals("4km/h", com.example.widget.ZephyrWeatherWidgetProvider.formatCompactWindSpeed(4.0, WeatherUnits()))
+        assertEquals("NE", com.example.widget.ZephyrWeatherWidgetProvider.formatFullCardinalDirection("NE", isGreek = false))
+        assertEquals("4 km/h", com.example.widget.ZephyrWeatherWidgetProvider.formatCompactWindSpeed(4.0, WeatherUnits()))
     }
 
     @Test
