@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Layer 1: Deep starlit midnight crystal glass body -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="34dp" />
+            <gradient
+                android:angle="135"
+                android:startColor="#EB0B1B3A"
+                android:centerColor="#E6071127"
+                android:endColor="#F2030814" />
+            <stroke
+                android:width="1.3dp"
+                android:color="#7093C5FD" />
+        </shape>
+    </item>
+    <!-- Layer 2: Silver-lunar diagonal crystal shimmer -->
+    <item
+        android:top="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="33dp" />
+            <gradient
+                android:angle="315"
+                android:startColor="#3460A5FA"
+                android:centerColor="#14E0F2FE"
+                android:endColor="#00000000" />
+        </shape>
+    </item>
+    <!-- Layer 3: Inner lunar frost rim -->
+    <item
+        android:top="1.5dp"
+        android:left="1.5dp"
+        android:right="1.5dp"
+        android:bottom="1.5dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="32.5dp" />
+            <solid android:color="#00000000" />
+            <stroke
+                android:width="0.9dp"
+                android:color="#38FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

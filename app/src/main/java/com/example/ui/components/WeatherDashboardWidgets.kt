@@ -74,6 +74,7 @@ import com.example.ui.theme.M3PillUnselectedContainer
 import com.example.ui.theme.M3SubtleBorder
 import com.example.ui.theme.M3TitleText
 import com.example.ui.theme.WeatherIcons
+import com.example.ui.theme.ZephyrGlassCard
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -472,26 +473,15 @@ fun Helios24hChronoDialWidget(
     val today = bundle.daily.firstOrNull()
     val dateLabel = today?.fullDateLabel ?: ""
 
-    Card(
+    ZephyrGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(30.dp))
             .clickable { onClick() }
             .testTag("widget_helios_chrono_dial"),
-        shape = RoundedCornerShape(30.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0A192E).copy(alpha = 0.94f)
-        ),
-        border = BorderStroke(
-            width = 1.4.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    CyanZephyr.copy(alpha = 0.65f),
-                    Color.White.copy(alpha = 0.24f),
-                    AmberSol.copy(alpha = 0.50f)
-                )
-            )
-        )
+        cornerRadius = 30.dp,
+        accentColor = CyanZephyr,
+        elevated = true
     ) {
         Column(
             modifier = Modifier
@@ -499,8 +489,8 @@ fun Helios24hChronoDialWidget(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            CyanZephyr.copy(alpha = 0.18f),
-                            Color(0xFF0E233F).copy(alpha = 0.65f),
+                            CyanZephyr.copy(alpha = 0.14f),
+                            Color(0xFF0E233F).copy(alpha = 0.24f),
                             AmberSol.copy(alpha = 0.08f)
                         )
                     )
@@ -801,24 +791,13 @@ fun SmartComfortAndOutfitWidget(
         else -> if (isGreek) "Ευχάριστες συνθήκες για μετακίνηση" else "Comfortable for daily errands"
     }
 
-    Card(
+    ZephyrGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("widget_smart_comfort_outfit"),
-        shape = RoundedCornerShape(30.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0A192E).copy(alpha = 0.94f)
-        ),
-        border = BorderStroke(
-            width = 1.4.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    EmeraldBreeze.copy(alpha = 0.65f),
-                    CyanZephyr.copy(alpha = 0.35f),
-                    Color.White.copy(alpha = 0.18f)
-                )
-            )
-        )
+        cornerRadius = 30.dp,
+        accentColor = EmeraldBreeze,
+        elevated = true
     ) {
         Column(
             modifier = Modifier
@@ -826,7 +805,7 @@ fun SmartComfortAndOutfitWidget(
                 .background(
                     Brush.horizontalGradient(
                         colors = listOf(
-                            EmeraldBreeze.copy(alpha = 0.18f),
+                            EmeraldBreeze.copy(alpha = 0.16f),
                             CyanZephyr.copy(alpha = 0.08f),
                             Color.Transparent
                         )
@@ -962,26 +941,15 @@ fun AnalogBarometerAndRainPulseWidget(
         else -> if (isGreek) "Χαμηλή · Πιθανή Βροχή" else "Low · Rain Likely"
     }
 
-    Card(
+    ZephyrGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(30.dp))
             .clickable { onClick() }
             .testTag("widget_barometer_rain_pulse"),
-        shape = RoundedCornerShape(30.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0A192E).copy(alpha = 0.94f)
-        ),
-        border = BorderStroke(
-            width = 1.4.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    CyanZephyr.copy(alpha = 0.62f),
-                    AmberSol.copy(alpha = 0.36f),
-                    Color.White.copy(alpha = 0.16f)
-                )
-            )
-        )
+        cornerRadius = 30.dp,
+        accentColor = CyanGlow,
+        elevated = true
     ) {
         Row(
             modifier = Modifier
@@ -989,7 +957,7 @@ fun AnalogBarometerAndRainPulseWidget(
                 .background(
                     Brush.horizontalGradient(
                         colors = listOf(
-                            CyanZephyr.copy(alpha = 0.18f),
+                            CyanZephyr.copy(alpha = 0.16f),
                             AmberSol.copy(alpha = 0.06f),
                             Color.Transparent
                         )

@@ -289,20 +289,37 @@ class ExampleRobolectricTest {
         )
         val bundle = repo.buildInstantPreviewBundle(city)
         assertEquals("Europe/Athens", bundle.timezoneId)
-        com.example.widget.ZephyrWeatherWidgetProvider.updateAllWidgetsFromBundle(
+        com.example.widget.ZephyrWidgetManager.updateAllWidgetsFromBundle(
             context = context,
             bundle = bundle,
             units = WeatherUnits(),
             language = AppLanguage.ENGLISH,
             alert = null
         )
-        assertEquals(R.drawable.ic_widget_sun, com.example.widget.ZephyrWeatherWidgetProvider.iconResForCode(0, isDay = true))
-        assertEquals(R.drawable.ic_widget_moon, com.example.widget.ZephyrWeatherWidgetProvider.iconResForCode(0, isDay = false))
-        assertEquals(R.drawable.ic_widget_moon, com.example.widget.ZephyrWeatherWidgetProvider.iconResForCode(2, isDay = false))
-        assertEquals(R.drawable.ic_widget_partly_sunny, com.example.widget.ZephyrWeatherWidgetProvider.iconResForCode(2, isDay = true))
-        assertEquals(R.drawable.ic_widget_fog, com.example.widget.ZephyrWeatherWidgetProvider.iconResForCode(45))
-        assertEquals(R.drawable.ic_widget_rain, com.example.widget.ZephyrWeatherWidgetProvider.iconResForCode(61))
-        assertEquals(R.drawable.ic_widget_thunderstorm, com.example.widget.ZephyrWeatherWidgetProvider.iconResForCode(95))
+        assertEquals(R.drawable.ic_widget_sun, com.example.widget.ZephyrWidgetManager.iconResForCode(0, isDay = true))
+        assertEquals(R.drawable.ic_widget_moon, com.example.widget.ZephyrWidgetManager.iconResForCode(0, isDay = false))
+        assertEquals(R.drawable.ic_widget_moon, com.example.widget.ZephyrWidgetManager.iconResForCode(2, isDay = false))
+        assertEquals(R.drawable.ic_widget_partly_sunny, com.example.widget.ZephyrWidgetManager.iconResForCode(2, isDay = true))
+        assertEquals(R.drawable.ic_widget_fog, com.example.widget.ZephyrWidgetManager.iconResForCode(45, isDay = true))
+        assertEquals(R.drawable.ic_widget_rain, com.example.widget.ZephyrWidgetManager.iconResForCode(61, isDay = true))
+        assertEquals(R.drawable.ic_widget_thunderstorm, com.example.widget.ZephyrWidgetManager.iconResForCode(95, isDay = false))
+        // Verify dynamic weather-reactive Liquid Glass backgrounds
+        assertEquals(
+            R.drawable.bg_liquid_glass_clear,
+            com.example.widget.ZephyrWidgetManager.resolveLiquidGlassBackgroundRes(0, isDay = true, clockLabel = "13:00")
+        )
+        assertEquals(
+            R.drawable.bg_liquid_glass_sunset,
+            com.example.widget.ZephyrWidgetManager.resolveLiquidGlassBackgroundRes(0, isDay = true, clockLabel = "19:20", sunsetLabel = "19:30")
+        )
+        assertEquals(
+            R.drawable.bg_liquid_glass_rain,
+            com.example.widget.ZephyrWidgetManager.resolveLiquidGlassBackgroundRes(63, isDay = true, clockLabel = "13:00")
+        )
+        assertEquals(
+            R.drawable.bg_liquid_glass_night,
+            com.example.widget.ZephyrWidgetManager.resolveLiquidGlassBackgroundRes(0, isDay = false, clockLabel = "23:00")
+        )
     }
 
     @Test
@@ -666,36 +683,33 @@ class ExampleRobolectricTest {
         assertTrue(tile.offsetPxX in 0f..256f)
         assertTrue(tile.offsetPxY in 0f..256f)
 
-        // Verify reworded widget labels and Frosted Glass 2x2 Time & Weather widget formatting
-        assertEquals("Full Forecast & Clock", context.getString(R.string.widget_master_label))
-        assertEquals("Hourly Forecast & Clock", context.getString(R.string.widget_hourly_label))
-        assertEquals("5-Day Forecast", context.getString(R.string.widget_daily_label))
-        assertEquals("Glass Clock", context.getString(R.string.widget_glass_time_label))
-        assertEquals("Glass Weather", context.getString(R.string.widget_glass_weather_label))
-        assertEquals("Afternoon", com.example.widget.ZephyrWeatherWidgetProvider.formatDayPeriodLabel(15, isGreek = false))
-        assertEquals("Απόγευμα", com.example.widget.ZephyrWeatherWidgetProvider.formatDayPeriodLabel(15, isGreek = true))
-        assertEquals("Clear", com.example.widget.ZephyrWeatherWidgetProvider.formatShortGlassCondition(0, isGreek = false))
-        assertEquals("Αίθριος", com.example.widget.ZephyrWeatherWidgetProvider.formatShortGlassCondition(0, isGreek = true))
-        assertEquals("West", com.example.widget.ZephyrWeatherWidgetProvider.formatFullCardinalDirection("W", isGreek = false))
-        assertEquals("NE", com.example.widget.ZephyrWeatherWidgetProvider.formatFullCardinalDirection("NE", isGreek = false))
-        assertEquals("4 km/h", com.example.widget.ZephyrWeatherWidgetProvider.formatCompactWindSpeed(4.0, WeatherUnits()))
+        // Verify all 4 brand-new Liquid Glass widget labels and formatting helpers
+        assertEquals("Zephyr Glance (2×2)", context.getString(R.string.widget_glance_label))
+        assertEquals("Zephyr Chrono (4×2)", context.getString(R.string.widget_chrono_label))
+        assertEquals("Zephyr Horizon (4×2)", context.getString(R.string.widget_horizon_label))
+        assertEquals("Zephyr Command (4×3)", context.getString(R.string.widget_command_label))
+        assertEquals("Afternoon", com.example.widget.ZephyrWidgetManager.formatDayPeriodLabel(15, isGreek = false))
+        assertEquals("Μεσημέρι", com.example.widget.ZephyrWidgetManager.formatDayPeriodLabel(15, isGreek = true))
+        assertEquals("4 km/h", com.example.widget.ZephyrWidgetManager.formatCompactWindSpeed(4.0, WeatherUnits()))
     }
 
     @Test
     fun `export debug apk and offline html installer to project root for zip download`() {
-        assertEquals("v1.4.1", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(18, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.4.1.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.4.1", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.4.1.apk"))
+        assertEquals("v1.4.6", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(20, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.4.6.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.4.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.4.6.apk"))
         assertEquals("v1.5", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.5 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5", "v1.4.1"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.apk", "v1.4.1"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.4.1", "v1.4.1"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.4.1"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.4.1"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.4.1"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.4.1"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.4.1"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5", "v1.4.6"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.apk", "v1.4.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.4.6", "v1.4.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.4.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.4.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.4.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.4.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.4.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.4.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.4.6"))
 
         // Verify reworked radar layer titles and dark radar map style
         assertEquals("Precipitation", com.example.model.RadarLayerMode.RAIN.localizedTitle(com.example.model.AppLanguage.ENGLISH))
@@ -792,7 +806,9 @@ class ExampleRobolectricTest {
             "ZephyrWeather.1.3.7.apk",
             "ZephyrWeather.1.3.8.apk",
             "ZephyrWeather.1.4.0.apk",
-            "ZephyrWeather.1.4.2.apk"
+            "ZephyrWeather.1.4.1.apk",
+            "ZephyrWeather.1.4.2.apk",
+            "ZephyrWeather.1.4.5.apk"
         ).forEach { oldName ->
             java.io.File(rootDir, oldName).delete()
             java.io.File(assetsDir, oldName).delete()
@@ -808,21 +824,89 @@ class ExampleRobolectricTest {
             java.io.File("build/outputs/apk/debug/app-debug.apk"),
             java.io.File("../.build-outputs/app-debug.apk")
         )
-        val sourceApk = candidates.firstOrNull { it.exists() && it.length() > 100_000L }
+        val sourceApk = candidates
+            .filter { it.exists() && it.length() > 100_000L }
+            .maxByOrNull { it.lastModified() }
         if (sourceApk != null) {
             val apkBytes = sourceApk.readBytes()
-            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.4.1.apk")
+            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.4.6.apk")
             rootApk.writeBytes(apkBytes)
             assertTrue(rootApk.exists() && rootApk.length() > 100_000L)
 
-            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.4.1.apk")
+            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.4.6.apk")
             assetsApk.writeBytes(apkBytes)
             assertTrue(assetsApk.exists() && assetsApk.length() > 100_000L)
 
-            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.4.1.apk")
+            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.4.6.apk")
             releasesApk.writeBytes(apkBytes)
             assertTrue(releasesApk.exists() && releasesApk.length() > 100_000L)
         }
+    }
+
+    @Test
+    fun `verify GitHub Releases app updater selects highest semantic version and resolves valid APK download URL`() {
+        val releases = listOf(
+            com.example.network.GitHubReleaseResponse(
+                tagName = "v1.3.8",
+                name = "Zephyr Weather v1.3.8",
+                assets = listOf(
+                    com.example.network.GitHubReleaseAssetDto(
+                        name = "ZephyrWeather.1.3.8.apk",
+                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.3.8/ZephyrWeather.1.3.8.apk",
+                        downloadCount = 420
+                    )
+                )
+            ),
+            com.example.network.GitHubReleaseResponse(
+                tagName = "v1.5.0",
+                name = "Zephyr Weather v1.5.0 (Build 20)",
+                body = "Next release improvements",
+                htmlUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.0",
+                assets = listOf(
+                    com.example.network.GitHubReleaseAssetDto(
+                        name = "ZephyrWeather.1.5.0.apk",
+                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.0/ZephyrWeather.1.5.0.apk",
+                        downloadCount = 1510
+                    )
+                )
+            ),
+            com.example.network.GitHubReleaseResponse(
+                tagName = "v1.4.6",
+                name = "Zephyr Weather v1.4.6 (Build 20)",
+                assets = listOf(
+                    com.example.network.GitHubReleaseAssetDto(
+                        name = "ZephyrWeather.1.4.6.apk",
+                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.4.6/ZephyrWeather.1.4.6.apk",
+                        downloadCount = 310
+                    )
+                )
+            )
+        )
+
+        val resolved = com.example.ui.WeatherViewModel.resolveBestGitHubRelease(
+            releases = releases,
+            owner = "JimKapsalis",
+            repo = "Zephyr-Weather",
+            fallbackDownloadFloor = 1803
+        )
+        assertTrue(resolved != null)
+        assertEquals("v1.5.0", resolved!!.versionTag)
+        assertEquals("ZephyrWeather.1.5.0.apk", resolved.apkFileName)
+        assertEquals(
+            "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.0/ZephyrWeather.1.5.0.apk",
+            resolved.downloadUrl
+        )
+        assertEquals(2240, resolved.totalDownloads)
+        assertTrue(
+            com.example.ui.WeatherViewModel.isRemoteVersionNewer(
+                resolved.versionTag,
+                com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG
+            )
+        )
+        assertEquals(
+            "ZephyrWeather.1.4.6.apk",
+            com.example.ui.WeatherViewModel.sanitizeApkFileName("path/to/ZephyrWeather.1.4.6.apk")
+        )
     }
 
     private fun syncRealAppScreenshots(assetsDir: java.io.File) {

@@ -58,6 +58,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -196,8 +199,15 @@ fun fetchCurrentCoordinatesWithFusedClient(
             runCatching { locManager.getLastKnownLocation(provider) }.getOrNull()
         }.filter { loc ->
             val isZero = kotlin.math.abs(loc.latitude) < 0.01 && kotlin.math.abs(loc.longitude) < 0.01
-            val isMock = loc.latitude in 37.65..37.85 && loc.longitude in -97.95..-97.70
-            !isZero && !isMock
+            val isEmulator = Build.FINGERPRINT.contains("generic", ignoreCase = true) ||
+                Build.FINGERPRINT.contains("emulator", ignoreCase = true) ||
+                Build.MODEL.contains("sdk", ignoreCase = true) ||
+                Build.MODEL.contains("Emulator", ignoreCase = true) ||
+                Build.HARDWARE.contains("ranchu", ignoreCase = true) ||
+                Build.HARDWARE.contains("goldfish", ignoreCase = true)
+            val isUsCentroidMock = loc.latitude in 37.45..37.90 && loc.longitude in -98.35..-97.30
+            val isGoogleplexMock = isEmulator && loc.latitude in 37.41..37.44 && loc.longitude in -122.10..-122.07
+            !isZero && !isUsCentroidMock && !isGoogleplexMock
         }.maxByOrNull { it.time }
     }.getOrNull()
 

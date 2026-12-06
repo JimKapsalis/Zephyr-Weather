@@ -1,0 +1,537 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_cmd_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_liquid_glass_clear"
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="12dp">
+
+    <!-- 1. Hero Header: Live Clock + City on Left, Weather Icon + Temp + H/L on Right -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1.1"
+            android:orientation="vertical">
+
+            <TextClock
+                android:id="@+id/widget_cmd_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:maxLines="1"
+                android:text="14:30"
+                android:textColor="#FFFFFF"
+                android:textSize="32sp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_marginEnd="4dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_location_arrow" />
+
+                <TextView
+                    android:id="@+id/widget_cmd_city_date"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="Athens · Sun, Dec 6"
+                    android:textColor="#BAE6FD"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end|center_vertical"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/widget_cmd_icon"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="6dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_sun" />
+
+                <TextView
+                    android:id="@+id/widget_cmd_temp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-light"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="-0.03"
+                    android:maxLines="1"
+                    android:text="22°"
+                    android:textColor="#FFFFFF"
+                    android:textSize="32sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_cmd_cond_hl"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="end"
+                android:maxLines="1"
+                android:text="Clear · 25°/14°"
+                android:textColor="#E0F2FE"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 2. Telemetry Capsules: Feels Like | Wind | Humidity & AQI -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="5dp">
+
+            <TextView
+                android:id="@+id/widget_cmd_feels_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="FEELS LIKE"
+                android:textColor="#94A3B8"
+                android:textSize="8.5sp" />
+
+            <TextView
+                android:id="@+id/widget_cmd_feels_val"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="21°"
+                android:textColor="#FFFFFF"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="5dp">
+
+            <TextView
+                android:id="@+id/widget_cmd_wind_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="WIND"
+                android:textColor="#94A3B8"
+                android:textSize="8.5sp" />
+
+            <TextView
+                android:id="@+id/widget_cmd_wind_val"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="12 km/h"
+                android:textColor="#7DD3FC"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="5dp">
+
+            <TextView
+                android:id="@+id/widget_cmd_hum_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="HUM · AQI"
+                android:textColor="#94A3B8"
+                android:textSize="8.5sp" />
+
+            <TextView
+                android:id="@+id/widget_cmd_hum_val"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="48% · 32"
+                android:textColor="#A7F3D0"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 3. 4-Hour Liquid Glass Strip -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="7dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule_active"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
+
+            <TextView
+                android:id="@+id/widget_cmd_h1_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="Now"
+                android:textColor="#FFFFFF"
+                android:textSize="9.5sp" />
+
+            <ImageView
+                android:id="@+id/widget_cmd_h1_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginVertical="2dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_sun" />
+
+            <TextView
+                android:id="@+id/widget_cmd_h1_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="22° · 0%"
+                android:textColor="#E0F2FE"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
+
+            <TextView
+                android:id="@+id/widget_cmd_h2_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="15:00"
+                android:textColor="#CBD5E1"
+                android:textSize="9.5sp" />
+
+            <ImageView
+                android:id="@+id/widget_cmd_h2_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginVertical="2dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_partly_sunny" />
+
+            <TextView
+                android:id="@+id/widget_cmd_h2_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="23° · 10%"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
+
+            <TextView
+                android:id="@+id/widget_cmd_h3_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="16:00"
+                android:textColor="#CBD5E1"
+                android:textSize="9.5sp" />
+
+            <ImageView
+                android:id="@+id/widget_cmd_h3_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginVertical="2dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_rain" />
+
+            <TextView
+                android:id="@+id/widget_cmd_h3_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="20° · 35%"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
+
+            <TextView
+                android:id="@+id/widget_cmd_h4_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="17:00"
+                android:textColor="#CBD5E1"
+                android:textSize="9.5sp" />
+
+            <ImageView
+                android:id="@+id/widget_cmd_h4_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginVertical="2dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_moon" />
+
+            <TextView
+                android:id="@+id/widget_cmd_h4_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="18° · 20%"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 4. 4-Day Compact Outlook Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_liquid_capsule"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="6dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_cmd_d1_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="Mon"
+                android:textColor="#BAE6FD"
+                android:textSize="10sp" />
+
+            <ImageView
+                android:id="@+id/widget_cmd_d1_icon"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_marginHorizontal="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_sun" />
+
+            <TextView
+                android:id="@+id/widget_cmd_d1_temps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="24/13"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_cmd_d2_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="Tue"
+                android:textColor="#BAE6FD"
+                android:textSize="10sp" />
+
+            <ImageView
+                android:id="@+id/widget_cmd_d2_icon"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_marginHorizontal="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_partly_sunny" />
+
+            <TextView
+                android:id="@+id/widget_cmd_d2_temps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="21/12"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_cmd_d3_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="Wed"
+                android:textColor="#BAE6FD"
+                android:textSize="10sp" />
+
+            <ImageView
+                android:id="@+id/widget_cmd_d3_icon"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_marginHorizontal="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_rain" />
+
+            <TextView
+                android:id="@+id/widget_cmd_d3_temps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="19/11"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_cmd_d4_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="Thu"
+                android:textColor="#BAE6FD"
+                android:textSize="10sp" />
+
+            <ImageView
+                android:id="@+id/widget_cmd_d4_icon"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_marginHorizontal="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_sun" />
+
+            <TextView
+                android:id="@+id/widget_cmd_d4_temps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="23/13"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

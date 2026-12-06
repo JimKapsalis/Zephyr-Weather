@@ -15,7 +15,7 @@ import com.example.data.WeatherBundleDiskCache
 import com.example.data.WeatherDatabase
 import com.example.data.WeatherPreferences
 import com.example.data.WeatherRepository
-import com.example.widget.ZephyrWeatherWidgetProvider
+import com.example.widget.ZephyrWidgetManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -184,7 +184,7 @@ object WeatherBackgroundSyncScheduler {
                         it.type == SevereAlertType.GALE_WIND
                 } ?: alerts.firstOrNull()
 
-                ZephyrWeatherWidgetProvider.updateAllWidgetsFromBundle(
+                ZephyrWidgetManager.updateAllWidgetsFromBundle(
                     context = appContext,
                     bundle = bundle,
                     units = units,

@@ -98,10 +98,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.4.1 (Build 18)",
+    appVersionLabel: String = "v1.4.6 (Build 20)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.4.1",
+    latestReleaseTag: String = "v1.4.6",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
@@ -757,13 +757,13 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 6b: Home Screen Widgets Gallery (All 5 Reworked Widgets)
+        // Section 6b: Home Screen Widgets Studio (4 Brand-New Liquid Glass Widgets)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingSectionHeader(
                     icon = WeatherIcons.AutoAwesome,
-                    title = if (isGreek) "Widgets Αρχικής Οθόνης (5)" else "Home Screen Widgets (5)",
-                    subtitle = if (isGreek) "Ανασχεδιασμένα frosted-glass widgets με ζωντανή πρόγνωση & προσθήκη με ένα πάτημα" else "Reworked frosted-glass widgets with live forecast previews & one-tap pinning"
+                    title = if (isGreek) "Widgets Αρχικής Οθόνης (4 Νέα)" else "Home Screen Widgets (4 New)",
+                    subtitle = if (isGreek) "Ολοκαίνουργια weather-reactive Liquid Glass widgets με ζωντανές προεπισκοπήσεις & προσθήκη με 1 πάτημα" else "Brand-new weather-reactive Liquid Glass widgets with live previews & one-tap pinning"
                 )
                 HomeScreenWidgetsGalleryCard(
                     bundle = bundle,
@@ -998,21 +998,19 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.4.1 Build 18)
+        // Section 8: GitHub Releases App Updater (v1.4.6 Build 20)
         item {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = if (isGreek) {
-                "## 🌤️ Zephyr Weather v1.4.1 (Build 18) — Επίσημη Έκδοση\n" +
-                    "• Ήλιος, Δύση & Σελήνη: Νέα τροχιά Σελήνης στον ορίζοντα, ζωντανός δίσκος φάσης Σελήνης, ποσοστό φωτεινότητας, αντίστροφη μέτρηση Πανσελήνου και ώρες Ανατολής / Δύσης Σελήνης.\n" +
-                    "• Τάσεις & Γραφήματα στις Κάρτες: Ζωντανές καμπύλες τάσης 10 ωρών (sparklines) και ενδείξεις Άνοδος / Πτώση / Σταθερό σε Άνεμο, Υγρασία, UV, Πίεση και 10ήμερη πρόγνωση.\n" +
-                    "• Ομαλή Κύλιση 60/120fps & Σταθερή Μπάρα: Σταμάτησε η περιστροφή του εικονιδίου Ρυθμίσεων, βελτιστοποιήθηκαν οι υφές ουρανού σε RGB_565 και εξαλείφθηκε το lag στην κύλιση.\n" +
-                    "• Διορθώσεις Σφαλμάτων: Ακριβής εναλλαγή ημέρας/νύχτας στον ορίζοντα, διορθωμένη πιθανότητα βροχής στην κάρτα «Αναμένεται Βροχή» και άμεση λήψη του ZephyrWeather.1.4.1.apk."
+                "## 🌤️ Zephyr Weather v1.4.6 (Build 20) — Επίσημη Έκδοση\n" +
+                    "• 4 Ολοκαίνουργια Liquid Glass Widgets (Από το Μηδέν): Αφαιρέθηκαν όλα τα παλιά widgets και δημιουργήθηκαν τα Zephyr Glance (2×2), Zephyr Chrono (4×2), Zephyr Horizon (4×2) και Zephyr Command (4×3) με δυναμικά φόντα ανάλογα με τον καιρό (Αίθριος, Δύση, Βροχή, Νύχτα) και νέο Liquid Glass Widget Studio στις Ρυθμίσεις.\n" +
+                    "• Άμεση Τοποθεσία στο Ραντάρ (Χωρίς Flash ΗΠΑ/Άλλης Πόλης): Αφαιρέθηκε η στατική προεπισκόπηση χάρτη, προστέθηκε προ-φόρτωση χάρτη για την πραγματική σας τοποθεσία και βελτιώθηκε το φιλτράρισμα mock GPS.\n" +
+                    "• Αξιόπιστη Ενημέρωση GitHub Releases: Άμεση λήψη του ZephyrWeather.1.4.6.apk με αυτόματη ανίχνευση νεότερης έκδοσης."
             } else {
-                "## 🌤️ Zephyr Weather v1.4.1 (Build 18) — Official Release\n" +
-                    "• Sunset, Solar & Moon Horizon: Added live Moon trajectory on the horizon arc, accurate Moon Phase disc, illumination %, Full Moon countdown, and Moonrise / Moonset times.\n" +
-                    "• Live Card Trends & Sparklines: Added 10-hour trend sparklines and Rising / Falling / Steady badges to Wind, Humidity, UV, and Pressure cards plus a warming/cooling trend pill on 10-Day Forecast.\n" +
-                    "• 60/120fps Smooth Scrolling & Static Nav Bar: Stopped the Settings icon rotation, cached unscaled RGB_565 sky backdrops, and eliminated scroll lag across every tab.\n" +
-                    "• Bug Fixes: Live clock day/night horizon sync, accurate Rain Expected probability wording, clean Greek/narrow-screen trend pills, and direct delivery of ZephyrWeather.1.4.1.apk."
+                "## 🌤️ Zephyr Weather v1.4.6 (Build 20) — Official Release\n" +
+                    "• 4 Brand-New Weather-Reactive Liquid Glass Widgets: Replaced all legacy widgets from scratch with Zephyr Glance (2×2), Zephyr Chrono (4×2), Zephyr Horizon (4×2), and Zephyr Command (4×3), featuring dynamic sky-reactive glass backgrounds (Clear, Sunset, Rain, Night) and a new visual Widget Studio in Settings.\n" +
+                    "• Instant Real-Location Weather Radar Fix: Removed the generic fallback map flash, added instant LRU cache reads + background tile pre-warming for your exact city, and tightened emulator mock US GPS filtering.\n" +
+                    "• Hardened GitHub Releases App Updater: Delivers ZephyrWeather.1.4.6.apk reliably via DownloadManager with automatic fallback."
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Clean Build 16 crystal-clear frosted dark-glass card surface.
+ * Clean Build 18 crystal-clear frosted dark-glass card surface.
  * Keeps the card interior completely free of background shapes or clutter so the
  * realistic live sky shines smoothly behind translucent glass while text remains razor-sharp.
  * All shapes, borders, and brushes are remembered for locked 60/120fps scrolling.

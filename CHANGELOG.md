@@ -4,7 +4,58 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.4.1] — Build 18 (Latest Official Release)
+## [v1.4.6] — Build 20 (Latest Official Release)
+
+### 📦 Release Assets
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.6.apk)
+- **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.6.apk`](./public/assets/ZephyrWeather.1.4.6.apk)
+- **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.6.apk`](./releases/ZephyrWeather.1.4.6.apk)
+- **Root APK Bundle**: [`ZephyrWeather.1.4.6.apk`](./ZephyrWeather.1.4.6.apk)
+
+### 🧩 4 Brand-New Weather-Reactive Liquid Glass Home Screen Widgets (Built From Scratch)
+- **Complete Widget Rebuild**: Removed all 5 legacy widgets, layouts, and drawables and engineered **4 brand-new Liquid Glass Home Screen Widgets** from the ground up with 3-layer translucent glass surfaces (`34dp` rounded corners, caustic diagonal highlight blooms, inner specular meniscus rims, and frosted droplet capsules).
+- **Dynamic Weather-Reactive Glass Tints**: Every widget automatically shifts its Liquid Glass finish to match live local conditions — **Clear Day Sapphire-Aqua**, **Sunset Dusk Amber**, **Rain Storm Slate-Cyan**, and **Starlit Midnight Crystal**.
+- **The 4 New Widgets**:
+  1. **Zephyr Glance (`2×2`)** — City + weather icon, crisp hero temperature, condition label, and a bottom Liquid Glass capsule with High/Low and rain probability.
+  2. **Zephyr Chrono (`4×2`)** — Giant live `TextClock` with date & day period paired with current weather and a **5-hour Liquid Glass forecast strip** featuring a glowing active `Now` capsule and rain %.
+  3. **Zephyr Horizon (`4×2`)** — City header with live sunrise/sunset window, specular **US AQI** badge, current temperature, and **5 vertical Liquid Glass day capsules** with high/low and rain %.
+  4. **Zephyr Command (`4×3`)** — Flagship all-in-one dashboard with live `TextClock`, current hero weather, **3 telemetry capsules** (`Feels Like`, `Wind`, `Humidity · AQI`), a **4-hour strip**, and a **4-day compact outlook**.
+- **New Liquid Glass Widget Studio in Settings**: Replaced the text gallery with live visual mini Liquid Glass widget previews powered by your active city's live weather and one-tap **Add** pinning (`requestPinAppWidget`).
+
+### 🗺️ Instant Real-Location Weather Radar Fix
+- **Zero Wrong-Location / USA Flash**: Removed the generic static fallback map photo from `LiveWeatherRadarCanvas`, replacing it with a sleek dark meteorological coordinate grid displaying your real city name while tiles load.
+- **Instant Cache Reads & Background Pre-Warming**: `SatelliteTileLoader` now reads cached map tiles synchronously on frame 1 and pre-warms your real location's radar mosaic in the background as soon as weather loads, so opening the **Radar** tab shows your real location immediately.
+- **Tighter Emulator Mock GPS Filtering**: Broadened mock US centroid & emulator default coordinate filtering so the radar never briefly opens in the USA before switching to your real location.
+
+---
+
+## [v1.4.5] — Build 19
+
+### 📦 Release Assets
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.5.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.5.apk)
+- **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.5.apk`](./public/assets/ZephyrWeather.1.4.5.apk)
+- **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.5.apk`](./releases/ZephyrWeather.1.4.5.apk)
+- **Root APK Bundle**: [`ZephyrWeather.1.4.5.apk`](./ZephyrWeather.1.4.5.apk)
+
+### 🧩 Reworked 5 Liquid Glass Home Screen Widgets + In-App Widget Gallery
+- **Liquid Glass Redesign**: Reworked all 5 native Android home-screen widgets with 3-layer translucent liquid glass drawables (`32dp` rounded corners, diagonal refraction sheen, and inner specular meniscus rims) plus luminous capsule pills.
+- **Richer Live Widget Data**: Added a live **Feels Like / Humidity / Wind** telemetry bar on **Full Forecast & Clock (`4×3`)**, per-hour rain percentages on **Hourly Forecast & Clock (`4×2`)**, per-day rain percentages on **5-Day Forecast (`4×2`)**, live temperature on **Glass Clock (`2×2`)**, and refined AQI + wind readout on **Glass Weather (`2×2`)**.
+- **Clean Wording & One-Tap Pinning**: Reworded all 5 widgets across English & Greek and added a dedicated **Home Screen Widgets (5)** Liquid Glass gallery card in **Settings** with live previews and one-tap **Add** pinning.
+
+### ✨ Restored Smooth Animated Weather Icons
+- **Zero-Recomposition Draw-Phase Animations**: Restored smooth continuous sun ray, cloud drift, raindrop, snow, and lightning weather icon animations using a shared draw-phase animation clock so Forecast cards stay animated while keeping 60/120fps scrolling completely lag-free.
+
+### 🚀 Hardened GitHub Releases App Updater
+- **Smart Semantic Version Resolution**: Scans all GitHub Releases and selects the highest semantic version automatically (`resolveBestGitHubRelease`), falling back cleanly to `releases/latest` if needed.
+- **Reliable APK Downloads**: Sanitizes APK filenames, uses Android `DownloadManager` with automatic app-storage fallback, and falls back to launching the direct browser APK download intent if `DownloadManager` is unavailable.
+
+### 🐛 Fixes & Polish
+- **Clean Forecast Dashboard & Frosted Glass UI**: Preserved the crystal-clear frosted dark-glass Hero card, ultra-translucent floating bottom nav bar (with static non-rotating Settings icon), Solar & Moon Horizon observatory, and live 10-hour trend sparklines.
+- **Clean APK Export Pipeline**: Automatically selects the newest compiled debug APK and removes stale prior-version APKs (`v1.4.1` and older) across root, `releases/`, and `public/assets/`.
+
+---
+
+## [v1.4.1] — Build 18
 
 ### 📦 Release Assets
 - **GitHub Releases Asset**: [`ZephyrWeather.1.4.1.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.1.apk)

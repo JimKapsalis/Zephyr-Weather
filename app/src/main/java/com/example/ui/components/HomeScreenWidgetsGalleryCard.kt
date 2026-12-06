@@ -44,13 +44,13 @@ import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
 import com.example.ui.theme.WeatherIcons
 import com.example.ui.theme.ZephyrGlassCard
-import com.example.widget.ZephyrDailyForecastWidgetProvider
-import com.example.widget.ZephyrGlassTimeWidgetProvider
-import com.example.widget.ZephyrGlassWeatherWidgetProvider
-import com.example.widget.ZephyrHourlyClockWidgetProvider
-import com.example.widget.ZephyrWeatherWidgetProvider
+import com.example.widget.ZephyrChronoWidgetProvider
+import com.example.widget.ZephyrCommandWidgetProvider
+import com.example.widget.ZephyrGlanceWidgetProvider
+import com.example.widget.ZephyrHorizonWidgetProvider
+import com.example.widget.ZephyrWidgetManager
 
-private data class WidgetGalleryEntry(
+private data class LiquidWidgetStudioEntry(
     val id: String,
     val titleEn: String,
     val titleGr: String,
@@ -58,7 +58,6 @@ private data class WidgetGalleryEntry(
     val descGr: String,
     val sizeBadge: String,
     val accent: Color,
-    val previewLine: String,
     val providerClass: Class<out AppWidgetProvider>
 )
 
@@ -74,80 +73,67 @@ fun HomeScreenWidgetsGalleryCard(
     var pinFeedback by remember { mutableStateOf<String?>(null) }
 
     val cityName = bundle?.cityName ?: if (isGreek) "Αθήνα" else "Athens"
-    val tempLabel = bundle?.let { units.formatTemp(it.current.tempC) } ?: "22°C"
     val shortTemp = bundle?.let { units.formatTemp(it.current.tempC, false) } ?: "22°"
-    val highLow = bundle?.let {
-        if (isGreek) {
-            "Μέγ ${units.formatTemp(it.current.highC, false)} · Ελάχ ${units.formatTemp(it.current.lowC, false)}"
-        } else {
-            "H ${units.formatTemp(it.current.highC, false)} · L ${units.formatTemp(it.current.lowC, false)}"
-        }
-    } ?: if (isGreek) "Μέγ 25° · Ελάχ 13°" else "H 25° · L 13°"
+    val feelsTemp = bundle?.let { units.formatTemp(it.current.feelsLikeC, false) } ?: "21°"
+    val highStr = bundle?.let { units.formatTemp(it.current.highC, false) } ?: "25°"
+    val lowStr = bundle?.let { units.formatTemp(it.current.lowC, false) } ?: "14°"
     val condLabel = bundle?.let {
         WmoWeatherMapper.resolve(it.current.weatherCode, it.current.isDay).localizedLabel(language)
     } ?: if (isGreek) "Αίθριος" else "Clear Sky"
-    val aqiVal = bundle?.airQuality?.usAqi ?: 34
+    val aqiVal = bundle?.airQuality?.usAqi ?: 32
+    val humidity = bundle?.current?.humidity ?: 48
     val windCompact = bundle?.let {
-        ZephyrWeatherWidgetProvider.formatCompactWindSpeed(it.current.windSpeedKmh, units)
+        ZephyrWidgetManager.formatCompactWindSpeed(it.current.windSpeedKmh, units)
     } ?: "12 km/h"
-    val clockLabel = bundle?.currentLocalTimeLabel ?: "15:05"
+    val clockLabel = bundle?.currentLocalTimeLabel ?: "14:30"
+    val rainNow = bundle?.hourly?.firstOrNull()?.precipProbability
+        ?: bundle?.daily?.firstOrNull()?.maxPrecipProb
+        ?: 10
+    val solarWindow = bundle?.daily?.firstOrNull()?.let {
+        if (it.sunriseTime.isNotBlank() && it.sunsetTime.isNotBlank()) "${it.sunriseTime}–${it.sunsetTime}" else null
+    } ?: "06:55–19:35"
 
-    val entries = remember(cityName, tempLabel, shortTemp, highLow, condLabel, aqiVal, windCompact, clockLabel, isGreek) {
+    val entries = remember {
         listOf(
-            WidgetGalleryEntry(
-                id = "master",
-                titleEn = "Full Forecast & Clock",
-                titleGr = "Πλήρης Πρόγνωση & Ρολόι",
-                descEn = "Live clock, Feels/Humidity/Wind bar, 4-hour rain strip, and 4-day outlook",
-                descGr = "Ρολόι, μπάρα Αίσθησης/Υγρασίας/Ανέμου, 4ωρη και 4ήμερη πρόγνωση",
-                sizeBadge = "4×3",
+            LiquidWidgetStudioEntry(
+                id = "glance",
+                titleEn = "Zephyr Glance",
+                titleGr = "Zephyr Glance",
+                descEn = "Weather-reactive liquid glass tile with live temp, condition, high/low, and rain %",
+                descGr = "Γυάλινο πλακίδιο που προσαρμόζεται στον καιρό με θερμοκρασία, μέγ/ελάχ και % βροχής",
+                sizeBadge = "2×2",
                 accent = CyanZephyr,
-                previewLine = "$clockLabel · $cityName · $tempLabel · $highLow",
-                providerClass = ZephyrWeatherWidgetProvider::class.java
+                providerClass = ZephyrGlanceWidgetProvider::class.java
             ),
-            WidgetGalleryEntry(
-                id = "hourly",
-                titleEn = "Hourly Forecast & Clock",
-                titleGr = "Ωριαία Πρόγνωση & Ρολόι",
-                descEn = "Live clock paired with current weather and next 5 hours with rain %",
-                descGr = "Ζωντανό ρολόι με τρέχοντα καιρό και τις επόμενες 5 ώρες με % βροχής",
+            LiquidWidgetStudioEntry(
+                id = "chrono",
+                titleEn = "Zephyr Chrono",
+                titleGr = "Zephyr Chrono",
+                descEn = "Live digital clock paired with current weather and a 5-hour liquid glass strip",
+                descGr = "Ζωντανό ψηφιακό ρολόι με τρέχοντα καιρό και 5ωρη γυάλινη λωρίδα πρόγνωσης",
                 sizeBadge = "4×2",
                 accent = CyanGlow,
-                previewLine = "$clockLabel · $tempLabel · $condLabel · 5h",
-                providerClass = ZephyrHourlyClockWidgetProvider::class.java
+                providerClass = ZephyrChronoWidgetProvider::class.java
             ),
-            WidgetGalleryEntry(
-                id = "daily",
-                titleEn = "5-Day Forecast",
-                titleGr = "Πρόγνωση 5 Ημερών",
-                descEn = "Live clock, current conditions, and 5-day high/low temps with rain %",
-                descGr = "Ρολόι, τρέχουσες συνθήκες και 5ήμερη πρόγνωση με μέγιστες/ελάχιστες",
+            LiquidWidgetStudioEntry(
+                id = "horizon",
+                titleEn = "Zephyr Horizon",
+                titleGr = "Zephyr Horizon",
+                descEn = "Current temp, sunrise/sunset window, US AQI chip, and 5-day liquid glass outlook",
+                descGr = "Θερμοκρασία, ανατολή/δύση, δείκτης AQI και 5ήμερη γυάλινη πρόγνωση",
                 sizeBadge = "4×2",
                 accent = AmberSol,
-                previewLine = "$cityName · $highLow · 5d",
-                providerClass = ZephyrDailyForecastWidgetProvider::class.java
+                providerClass = ZephyrHorizonWidgetProvider::class.java
             ),
-            WidgetGalleryEntry(
-                id = "glass_time",
-                titleEn = "Glass Clock",
-                titleGr = "Γυάλινο Ρολόι",
-                descEn = "Frosted-glass digital clock with day period badge, live temp, and day progress",
-                descGr = "Ψηφιακό ρολόι frosted glass με θερμοκρασία, ημερομηνία και πρόοδο ημέρας",
-                sizeBadge = "2×2",
-                accent = Color(0xFF93C5FD),
-                previewLine = "$clockLabel · $cityName · $condLabel · $shortTemp",
-                providerClass = ZephyrGlassTimeWidgetProvider::class.java
-            ),
-            WidgetGalleryEntry(
-                id = "glass_weather",
-                titleEn = "Glass Weather",
-                titleGr = "Γυάλινος Καιρός",
-                descEn = "Frosted-glass weather tile with temperature, high/low, US AQI, and wind",
-                descGr = "Συμπαγές πλακίδιο καιρού frosted glass με θερμοκρασία, AQI και άνεμο",
-                sizeBadge = "2×2",
+            LiquidWidgetStudioEntry(
+                id = "command",
+                titleEn = "Zephyr Command",
+                titleGr = "Zephyr Command",
+                descEn = "Flagship dashboard: clock, feels-like, wind, humidity/AQI, 4-hour & 4-day outlook",
+                descGr = "Πλήρης πίνακας: ρολόι, αίσθηση, άνεμος, υγρασία/AQI, 4ωρη & 4ήμερη πρόγνωση",
+                sizeBadge = "4×3",
                 accent = EmeraldBreeze,
-                previewLine = "$cityName · $shortTemp · AQI $aqiVal · $windCompact",
-                providerClass = ZephyrGlassWeatherWidgetProvider::class.java
+                providerClass = ZephyrCommandWidgetProvider::class.java
             )
         )
     }
@@ -156,142 +142,214 @@ fun HomeScreenWidgetsGalleryCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("home_screen_widgets_gallery_card"),
-        cornerRadius = 26.dp
+        cornerRadius = 30.dp,
+        accentColor = CyanZephyr,
+        elevated = true
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            entries.forEach { entry ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = WeatherIcons.AutoAwesome,
+                        contentDescription = null,
+                        tint = CyanGlow,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (isGreek) "Liquid Glass Widget Studio" else "Liquid Glass Widget Studio",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF0A192F).copy(alpha = 0.62f),
-                    border = BorderStroke(1.dp, entry.accent.copy(alpha = 0.34f)),
+                    shape = RoundedCornerShape(50),
+                    color = CyanZephyr.copy(alpha = 0.22f),
+                    border = BorderStroke(1.dp, CyanGlow.copy(alpha = 0.55f))
+                ) {
+                    Text(
+                        text = if (isGreek) "4 ΝΕΑ WIDGETS" else "4 NEW WIDGETS",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CyanGlow,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            entries.forEach { entry ->
+                val itemBorderBrush = remember(entry.accent) {
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.52f),
+                            entry.accent.copy(alpha = 0.62f),
+                            Color.White.copy(alpha = 0.16f),
+                            entry.accent.copy(alpha = 0.36f)
+                        )
+                    )
+                }
+                val itemFillBrush = remember(entry.accent) {
+                    Brush.linearGradient(
+                        colors = listOf(
+                            entry.accent.copy(alpha = 0.20f),
+                            Color(0xFF0E2542).copy(alpha = 0.58f),
+                            Color(0xFF061326).copy(alpha = 0.72f)
+                        )
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.15.dp, itemBorderBrush),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("widget_gallery_item_${entry.id}")
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        entry.accent.copy(alpha = 0.14f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .background(itemFillBrush)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        // Top Row: Title + Size Badge + Add Button
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Text(
-                                    text = if (isGreek) entry.titleGr else entry.titleEn,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = entry.accent.copy(alpha = 0.20f),
-                                    border = BorderStroke(0.8.dp, entry.accent.copy(alpha = 0.55f))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = entry.sizeBadge,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        text = if (isGreek) entry.titleGr else entry.titleEn,
+                                        style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = entry.accent,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                }
-                            }
-                            Text(
-                                text = if (isGreek) entry.descGr else entry.descEn,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.74f),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color.White.copy(alpha = 0.06f),
-                                border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.12f))
-                            ) {
-                                Text(
-                                    text = entry.previewLine,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = CyanGlow,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = entry.accent.copy(alpha = 0.24f),
-                            border = BorderStroke(1.dp, entry.accent.copy(alpha = 0.72f)),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable {
-                                    val requested = ZephyrWeatherWidgetProvider.requestPinWidget(
-                                        context = context,
-                                        providerClass = entry.providerClass
-                                    )
-                                    pinFeedback = if (requested) {
-                                        if (isGreek) {
-                                            "Άνοιξε το παράθυρο προσθήκης για «${entry.titleGr}»."
-                                        } else {
-                                            "Opened Home Screen prompt for \"${entry.titleEn}\"."
-                                        }
-                                    } else {
-                                        if (isGreek) {
-                                            "Πατήστε παρατεταμένα στην Αρχική Οθόνη → Widgets → Zephyr Weather."
-                                        } else {
-                                            "Long-press your Home Screen → Widgets → Zephyr Weather to place it."
-                                        }
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = entry.accent.copy(alpha = 0.24f),
+                                        border = BorderStroke(0.9.dp, entry.accent.copy(alpha = 0.65f))
+                                    ) {
+                                        Text(
+                                            text = entry.sizeBadge,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = entry.accent,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
                                     }
                                 }
-                                .testTag("pin_widget_button_${entry.id}")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = WeatherIcons.AddCircle,
-                                    contentDescription = if (isGreek) "Προσθήκη widget" else "Add widget",
-                                    tint = entry.accent,
-                                    modifier = Modifier.size(16.dp)
-                                )
                                 Text(
-                                    text = if (isGreek) "Προσθήκη" else "Add",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    text = if (isGreek) entry.descGr else entry.descEn,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.80f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = entry.accent.copy(alpha = 0.28f),
+                                border = BorderStroke(
+                                    width = 1.15.dp,
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.68f),
+                                            entry.accent.copy(alpha = 0.88f)
+                                        )
+                                    )
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable {
+                                        val requested = ZephyrWidgetManager.requestPinWidget(
+                                            context = context,
+                                            providerClass = entry.providerClass
+                                        )
+                                        pinFeedback = if (requested) {
+                                            if (isGreek) {
+                                                "Άνοιξε το παράθυρο προσθήκης για «${entry.titleGr}»."
+                                            } else {
+                                                "Opened Home Screen prompt for \"${entry.titleEn}\"."
+                                            }
+                                        } else {
+                                            if (isGreek) {
+                                                "Πατήστε παρατεταμένα στην Αρχική Οθόνη → Widgets → Zephyr Weather."
+                                            } else {
+                                                "Long-press your Home Screen → Widgets → Zephyr Weather to place it."
+                                            }
+                                        }
+                                    }
+                                    .testTag("pin_widget_button_${entry.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = WeatherIcons.AddCircle,
+                                        contentDescription = if (isGreek) "Προσθήκη widget" else "Add widget",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = if (isGreek) "Προσθήκη" else "Add",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
                         }
+
+                        // Live Mini Liquid Glass Preview Tile
+                        LiquidWidgetMiniPreview(
+                            id = entry.id,
+                            accent = entry.accent,
+                            cityName = cityName,
+                            shortTemp = shortTemp,
+                            feelsTemp = feelsTemp,
+                            highStr = highStr,
+                            lowStr = lowStr,
+                            condLabel = condLabel,
+                            clockLabel = clockLabel,
+                            rainNow = rainNow,
+                            aqiVal = aqiVal,
+                            humidity = humidity,
+                            windCompact = windCompact,
+                            solarWindow = solarWindow,
+                            isGreek = isGreek
+                        )
                     }
                 }
             }
@@ -309,6 +367,191 @@ fun HomeScreenWidgetsGalleryCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiquidWidgetMiniPreview(
+    id: String,
+    accent: Color,
+    cityName: String,
+    shortTemp: String,
+    feelsTemp: String,
+    highStr: String,
+    lowStr: String,
+    condLabel: String,
+    clockLabel: String,
+    rainNow: Int,
+    aqiVal: Int,
+    humidity: Int,
+    windCompact: String,
+    solarWindow: String,
+    isGreek: Boolean
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xFF071A32).copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.42f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        when (id) {
+            "glance" -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(cityName, style = MaterialTheme.typography.labelSmall, color = CyanGlow, fontWeight = FontWeight.Bold)
+                        Text(shortTemp, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Light)
+                        Text(condLabel, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.80f))
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White.copy(alpha = 0.10f),
+                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f))
+                    ) {
+                        Text(
+                            text = "$highStr / $lowStr · $rainNow%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            "chrono" -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(clockLabel, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("$shortTemp · $cityName", style = MaterialTheme.typography.labelMedium, color = CyanGlow, fontWeight = FontWeight.Bold)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        listOf(
+                            (if (isGreek) "Τώρα" else "Now") to shortTemp,
+                            "+1h" to shortTemp,
+                            "+2h" to highStr,
+                            "+3h" to shortTemp,
+                            "+4h" to lowStr
+                        ).forEachIndexed { idx, (label, temp) ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (idx == 0) CyanZephyr.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.08f),
+                                border = BorderStroke(0.8.dp, if (idx == 0) CyanGlow else Color.White.copy(alpha = 0.16f)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                ) {
+                                    Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
+                                    Text(temp, style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            "horizon" -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("$cityName · $solarWindow", style = MaterialTheme.typography.labelSmall, color = CyanGlow, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("AQI $aqiVal · $shortTemp", style = MaterialTheme.typography.labelSmall, color = EmeraldBreeze, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        val days = if (isGreek) listOf("Σήμ", "Δευ", "Τρι", "Τετ", "Πεμ") else listOf("Today", "Mon", "Tue", "Wed", "Thu")
+                        days.forEachIndexed { idx, d ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (idx == 0) AmberSol.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.08f),
+                                border = BorderStroke(0.8.dp, if (idx == 0) AmberSol.copy(alpha = 0.70f) else Color.White.copy(alpha = 0.16f)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                ) {
+                                    Text(d, style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text("$highStr/$lowStr", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("$clockLabel · $cityName", style = MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                        Text("$shortTemp · $highStr/$lowStr", style = MaterialTheme.typography.labelMedium, color = CyanGlow, fontWeight = FontWeight.Bold)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            (if (isGreek) "Αίσθηση" else "Feels") to feelsTemp,
+                            (if (isGreek) "Άνεμος" else "Wind") to windCompact,
+                            "AQI" to "$humidity% · $aqiVal"
+                        ).forEach { (k, v) ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White.copy(alpha = 0.09f),
+                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp)
+                                ) {
+                                    Text(k, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.68f), maxLines = 1)
+                                    Text(v, style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
+                        }
                     }
                 }
             }

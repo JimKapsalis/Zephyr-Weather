@@ -16,8 +16,8 @@ android {
     applicationId = "com.example"
     minSdk = 24
     targetSdk = 36
-    versionCode = 18
-    versionName = "1.4.1"
+    versionCode = 20
+    versionName = "1.4.6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "OPENWEATHERMAP_API_KEY", "\"\"")
@@ -194,15 +194,17 @@ tasks.matching { it.name == "assembleDebug" || it.name == "packageDebug" }.confi
         "ZephyrWeather.1.3.7.apk",
         "ZephyrWeather.1.3.8.apk",
         "ZephyrWeather.1.4.0.apk",
-        "ZephyrWeather.1.4.2.apk"
+        "ZephyrWeather.1.4.1.apk",
+        "ZephyrWeather.1.4.2.apk",
+        "ZephyrWeather.1.4.5.apk"
       ).forEach { oldName ->
         file("${rootDir}/${oldName}").delete()
         file("${releasesDir}/${oldName}").delete()
         file("${assetsDir}/${oldName}").delete()
       }
-      builtApk.copyTo(file("${rootDir}/ZephyrWeather.1.4.1.apk"), overwrite = true)
-      builtApk.copyTo(file("${releasesDir}/ZephyrWeather.1.4.1.apk"), overwrite = true)
-      builtApk.copyTo(file("${assetsDir}/ZephyrWeather.1.4.1.apk"), overwrite = true)
+      builtApk.copyTo(file("${rootDir}/ZephyrWeather.1.4.6.apk"), overwrite = true)
+      builtApk.copyTo(file("${releasesDir}/ZephyrWeather.1.4.6.apk"), overwrite = true)
+      builtApk.copyTo(file("${assetsDir}/ZephyrWeather.1.4.6.apk"), overwrite = true)
     }
     val launcherPng = file("${rootDir}/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png")
     if (launcherPng.exists()) {

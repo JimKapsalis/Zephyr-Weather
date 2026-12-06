@@ -1,0 +1,347 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_horizon_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_liquid_glass_clear"
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="12dp">
+
+    <!-- Header Row: City + Sunrise/Sunset Meta on Left, AQI Chip + Temp on Right -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
+                    android:layout_marginEnd="5dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_location_arrow" />
+
+                <TextView
+                    android:id="@+id/widget_horizon_city"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-bold"
+                    android:maxLines="1"
+                    android:text="Athens"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_horizon_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="Clear Sky · 06:55–19:35"
+                android:textColor="#BAE6FD"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_horizon_aqi"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_liquid_chip"
+            android:fontFamily="sans-serif-bold"
+            android:maxLines="1"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="4dp"
+            android:text="AQI 32"
+            android:textColor="#A7F3D0"
+            android:textSize="10.5sp" />
+
+        <TextView
+            android:id="@+id/widget_horizon_temp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-light"
+            android:includeFontPadding="false"
+            android:letterSpacing="-0.03"
+            android:maxLines="1"
+            android:text="22°"
+            android:textColor="#FFFFFF"
+            android:textSize="28sp" />
+    </LinearLayout>
+
+    <!-- 5-Day Liquid Glass Vertical Capsules -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="9dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <!-- Day 1 (Today Active) -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule_active"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="5dp">
+
+            <TextView
+                android:id="@+id/widget_horizon_d1_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="Today"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp" />
+
+            <ImageView
+                android:id="@+id/widget_horizon_d1_icon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginVertical="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_sun" />
+
+            <TextView
+                android:id="@+id/widget_horizon_d1_temps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="25°/14°"
+                android:textColor="#FFFFFF"
+                android:textSize="10.5sp" />
+
+            <TextView
+                android:id="@+id/widget_horizon_d1_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="10%"
+                android:textColor="#BAE6FD"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+
+        <!-- Day 2 -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="5dp">
+
+            <TextView
+                android:id="@+id/widget_horizon_d2_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="Mon"
+                android:textColor="#CBD5E1"
+                android:textSize="10sp" />
+
+            <ImageView
+                android:id="@+id/widget_horizon_d2_icon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginVertical="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_partly_sunny" />
+
+            <TextView
+                android:id="@+id/widget_horizon_d2_temps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="24°/13°"
+                android:textColor="#FFFFFF"
+                android:textSize="10.5sp" />
+
+            <TextView
+                android:id="@+id/widget_horizon_d2_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="15%"
+                android:textColor="#7DD3FC"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+
+        <!-- Day 3 -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="5dp">
+
+            <TextView
+                android:id="@+id/widget_horizon_d3_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="Tue"
+                android:textColor="#CBD5E1"
+                android:textSize="10sp" />
+
+            <ImageView
+                android:id="@+id/widget_horizon_d3_icon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginVertical="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_rain" />
+
+            <TextView
+                android:id="@+id/widget_horizon_d3_temps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="19°/11°"
+                android:textColor="#FFFFFF"
+                android:textSize="10.5sp" />
+
+            <TextView
+                android:id="@+id/widget_horizon_d3_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="65%"
+                android:textColor="#7DD3FC"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+
+        <!-- Day 4 -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="5dp">
+
+            <TextView
+                android:id="@+id/widget_horizon_d4_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="Wed"
+                android:textColor="#CBD5E1"
+                android:textSize="10sp" />
+
+            <ImageView
+                android:id="@+id/widget_horizon_d4_icon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginVertical="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_sun" />
+
+            <TextView
+                android:id="@+id/widget_horizon_d4_temps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="22°/12°"
+                android:textColor="#FFFFFF"
+                android:textSize="10.5sp" />
+
+            <TextView
+                android:id="@+id/widget_horizon_d4_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="5%"
+                android:textColor="#7DD3FC"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+
+        <!-- Day 5 -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_liquid_capsule"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="5dp">
+
+            <TextView
+                android:id="@+id/widget_horizon_d5_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="Thu"
+                android:textColor="#CBD5E1"
+                android:textSize="10sp" />
+
+            <ImageView
+                android:id="@+id/widget_horizon_d5_icon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginVertical="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_sun" />
+
+            <TextView
+                android:id="@+id/widget_horizon_d5_temps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="23°/13°"
+                android:textColor="#FFFFFF"
+                android:textSize="10.5sp" />
+
+            <TextView
+                android:id="@+id/widget_horizon_d5_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="0%"
+                android:textColor="#7DD3FC"
+                android:textSize="9.5sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -1922,13 +1922,59 @@ fun LiveWeatherRadarCanvas(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_satellite_town),
-                        contentDescription = "Map preview of ${bundle.cityName}",
-                        contentScale = ContentScale.Crop,
-                        alpha = 0.65f,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    // Clean dark meteorological grid while real location tiles stream in (never flash a wrong place)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        Color(0xFF0E2542),
+                                        Color(0xFF08172B),
+                                        Color(0xFF040D1B)
+                                    )
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val step = size.minDimension / 6f
+                            var x = step
+                            while (x < size.width) {
+                                drawLine(
+                                    color = CyanZephyr.copy(alpha = 0.08f),
+                                    start = Offset(x, 0f),
+                                    end = Offset(x, size.height),
+                                    strokeWidth = 1f
+                                )
+                                x += step
+                            }
+                            var y = step
+                            while (y < size.height) {
+                                drawLine(
+                                    color = CyanZephyr.copy(alpha = 0.08f),
+                                    start = Offset(0f, y),
+                                    end = Offset(size.width, y),
+                                    strokeWidth = 1f
+                                )
+                                y += step
+                            }
+                        }
+                        Text(
+                            text = if (language == AppLanguage.GREEK) {
+                                "Φόρτωση χάρτη για ${bundle.cityName}…"
+                            } else {
+                                "Loading map for ${bundle.cityName}…"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = CyanGlow.copy(alpha = 0.85f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFF061322).copy(alpha = 0.78f))
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                        )
+                    }
                 }
             }
 

@@ -208,6 +208,36 @@ object SatelliteTileLoader {
      * Fetches a live RainViewer Doppler precipitation or Infrared cloud tile mosaic aligned
      * precisely to the same Web Mercator viewport as [fetchTownSatelliteMosaic] for [latitude]/[longitude]/[zoom].
      */
+    fun getCachedRainViewerOverlay(
+        framePath: String?,
+        latitude: Double,
+        longitude: Double,
+        zoom: Int,
+        isInfrared: Boolean
+    ): Bitmap? {
+        if (isInfrared || framePath.isNullOrBlank()) return null
+        val safeBaseZoom = zoom.coerceIn(5, 16)
+        val key = String.format(
+            Locale.US,
+            "rv2_%s_%.3f_%.3f_%d",
+            framePath,
+            latitude,
+            longitude,
+            safeBaseZoom
+        )
+        return radarOverlayCache.get(key)
+    }
+
+    fun getCachedTownSatelliteMosaic(
+        latitude: Double,
+        longitude: Double,
+        zoom: Int = 10,
+        mapStyle: SatelliteMapStyle = SatelliteMapStyle.DARK_RADAR
+    ): Bitmap? {
+        val key = String.format(Locale.US, "v7_%s_%.4f_%.4f_%d", mapStyle.id, latitude, longitude, zoom)
+        return bitmapCache.get(key)
+    }
+
     suspend fun fetchRainViewerOverlayMosaic(
         host: String,
         framePath: String,
@@ -527,10 +557,19 @@ fun rememberTownSatelliteImageBitmap(
     zoom: Int = 10,
     mapStyle: SatelliteMapStyle = SatelliteMapStyle.HYBRID_SATELLITE
 ): ImageBitmap? {
-    // Keep the last rendered map bitmap visible while zoom/style changes load so the map never blinks empty
-    var imageBitmap by remember(latitude, longitude) { mutableStateOf<ImageBitmap?>(null) }
+    // Synchronously read any already-cached tile for this exact city so switching to Radar shows
+    // the real location immediately on frame 1 with zero wrong-location flash.
+    var imageBitmap by remember(latitude, longitude) {
+        val cached = SatelliteTileLoader.getCachedTownSatelliteMosaic(latitude, longitude, zoom, mapStyle)
+        mutableStateOf<ImageBitmap?>(cached?.asImageBitmap())
+    }
 
     LaunchedEffect(latitude, longitude, zoom, mapStyle) {
+        val cached = SatelliteTileLoader.getCachedTownSatelliteMosaic(latitude, longitude, zoom, mapStyle)
+        if (cached != null) {
+            imageBitmap = cached.asImageBitmap()
+            return@LaunchedEffect
+        }
         val fetched = SatelliteTileLoader.fetchTownSatelliteMosaic(
             latitude = latitude,
             longitude = longitude,
@@ -564,12 +603,18 @@ fun rememberRainViewerOverlayBitmap(
     isInfrared: Boolean
 ): ImageBitmap? {
     var overlayBitmap by remember(host, framePath, latitude, longitude, zoom, isInfrared) {
-        mutableStateOf<ImageBitmap?>(null)
+        val cached = SatelliteTileLoader.getCachedRainViewerOverlay(framePath, latitude, longitude, zoom, isInfrared)
+        mutableStateOf<ImageBitmap?>(cached?.asImageBitmap())
     }
 
     LaunchedEffect(host, framePath, latitude, longitude, zoom, isInfrared) {
         if (host.isNullOrBlank() || framePath.isNullOrBlank()) {
             overlayBitmap = null
+            return@LaunchedEffect
+        }
+        val cached = SatelliteTileLoader.getCachedRainViewerOverlay(framePath, latitude, longitude, zoom, isInfrared)
+        if (cached != null) {
+            overlayBitmap = cached.asImageBitmap()
             return@LaunchedEffect
         }
         val fetched = SatelliteTileLoader.fetchRainViewerOverlayMosaic(

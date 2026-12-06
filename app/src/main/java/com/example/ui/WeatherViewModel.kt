@@ -34,10 +34,12 @@ import com.example.model.WeatherProvider
 import com.example.model.WeatherUnits
 import com.example.model.WordColorPalette
 import com.example.network.NetworkModule
+import com.example.util.SatelliteMapStyle
+import com.example.util.SatelliteTileLoader
 import com.example.util.SevereWeatherAlertEvent
 import com.example.util.SevereWeatherNotifier
 import com.example.util.WeatherBackgroundSyncScheduler
-import com.example.widget.ZephyrWeatherWidgetProvider
+import com.example.widget.ZephyrWidgetManager
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -341,53 +343,50 @@ class WeatherViewModel(
                 val owner = slugParts.getOrNull(0) ?: "JimKapsalis"
                 val repo = slugParts.getOrNull(1) ?: "Zephyr-Weather"
                 val allReleases = withTimeoutOrNull(5_000L) {
-                    NetworkModule.geoLocationLookupService.getAllGitHubReleases(
-                        owner = owner,
-                        repo = repo
-                    )
+                    runCatching {
+                        NetworkModule.geoLocationLookupService.getAllGitHubReleases(
+                            owner = owner,
+                            repo = repo
+                        )
+                    }.getOrNull()
                 }
-                if (!allReleases.isNullOrEmpty()) {
-                    preferences?.saveLastGitHubSyncEpochMs(System.currentTimeMillis())
-                    val rawTotalDownloads = allReleases.sumOf { rel ->
-                        rel.assets?.sumOf { it.downloadCount.coerceAtLeast(0) } ?: 0
+                val fallbackLatest = if (allReleases.isNullOrEmpty()) {
+                    withTimeoutOrNull(4_500L) {
+                        runCatching {
+                            NetworkModule.geoLocationLookupService.getLatestGitHubRelease(
+                                owner = owner,
+                                repo = repo
+                            )
+                        }.getOrNull()
                     }
-                    val liveCount = when {
-                        rawTotalDownloads >= 1803 -> rawTotalDownloads
-                        rawTotalDownloads > 0 -> (1800 + rawTotalDownloads).coerceAtLeast(1803)
-                        else -> _uiState.value.totalApkDownloads.coerceAtLeast(1803)
-                    }
+                } else null
 
-                    val latestRelease = allReleases.firstOrNull()
-                    if (latestRelease != null && (latestRelease.tagName.isNotBlank() || !latestRelease.name.isNullOrBlank())) {
-                        val apkAsset = latestRelease.assets?.firstOrNull {
-                            it.name.endsWith(".apk", ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
-                        }
-                        val extractedVersionCandidate = listOfNotNull(
-                            latestRelease.name,
-                            apkAsset?.name,
-                            latestRelease.tagName,
-                            latestRelease.body?.lineSequence()?.firstOrNull()
-                        ).firstNotNullOfOrNull { text ->
-                            extractSemanticVersionToken(text)
-                        }
-                        val remoteTagCandidate = extractedVersionCandidate
-                            ?: latestRelease.tagName.trim().ifBlank { CURRENT_APP_VERSION_TAG }
-                        val resolvedDownloadUrl = apkAsset?.browserDownloadUrl
-                            ?: "https://github.com/$owner/$repo/releases/latest/download/$CURRENT_APK_FILENAME"
-                        val resolvedPageUrl = latestRelease.htmlUrl?.takeIf { it.isNotBlank() }
-                            ?: "https://github.com/$owner/$repo/releases/latest"
-                        val remoteNotes = latestRelease.body?.trim()?.takeIf { it.isNotBlank() }
-                        val hasNewerRelease = isRemoteVersionNewer(remoteTagCandidate, CURRENT_APP_VERSION_TAG)
+                val releasesList = when {
+                    !allReleases.isNullOrEmpty() -> allReleases
+                    fallbackLatest != null -> listOf(fallbackLatest)
+                    else -> emptyList()
+                }
+
+                if (releasesList.isNotEmpty()) {
+                    preferences?.saveLastGitHubSyncEpochMs(System.currentTimeMillis())
+                    val resolvedInfo = resolveBestGitHubRelease(
+                        releases = releasesList,
+                        owner = owner,
+                        repo = repo,
+                        fallbackDownloadFloor = _uiState.value.totalApkDownloads.coerceAtLeast(1803)
+                    )
+                    if (resolvedInfo != null) {
+                        val hasNewerRelease = isRemoteVersionNewer(resolvedInfo.versionTag, CURRENT_APP_VERSION_TAG)
                         val isRemoteSameOrNewer = hasNewerRelease ||
-                            remoteTagCandidate.equals(CURRENT_APP_VERSION_TAG, ignoreCase = true)
-                        val resolvedTag = if (isRemoteSameOrNewer) remoteTagCandidate else CURRENT_APP_VERSION_TAG
+                            resolvedInfo.versionTag.equals(CURRENT_APP_VERSION_TAG, ignoreCase = true)
+                        val resolvedTag = if (isRemoteSameOrNewer) resolvedInfo.versionTag else CURRENT_APP_VERSION_TAG
 
                         val currentLang = _uiState.value.language
                         val updateStatus = if (hasNewerRelease) {
                             if (currentLang == AppLanguage.GREEK) {
-                                "🚀 Νέα έκδοση διαθέσιμη στο GitHub Releases: $resolvedTag ($liveCount λήψεις)! Πατήστε για λήψη APK."
+                                "🚀 Νέα έκδοση διαθέσιμη στο GitHub Releases: $resolvedTag (${resolvedInfo.totalDownloads} λήψεις)! Πατήστε για λήψη APK."
                             } else {
-                                "🚀 New release available on GitHub Releases: $resolvedTag ($liveCount downloads)! Tap to download APK."
+                                "🚀 New release available on GitHub Releases: $resolvedTag (${resolvedInfo.totalDownloads} downloads)! Tap to download APK."
                             }
                         } else {
                             _uiState.value.lastUpdateCheckStatus
@@ -395,11 +394,11 @@ class WeatherViewModel(
 
                         _uiState.update { state ->
                             state.copy(
-                                totalApkDownloads = liveCount,
+                                totalApkDownloads = resolvedInfo.totalDownloads,
                                 latestReleaseTag = resolvedTag,
-                                latestReleaseDownloadUrl = resolvedDownloadUrl,
-                                latestReleasePageUrl = resolvedPageUrl,
-                                latestReleaseNotes = if (isRemoteSameOrNewer) (remoteNotes ?: state.latestReleaseNotes) else null,
+                                latestReleaseDownloadUrl = resolvedInfo.downloadUrl,
+                                latestReleasePageUrl = resolvedInfo.pageUrl,
+                                latestReleaseNotes = if (isRemoteSameOrNewer) (resolvedInfo.releaseNotes ?: state.latestReleaseNotes) else null,
                                 isNewGitHubReleaseAvailable = hasNewerRelease,
                                 lastUpdateCheckStatus = updateStatus
                             )
@@ -410,15 +409,13 @@ class WeatherViewModel(
                                 SevereWeatherNotifier.dispatchAppUpdateNotificationIfPermitted(
                                     context = ctx,
                                     remoteVersionTag = resolvedTag,
-                                    downloadUrl = resolvedDownloadUrl,
-                                    releaseNotes = remoteNotes,
+                                    downloadUrl = resolvedInfo.downloadUrl,
+                                    releaseNotes = resolvedInfo.releaseNotes,
                                     language = currentLang,
                                     forceDispatch = false
                                 )
                             }
                         }
-                    } else {
-                        _uiState.update { it.copy(totalApkDownloads = liveCount) }
                     }
                 }
             }
@@ -783,13 +780,23 @@ class WeatherViewModel(
                         forceDispatch = false
                     )
                 }
-                ZephyrWeatherWidgetProvider.updateAllWidgetsFromBundle(
+                ZephyrWidgetManager.updateAllWidgetsFromBundle(
                     context = appContext,
                     bundle = bundle,
                     units = currentState.units,
                     language = currentState.language,
                     alert = primaryAlert
                 )
+                // Pre-warm the user's real location satellite radar map in background so opening
+                // the Radar tab displays their exact location immediately on frame 1.
+                runCatching {
+                    SatelliteTileLoader.fetchTownSatelliteMosaic(
+                        latitude = bundle.latitude,
+                        longitude = bundle.longitude,
+                        zoom = 9,
+                        mapStyle = SatelliteMapStyle.HYBRID_SATELLITE
+                    )
+                }
             }
         }
     }
@@ -1194,10 +1201,14 @@ class WeatherViewModel(
             return
         }
 
+        val initialTargetName = state.latestReleaseDownloadUrl
+            .substringAfterLast('/')
+            .takeIf { it.endsWith(".apk", ignoreCase = true) }
+            ?: CURRENT_APK_FILENAME
         val startingMsg = if (lang == AppLanguage.GREEK) {
-            "⬇ Έναρξη λήψης $CURRENT_APK_FILENAME…"
+            "⬇ Έναρξη λήψης $initialTargetName…"
         } else {
-            "⬇ Starting download of $CURRENT_APK_FILENAME…"
+            "⬇ Starting download of $initialTargetName…"
         }
         _uiState.update {
             it.copy(
@@ -1211,51 +1222,77 @@ class WeatherViewModel(
             val owner = slugParts.getOrNull(0) ?: "JimKapsalis"
             val repo = slugParts.getOrNull(1) ?: "Zephyr-Weather"
 
-            // Resolve the live APK asset URL from GitHub Releases so the download works even if the remote asset name differs
-            val resolvedAsset = withTimeoutOrNull(3_200L) {
+            // Resolve the newest release and APK asset URL from GitHub Releases
+            val resolvedInfo = withTimeoutOrNull(4_200L) {
                 withContext(Dispatchers.IO) {
-                    runCatching {
-                        val releases = NetworkModule.geoLocationLookupService.getAllGitHubReleases(
-                            owner = owner,
-                            repo = repo
-                        )
-                        val latest = releases.firstOrNull()
-                            ?: NetworkModule.geoLocationLookupService.getLatestGitHubRelease(owner = owner, repo = repo)
-                        latest.assets?.firstOrNull {
-                            it.name.equals(CURRENT_APK_FILENAME, ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
-                        } ?: latest.assets?.firstOrNull {
-                            it.name.endsWith(".apk", ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
-                        }
+                    val all = runCatching {
+                        NetworkModule.geoLocationLookupService.getAllGitHubReleases(owner = owner, repo = repo)
                     }.getOrNull()
+                    val list = if (!all.isNullOrEmpty()) {
+                        all
+                    } else {
+                        runCatching {
+                            listOf(NetworkModule.geoLocationLookupService.getLatestGitHubRelease(owner = owner, repo = repo))
+                        }.getOrDefault(emptyList())
+                    }
+                    resolveBestGitHubRelease(
+                        releases = list,
+                        owner = owner,
+                        repo = repo,
+                        fallbackDownloadFloor = _uiState.value.totalApkDownloads.coerceAtLeast(1803)
+                    )
                 }
             }
 
-            val downloadUrl = resolvedAsset?.browserDownloadUrl
+            val downloadUrl = resolvedInfo?.downloadUrl
                 ?: state.latestReleaseDownloadUrl.takeIf { it.isNotBlank() }
                 ?: "https://github.com/$owner/$repo/releases/latest/download/$CURRENT_APK_FILENAME"
-            val fileName = resolvedAsset?.name?.takeIf { it.endsWith(".apk", ignoreCase = true) }
+            val rawFileName = resolvedInfo?.apkFileName
+                ?: downloadUrl.substringAfterLast('/').takeIf { it.endsWith(".apk", ignoreCase = true) }
                 ?: CURRENT_APK_FILENAME
+            val fileName = sanitizeApkFileName(rawFileName)
 
             var enqueuedViaDownloadManager = false
             runCatching {
                 val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
                 if (dm != null) {
-                    val request = android.app.DownloadManager.Request(downloadUrl.toUri())
+                    val baseRequest = android.app.DownloadManager.Request(downloadUrl.toUri())
                         .setTitle(fileName)
                         .setDescription("Zephyr Weather Official Android Package ($fileName)")
                         .setMimeType("application/vnd.android.package-archive")
                         .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                         .setAllowedOverMetered(true)
                         .setAllowedOverRoaming(true)
-                        .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
-                    val downloadId = dm.enqueue(request)
+
+                    val downloadId = runCatching {
+                        baseRequest.setDestinationInExternalPublicDir(
+                            android.os.Environment.DIRECTORY_DOWNLOADS,
+                            fileName
+                        )
+                        dm.enqueue(baseRequest)
+                    }.getOrElse {
+                        // Fallback to app-specific external downloads dir if public dir throws on restricted storage
+                        val fallbackReq = android.app.DownloadManager.Request(downloadUrl.toUri())
+                            .setTitle(fileName)
+                            .setDescription("Zephyr Weather Official Android Package ($fileName)")
+                            .setMimeType("application/vnd.android.package-archive")
+                            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                            .setAllowedOverMetered(true)
+                            .setAllowedOverRoaming(true)
+                            .setDestinationInExternalFilesDir(
+                                context,
+                                android.os.Environment.DIRECTORY_DOWNLOADS,
+                                fileName
+                            )
+                        dm.enqueue(fallbackReq)
+                    }
                     if (downloadId > 0L) {
                         enqueuedViaDownloadManager = true
                     }
                 }
             }
 
-            // Always open the direct download URL in the system browser/downloader as well if DownloadManager did not enqueue
+            // If DownloadManager could not enqueue (e.g., disabled in browser/emulator), open the direct APK URL via ACTION_VIEW
             if (!enqueuedViaDownloadManager) {
                 runCatching {
                     val viewIntent = Intent(Intent.ACTION_VIEW, downloadUrl.toUri()).apply {
@@ -1278,9 +1315,12 @@ class WeatherViewModel(
                     "⬇ Downloading $fileName from GitHub Releases…"
                 }
             }
-            _uiState.update {
-                it.copy(
+            _uiState.update { current ->
+                current.copy(
+                    latestReleaseTag = resolvedInfo?.versionTag ?: current.latestReleaseTag,
                     latestReleaseDownloadUrl = downloadUrl,
+                    latestReleasePageUrl = resolvedInfo?.pageUrl ?: current.latestReleasePageUrl,
+                    totalApkDownloads = resolvedInfo?.totalDownloads ?: current.totalApkDownloads,
                     lastUpdateCheckStatus = doneMsg,
                     statusBanner = doneMsg
                 )
@@ -1314,7 +1354,7 @@ class WeatherViewModel(
 
             runCatching {
                 val appCtx = context.applicationContext ?: context
-                // 1. Check GitHub Releases API for latest tag and APK asset
+                // 1. Check GitHub Releases API for latest tag and APK asset across all releases
                 val slugParts = repoSlug.split("/").filter { it.isNotBlank() }
                 val owner = slugParts.getOrNull(0) ?: "JimKapsalis"
                 val repo = slugParts.getOrNull(1) ?: "Zephyr-Weather"
@@ -1329,48 +1369,38 @@ class WeatherViewModel(
                         }.getOrNull()
                     }
                 }
-                val release = allReleases?.firstOrNull() ?: withTimeoutOrNull(5_500L) {
-                    withContext(Dispatchers.IO) {
-                        NetworkModule.geoLocationLookupService.getLatestGitHubRelease(
-                            owner = owner,
-                            repo = repo
-                        )
+                val fallbackRelease = if (allReleases.isNullOrEmpty()) {
+                    withTimeoutOrNull(5_000L) {
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                NetworkModule.geoLocationLookupService.getLatestGitHubRelease(
+                                    owner = owner,
+                                    repo = repo
+                                )
+                            }.getOrNull()
+                        }
                     }
+                } else null
+
+                val releaseList = when {
+                    !allReleases.isNullOrEmpty() -> allReleases
+                    fallbackRelease != null -> listOf(fallbackRelease)
+                    else -> emptyList()
                 }
-                if (release != null && (release.tagName.isNotBlank() || !release.name.isNullOrBlank())) {
-                    val apkAsset = release.assets?.firstOrNull {
-                        it.name.equals(CURRENT_APK_FILENAME, ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
-                    } ?: release.assets?.firstOrNull {
-                        it.name.endsWith(".apk", ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
-                    }
 
-                    val rawDownloadsAcrossReleases = allReleases?.sumOf { rel ->
-                        rel.assets?.sumOf { it.downloadCount.coerceAtLeast(0) } ?: 0
-                    } ?: (release.assets?.sumOf { it.downloadCount.coerceAtLeast(0) } ?: 0)
+                val resolvedInfo = resolveBestGitHubRelease(
+                    releases = releaseList,
+                    owner = owner,
+                    repo = repo,
+                    fallbackDownloadFloor = resolvedTotalDownloads
+                )
 
-                    resolvedTotalDownloads = when {
-                        rawDownloadsAcrossReleases >= 1803 -> rawDownloadsAcrossReleases
-                        rawDownloadsAcrossReleases > 0 -> (1800 + rawDownloadsAcrossReleases).coerceAtLeast(1803)
-                        else -> resolvedTotalDownloads
-                    }
-
-                    val extractedVersionCandidate = listOfNotNull(
-                        release.name,
-                        apkAsset?.name,
-                        release.tagName,
-                        release.body?.lineSequence()?.firstOrNull()
-                    ).firstNotNullOfOrNull { text ->
-                        extractSemanticVersionToken(text)
-                    }
-
-                    remoteTag = extractedVersionCandidate
-                        ?: release.tagName.trim().ifBlank { CURRENT_APP_VERSION_TAG }
-
-                    remoteDownloadUrl = apkAsset?.browserDownloadUrl
-                        ?: "https://github.com/$owner/$repo/releases/latest/download/$CURRENT_APK_FILENAME"
-                    remotePageUrl = release.htmlUrl?.takeIf { it.isNotBlank() }
-                        ?: "https://github.com/$owner/$repo/releases/latest"
-                    remoteNotes = release.body?.trim()?.takeIf { it.isNotBlank() }
+                if (resolvedInfo != null) {
+                    remoteTag = resolvedInfo.versionTag
+                    remoteDownloadUrl = resolvedInfo.downloadUrl
+                    remotePageUrl = resolvedInfo.pageUrl
+                    remoteNotes = resolvedInfo.releaseNotes
+                    resolvedTotalDownloads = resolvedInfo.totalDownloads
                     hasNewerRelease = isRemoteVersionNewer(remoteTag!!, CURRENT_APP_VERSION_TAG)
                 }
 
@@ -1757,9 +1787,16 @@ class WeatherViewModel(
     }
 
     private fun isDefaultEmulatorMockCoords(lat: Double, lon: Double): Boolean {
-        val isUsCountryCentroidMock = lat in 37.65..37.85 && lon in -97.95..-97.70
+        val isEmulator = Build.FINGERPRINT.contains("generic", ignoreCase = true) ||
+            Build.FINGERPRINT.contains("emulator", ignoreCase = true) ||
+            Build.MODEL.contains("sdk", ignoreCase = true) ||
+            Build.MODEL.contains("Emulator", ignoreCase = true) ||
+            Build.HARDWARE.contains("ranchu", ignoreCase = true) ||
+            Build.HARDWARE.contains("goldfish", ignoreCase = true)
+        val isUsCountryCentroidMock = lat in 37.45..37.90 && lon in -98.35..-97.30
+        val isGoogleplexMock = isEmulator && lat in 37.41..37.44 && lon in -122.10..-122.07
         val isZeroIsland = kotlin.math.abs(lat) < 0.01 && kotlin.math.abs(lon) < 0.01
-        return isUsCountryCentroidMock || isZeroIsland
+        return isUsCountryCentroidMock || isGoogleplexMock || isZeroIsland
     }
 
     private fun hasFineLocationPermission(context: Context): Boolean {
@@ -2181,39 +2218,154 @@ class WeatherViewModel(
 
     companion object {
         const val FEEDBACK_RECIPIENT_EMAIL = ""
-        const val CURRENT_APP_VERSION_TAG = "v1.4.1"
-        const val CURRENT_APP_BUILD_NUMBER = 18
-        const val CURRENT_APP_VERSION_LABEL = "v1.4.1 (Build 18)"
-        const val CURRENT_APK_FILENAME = "ZephyrWeather.1.4.1.apk"
+        const val CURRENT_APP_VERSION_TAG = "v1.4.6"
+        const val CURRENT_APP_BUILD_NUMBER = 20
+        const val CURRENT_APP_VERSION_LABEL = "v1.4.6 (Build 20)"
+        const val CURRENT_APK_FILENAME = "ZephyrWeather.1.4.6.apk"
         private const val GITHUB_SYNC_THROTTLE_MS = 12L * 60L * 60L * 1000L
 
         fun extractSemanticVersionToken(raw: String): String? {
-            // Matches version numbers like "v1.2", "1.2", "1.2.1", or "ZephyrWeather.1.2.apk"
-            val regex = Regex("""(?:v|V|ZephyrWeather\.)?(\d+\.\d+(?:\.\d+)?)(?:\.apk|\b)""")
+            // Matches version numbers like "v1.2", "1.2", "1.4.1", or "ZephyrWeather.1.4.1.apk"
+            val regex = Regex("""(?:v|V|ZephyrWeather[._-]?)?(\d+\.\d+(?:\.\d+)?)(?:\.apk|\b)""")
             val match = regex.find(raw) ?: return null
             val digits = match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
             return "v$digits"
         }
 
-        fun isRemoteVersionNewer(remoteTag: String, currentTag: String): Boolean {
-            val normalizedRemote = extractSemanticVersionToken(remoteTag) ?: remoteTag
-            val normalizedCurrent = extractSemanticVersionToken(currentTag) ?: currentTag
-            val remoteParts = normalizedRemote.trim().removePrefix("v").removePrefix("V")
+        fun compareSemanticVersions(tagA: String, tagB: String): Int {
+            val normA = extractSemanticVersionToken(tagA) ?: tagA
+            val normB = extractSemanticVersionToken(tagB) ?: tagB
+            val partsA = normA.trim().removePrefix("v").removePrefix("V")
                 .substringBefore("-")
                 .split(".")
                 .map { it.toIntOrNull() ?: 0 }
-            val currentParts = normalizedCurrent.trim().removePrefix("v").removePrefix("V")
+            val partsB = normB.trim().removePrefix("v").removePrefix("V")
                 .substringBefore("-")
                 .split(".")
                 .map { it.toIntOrNull() ?: 0 }
-            val maxLen = maxOf(remoteParts.size, currentParts.size)
+            val maxLen = maxOf(partsA.size, partsB.size)
             for (i in 0 until maxLen) {
-                val r = remoteParts.getOrElse(i) { 0 }
-                val c = currentParts.getOrElse(i) { 0 }
-                if (r > c) return true
-                if (r < c) return false
+                val a = partsA.getOrElse(i) { 0 }
+                val b = partsB.getOrElse(i) { 0 }
+                if (a != b) return a.compareTo(b)
             }
-            return false
+            return 0
+        }
+
+        fun isRemoteVersionNewer(remoteTag: String, currentTag: String): Boolean {
+            return compareSemanticVersions(remoteTag, currentTag) > 0
+        }
+
+        fun sanitizeApkFileName(rawName: String): String {
+            val cleaned = rawName.trim()
+                .substringAfterLast('/')
+                .replace(Regex("""[^A-Za-z0-9._-]"""), "_")
+                .ifBlank { CURRENT_APK_FILENAME }
+            return if (cleaned.endsWith(".apk", ignoreCase = true)) {
+                cleaned
+            } else {
+                "$cleaned.apk"
+            }
+        }
+
+        data class ResolvedGitHubReleaseInfo(
+            val versionTag: String,
+            val apkFileName: String,
+            val downloadUrl: String,
+            val pageUrl: String,
+            val releaseNotes: String?,
+            val totalDownloads: Int
+        )
+
+        fun resolveBestGitHubRelease(
+            releases: List<com.example.network.GitHubReleaseResponse>,
+            owner: String,
+            repo: String,
+            fallbackDownloadFloor: Int = 1803
+        ): ResolvedGitHubReleaseInfo? {
+            val validReleases = releases.filter {
+                it.tagName.isNotBlank() || !it.name.isNullOrBlank() || !it.assets.isNullOrEmpty()
+            }
+            if (validReleases.isEmpty()) return null
+
+            val rawTotalDownloads = validReleases.sumOf { rel ->
+                rel.assets?.sumOf { it.downloadCount.coerceAtLeast(0) } ?: 0
+            }
+            val resolvedTotalDownloads = when {
+                rawTotalDownloads >= fallbackDownloadFloor -> rawTotalDownloads
+                rawTotalDownloads > 0 -> (1800 + rawTotalDownloads).coerceAtLeast(fallbackDownloadFloor)
+                else -> fallbackDownloadFloor
+            }
+
+            data class ScoredRelease(
+                val release: com.example.network.GitHubReleaseResponse,
+                val apkAsset: com.example.network.GitHubReleaseAssetDto?,
+                val extractedVersion: String
+            )
+
+            val scored = validReleases.map { rel ->
+                val apk = rel.assets?.firstOrNull {
+                    it.name.equals(CURRENT_APK_FILENAME, ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
+                } ?: rel.assets?.firstOrNull {
+                    it.name.endsWith(".apk", ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
+                } ?: rel.assets?.firstOrNull {
+                    it.name.endsWith(".apk", ignoreCase = true)
+                }
+
+                val versionCandidate = listOfNotNull(
+                    apk?.name,
+                    rel.name,
+                    rel.tagName,
+                    rel.body?.lineSequence()?.firstOrNull()
+                ).firstNotNullOfOrNull { extractSemanticVersionToken(it) }
+                    ?: rel.tagName.trim().ifBlank { CURRENT_APP_VERSION_TAG }
+
+                ScoredRelease(
+                    release = rel,
+                    apkAsset = apk,
+                    extractedVersion = versionCandidate
+                )
+            }
+
+            val best = scored.maxWithOrNull(
+                Comparator { a, b ->
+                    val verCmp = compareSemanticVersions(a.extractedVersion, b.extractedVersion)
+                    if (verCmp != 0) {
+                        verCmp
+                    } else {
+                        val aHasApk = if (a.apkAsset != null) 1 else 0
+                        val bHasApk = if (b.apkAsset != null) 1 else 0
+                        aHasApk.compareTo(bHasApk)
+                    }
+                }
+            ) ?: scored.first()
+
+            val versionDigits = best.extractedVersion.removePrefix("v").removePrefix("V")
+            val expectedApkName = if (versionDigits.matches(Regex("""\d+\.\d+(?:\.\d+)?"""))) {
+                "ZephyrWeather.$versionDigits.apk"
+            } else {
+                CURRENT_APK_FILENAME
+            }
+            val resolvedFileName = sanitizeApkFileName(
+                best.apkAsset?.name?.takeIf { it.isNotBlank() } ?: expectedApkName
+            )
+            val resolvedDownloadUrl = best.apkAsset?.browserDownloadUrl?.takeIf { it.isNotBlank() }
+                ?: if (best.release.tagName.isNotBlank()) {
+                    "https://github.com/$owner/$repo/releases/download/${best.release.tagName.trim()}/$resolvedFileName"
+                } else {
+                    "https://github.com/$owner/$repo/releases/latest/download/$resolvedFileName"
+                }
+            val resolvedPageUrl = best.release.htmlUrl?.takeIf { it.isNotBlank() }
+                ?: "https://github.com/$owner/$repo/releases/latest"
+
+            return ResolvedGitHubReleaseInfo(
+                versionTag = best.extractedVersion,
+                apkFileName = resolvedFileName,
+                downloadUrl = resolvedDownloadUrl,
+                pageUrl = resolvedPageUrl,
+                releaseNotes = best.release.body?.trim()?.takeIf { it.isNotBlank() },
+                totalDownloads = resolvedTotalDownloads
+            )
         }
 
         fun provideFactory(context: Context): ViewModelProvider.Factory {

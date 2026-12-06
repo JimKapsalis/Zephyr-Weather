@@ -30,69 +30,56 @@
             </intent-filter>
         </activity>
 
-        <!-- Widget 1: 4x3 Clock, Hourly & Daily Weather Widget -->
+        <!-- Widget 1: 2x2 Zephyr Glance Liquid Glass Tile -->
         <receiver
-            android:name=".widget.ZephyrWeatherWidgetProvider"
+            android:name=".widget.ZephyrGlanceWidgetProvider"
             android:exported="true"
-            android:label="@string/widget_master_label">
+            android:label="@string/widget_glance_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/zephyr_weather_widget_info" />
+                android:resource="@xml/widget_info_liquid_glance" />
         </receiver>
 
-        <!-- Widget 2: 4x2 Clock & 5-Hour Forecast Strip Widget -->
+        <!-- Widget 2: 4x2 Zephyr Chrono Clock & 5-Hour Strip -->
         <receiver
-            android:name=".widget.ZephyrHourlyClockWidgetProvider"
+            android:name=".widget.ZephyrChronoWidgetProvider"
             android:exported="true"
-            android:label="@string/widget_hourly_label">
+            android:label="@string/widget_chrono_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/zephyr_hourly_clock_widget_info" />
+                android:resource="@xml/widget_info_liquid_chrono" />
         </receiver>
 
-        <!-- Widget 3: 4x2 5-Day Weather Outlook Widget -->
+        <!-- Widget 3: 4x2 Zephyr Horizon 5-Day Outlook -->
         <receiver
-            android:name=".widget.ZephyrDailyForecastWidgetProvider"
+            android:name=".widget.ZephyrHorizonWidgetProvider"
             android:exported="true"
-            android:label="@string/widget_daily_label">
+            android:label="@string/widget_horizon_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/zephyr_daily_outlook_widget_info" />
+                android:resource="@xml/widget_info_liquid_horizon" />
         </receiver>
 
-        <!-- Widget 4: 2x2 Frosted Glass Time Widget -->
+        <!-- Widget 4: 4x3 Zephyr Command All-in-One Forecast -->
         <receiver
-            android:name=".widget.ZephyrGlassTimeWidgetProvider"
+            android:name=".widget.ZephyrCommandWidgetProvider"
             android:exported="true"
-            android:label="@string/widget_glass_time_label">
+            android:label="@string/widget_command_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/zephyr_glass_time_widget_info" />
-        </receiver>
-
-        <!-- Widget 5: 2x2 Frosted Glass Weather Widget -->
-        <receiver
-            android:name=".widget.ZephyrGlassWeatherWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_glass_weather_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/zephyr_glass_weather_widget_info" />
+                android:resource="@xml/widget_info_liquid_command" />
         </receiver>
 
         <!-- Background Weather Sync & Severe Weather Notification JobService -->

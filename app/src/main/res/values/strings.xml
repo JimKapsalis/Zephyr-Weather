@@ -1,15 +1,13 @@
 <resources>
     <string name="app_name">Zephyr Weather</string>
-    <string name="widget_master_label">Full Forecast &amp; Clock</string>
-    <string name="widget_master_desc">Live clock with current conditions, hourly strip, and 4-day forecast</string>
-    <string name="widget_hourly_label">Hourly Forecast &amp; Clock</string>
-    <string name="widget_hourly_desc">Live clock with current temperature and next 5 hours</string>
-    <string name="widget_daily_label">5-Day Forecast</string>
-    <string name="widget_daily_desc">Current weather and 5-day high and low forecast</string>
-    <string name="widget_glass_time_label">Glass Clock</string>
-    <string name="widget_glass_time_desc">Compact frosted-glass digital clock with date and daily progress</string>
-    <string name="widget_glass_weather_label">Glass Weather</string>
-    <string name="widget_glass_weather_desc">Compact frosted-glass weather tile with temperature, AQI, and wind</string>
+    <string name="widget_glance_label">Zephyr Glance (2×2)</string>
+    <string name="widget_glance_desc">Weather-reactive liquid glass tile with live temp, condition, high/low, and rain chance</string>
+    <string name="widget_chrono_label">Zephyr Chrono (4×2)</string>
+    <string name="widget_chrono_desc">Live clock paired with current weather and a 5-hour liquid glass forecast strip</string>
+    <string name="widget_horizon_label">Zephyr Horizon (4×2)</string>
+    <string name="widget_horizon_desc">Live temperature, sunrise/sunset, US AQI chip, and 5-day liquid glass outlook</string>
+    <string name="widget_command_label">Zephyr Command (4×3)</string>
+    <string name="widget_command_desc">Flagship liquid glass dashboard with clock, feels-like, wind, humidity, AQI, hourly &amp; 4-day forecast</string>
     <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
     <string name="admob_banner_unit_id">ca-app-pub-3940256099942544/6300978111</string>
 </resources>
