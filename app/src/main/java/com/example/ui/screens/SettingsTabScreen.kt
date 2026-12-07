@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -35,11 +37,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,10 +105,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.4.6 (Build 20)",
+    appVersionLabel: String = "v1.4.7 (Build 21)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.4.6",
+    latestReleaseTag: String = "v1.4.7",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
@@ -109,10 +116,24 @@ fun SettingsTabScreen(
     onOpenGitHubReleaseDownload: (directApk: Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
     onSendFeedbackEmail: (category: String, rating: Int, message: String) -> Unit = { _, _, _ -> },
+    onScrollingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val isGreek = language == AppLanguage.GREEK
+    val listState = rememberLazyListState()
+    val latestOnScrollingChanged by rememberUpdatedState(onScrollingChanged)
+
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling ->
+                latestOnScrollingChanged(scrolling)
+            }
+    }
+    DisposableEffect(Unit) {
+        onDispose { latestOnScrollingChanged(false) }
+    }
 
     var hasNotificationPermission by remember(isNotificationPermissionGranted) {
         mutableStateOf(
@@ -143,6 +164,7 @@ fun SettingsTabScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = modifier
             .fillMaxSize()
             .testTag("settings_tab_list"),
@@ -150,7 +172,7 @@ fun SettingsTabScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         // Intro Summary Text
-        item {
+        item(key = "settings_intro", contentType = "intro") {
             Text(
                 text = if (isGreek) {
                     "Ενημερώσεις εφαρμογής, γλώσσα (EN / ΕΛ), μονάδες θερμοκρασίας (°C / °F) και μοντέλα πρόγνωσης."
@@ -164,7 +186,7 @@ fun SettingsTabScreen(
         }
 
         // Section 1: App Language / Γλώσσα
-        item {
+        item(key = "settings_language", contentType = "language") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingSectionHeader(
                     icon = WeatherIcons.Public,
@@ -244,7 +266,7 @@ fun SettingsTabScreen(
         }
 
         // Section 2: Automatic GPS Location
-        item {
+        item(key = "settings_gps", contentType = "gps") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingSectionHeader(
                     icon = WeatherIcons.MyLocation,
@@ -371,7 +393,7 @@ fun SettingsTabScreen(
         }
 
         // Section 3: Measurement Units (°C / °F)
-        item {
+        item(key = "settings_units", contentType = "units") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingSectionHeader(
                     icon = WeatherIcons.Speed,
@@ -450,91 +472,93 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 4: Weather Forecast Models (Full-width stack matching v1.3.5 screenshots)
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SettingSectionHeader(
-                    icon = WeatherIcons.CompassCalibration,
-                    title = if (isGreek) "Μετεωρολογικά Μοντέλα Πρόγνωσης" else "Weather Forecast Models",
-                    subtitle = if (isGreek) "Επιλέξτε από τα 5 κορυφαία παγκόσμια & ευρωπαϊκά μετεωρολογικά μοντέλα" else "Choose from the top 5 global & European meteorological models"
-                )
+        // Section 4: Weather Forecast Models (lazily composed per provider for smooth scrolling)
+        item(key = "settings_providers_header", contentType = "section_header") {
+            SettingSectionHeader(
+                icon = WeatherIcons.CompassCalibration,
+                title = if (isGreek) "Μετεωρολογικά Μοντέλα Πρόγνωσης" else "Weather Forecast Models",
+                subtitle = if (isGreek) "Επιλέξτε από τα 5 κορυφαία παγκόσμια & ευρωπαϊκά μετεωρολογικά μοντέλα" else "Choose from the top 5 global & European meteorological models"
+            )
+        }
 
-                WeatherProvider.entries.forEach { provider ->
-                    val isSelected = provider == selectedProvider
-                    ZephyrGlassCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
-                            .clickable { onSelectProvider(provider) }
-                            .testTag("provider_card_${provider.id}"),
-                        cornerRadius = 24.dp,
-                        accentColor = if (isSelected) CyanZephyr else null,
-                        elevated = isSelected,
-                        borderWidth = if (isSelected) 1.4.dp else 1.dp
+        items(
+            items = WeatherProvider.entries,
+            key = { provider -> "settings_provider_${provider.id}" },
+            contentType = { "provider_card" }
+        ) { provider ->
+            val isSelected = provider == selectedProvider
+            ZephyrGlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable { onSelectProvider(provider) }
+                    .testTag("provider_card_${provider.id}"),
+                cornerRadius = 24.dp,
+                accentColor = if (isSelected) CyanZephyr else null,
+                elevated = isSelected,
+                borderWidth = if (isSelected) 1.4.dp else 1.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            Text(
+                                text = provider.displayName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) CyanGlow else Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isSelected) CyanZephyr.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.08f)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = provider.displayName,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) CyanGlow else Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = if (isSelected) CyanZephyr.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.08f)
-                                    ) {
-                                        Text(
-                                            text = provider.resolutionBadge,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isSelected) CyanGlow else Color.White.copy(alpha = 0.72f),
-                                            maxLines = 1,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
                                 Text(
-                                    text = provider.localizedSubtitle(language),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.75f),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = provider.resolutionBadge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isSelected) CyanGlow else Color.White.copy(alpha = 0.72f),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
+                        }
+                        Text(
+                            text = provider.localizedSubtitle(language),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.75f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
-                            Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
 
-                            Surface(
-                                shape = CircleShape,
-                                color = if (isSelected) CyanZephyr else Color.White.copy(alpha = 0.08f),
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                if (isSelected) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = WeatherIcons.Check,
-                                            contentDescription = null,
-                                            tint = Color(0xFF071526),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isSelected) CyanZephyr else Color.White.copy(alpha = 0.08f),
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        if (isSelected) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = WeatherIcons.Check,
+                                    contentDescription = null,
+                                    tint = Color(0xFF071526),
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
@@ -543,7 +567,7 @@ fun SettingsTabScreen(
         }
 
         // Section 5: Auto-Refresh & Battery Optimization
-        item {
+        item(key = "settings_refresh", contentType = "refresh") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingSectionHeader(
                     icon = WeatherIcons.Refresh,
@@ -638,7 +662,7 @@ fun SettingsTabScreen(
         }
 
         // Section 6: Meteorological Alerts (EMY & Rain)
-        item {
+        item(key = "settings_alerts", contentType = "alerts") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingSectionHeader(
                     icon = WeatherIcons.NotificationsActive,
@@ -758,7 +782,7 @@ fun SettingsTabScreen(
         }
 
         // Section 6b: Home Screen Widgets Studio (4 Brand-New Liquid Glass Widgets)
-        item {
+        item(key = "settings_widget_studio", contentType = "widget_studio") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingSectionHeader(
                     icon = WeatherIcons.AutoAwesome,
@@ -774,18 +798,20 @@ fun SettingsTabScreen(
         }
 
         // Section 7: App Feedback & Support (matching Screenshot 3)
-        item {
+        item(key = "settings_feedback", contentType = "feedback") {
             var selectedCategory by remember { mutableStateOf("General") }
             var rating by remember { mutableIntStateOf(5) }
             var feedbackMessage by remember { mutableStateOf("") }
             var feedbackSentConfirmation by remember { mutableStateOf(false) }
 
-            val categories = listOf(
-                "General" to (if (isGreek) "Γενικά" else "General"),
-                "Bug Report" to (if (isGreek) "Σφάλμα" else "Bug Report"),
-                "Weather Accuracy" to (if (isGreek) "Ακρίβεια..." else "Weather ..."),
-                "Feature Request" to (if (isGreek) "Πρόταση..." else "Feature ...")
-            )
+            val categories = remember(isGreek) {
+                listOf(
+                    "General" to (if (isGreek) "Γενικά" else "General"),
+                    "Bug Report" to (if (isGreek) "Σφάλμα" else "Bug Report"),
+                    "Weather Accuracy" to (if (isGreek) "Ακρίβεια..." else "Weather ..."),
+                    "Feature Request" to (if (isGreek) "Πρόταση..." else "Feature ...")
+                )
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingSectionHeader(
@@ -998,19 +1024,21 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.4.6 Build 20)
-        item {
+        // Section 8: GitHub Releases App Updater (v1.4.7 Build 21)
+        item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
-            val defaultChangelog = if (isGreek) {
-                "## 🌤️ Zephyr Weather v1.4.6 (Build 20) — Επίσημη Έκδοση\n" +
-                    "• 4 Ολοκαίνουργια Liquid Glass Widgets (Από το Μηδέν): Αφαιρέθηκαν όλα τα παλιά widgets και δημιουργήθηκαν τα Zephyr Glance (2×2), Zephyr Chrono (4×2), Zephyr Horizon (4×2) και Zephyr Command (4×3) με δυναμικά φόντα ανάλογα με τον καιρό (Αίθριος, Δύση, Βροχή, Νύχτα) και νέο Liquid Glass Widget Studio στις Ρυθμίσεις.\n" +
-                    "• Άμεση Τοποθεσία στο Ραντάρ (Χωρίς Flash ΗΠΑ/Άλλης Πόλης): Αφαιρέθηκε η στατική προεπισκόπηση χάρτη, προστέθηκε προ-φόρτωση χάρτη για την πραγματική σας τοποθεσία και βελτιώθηκε το φιλτράρισμα mock GPS.\n" +
-                    "• Αξιόπιστη Ενημέρωση GitHub Releases: Άμεση λήψη του ZephyrWeather.1.4.6.apk με αυτόματη ανίχνευση νεότερης έκδοσης."
-            } else {
-                "## 🌤️ Zephyr Weather v1.4.6 (Build 20) — Official Release\n" +
-                    "• 4 Brand-New Weather-Reactive Liquid Glass Widgets: Replaced all legacy widgets from scratch with Zephyr Glance (2×2), Zephyr Chrono (4×2), Zephyr Horizon (4×2), and Zephyr Command (4×3), featuring dynamic sky-reactive glass backgrounds (Clear, Sunset, Rain, Night) and a new visual Widget Studio in Settings.\n" +
-                    "• Instant Real-Location Weather Radar Fix: Removed the generic fallback map flash, added instant LRU cache reads + background tile pre-warming for your exact city, and tightened emulator mock US GPS filtering.\n" +
-                    "• Hardened GitHub Releases App Updater: Delivers ZephyrWeather.1.4.6.apk reliably via DownloadManager with automatic fallback."
+            val defaultChangelog = remember(isGreek) {
+                if (isGreek) {
+                    "## 🌤️ Zephyr Weather v1.4.7 (Build 21) — Επίσημη Έκδοση\n" +
+                        "• Εξάλειψη Lag Κύλισης (60/120fps): Αυτόματη παύση εφέ βροχής/εικονιδίων κατά το scroll, σταδιακή φόρτωση της πρόγνωσης 10 ημερών ανά ημέρα, ελαφριά εικονίδια λιστών και @Immutable μοντέλα για απόλυτα ομαλή κύλιση σε όλες τις καρτέλες.\n" +
+                        "• 4 Ολοκαίνουργια Liquid Glass Widgets: Zephyr Glance (2×2), Zephyr Chrono (4×2), Zephyr Horizon (4×2) και Zephyr Command (4×3) με δυναμικά φόντα ανάλογα με τον καιρό και νέο Liquid Glass Widget Studio στις Ρυθμίσεις.\n" +
+                        "• Άμεση Τοποθεσία στο Ραντάρ (Χωρίς Flash ΗΠΑ): Αφαιρέθηκε η στατική προεπισκόπηση χάρτη, προστέθηκε προ-φόρτωση χάρτη για την πραγματική σας τοποθεσία και βελτιώθηκε το φιλτράρισμα mock GPS."
+                } else {
+                    "## 🌤️ Zephyr Weather v1.4.7 (Build 21) — Official Release\n" +
+                        "• Zero-Lag 60/120fps Scrolling Engine: Automatically pauses background particle and hero icon animations during active scrolling, lazily loads the 10-Day Forecast one day at a time, switches list icons to a zero-Canvas static fast path, and annotates weather models @Immutable.\n" +
+                        "• 4 Brand-New Weather-Reactive Liquid Glass Widgets: Zephyr Glance (2×2), Zephyr Chrono (4×2), Zephyr Horizon (4×2), and Zephyr Command (4×3) with sky-reactive glass themes and a visual Widget Studio in Settings.\n" +
+                        "• Instant Real-Location Weather Radar Fix: Eliminated the generic/USA map flash with synchronous LRU cache reads, background tile pre-warming, and tighter mock GPS filtering."
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

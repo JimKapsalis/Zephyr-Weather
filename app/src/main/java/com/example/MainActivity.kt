@@ -80,6 +80,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -114,6 +115,7 @@ import com.example.model.WmoWeatherMapper
 import com.example.ui.LoadingState
 import com.example.ui.WeatherNavTab
 import com.example.ui.WeatherViewModel
+import com.example.ui.components.LocalWeatherAnimationsPaused
 import com.example.ui.components.ProvideSharedWeatherIconAnimation
 import com.example.ui.components.WeatherSkyBackdrop
 import kotlin.math.PI
@@ -510,26 +512,53 @@ fun ZephyrWeatherApp(
             }
         }
 
+        val animationsPausedState = remember { mutableStateOf(false) }
+        LaunchedEffect(state.activeTab) {
+            animationsPausedState.value = false
+        }
+        val onTabScrollingChanged: (Boolean) -> Unit = remember {
+            { scrolling -> animationsPausedState.value = scrolling }
+        }
+        val rootBackdropBrush = remember(visualSpec?.gradientTop, visualSpec?.gradientMid, visualSpec?.gradientBottom) {
+            Brush.verticalGradient(
+                colors = if (visualSpec != null) {
+                    listOf(
+                        visualSpec.gradientTop,
+                        visualSpec.gradientMid,
+                        visualSpec.gradientBottom
+                    )
+                } else {
+                    listOf(
+                        Color(0xFF0A1628),
+                        Color(0xFF0D213D),
+                        Color(0xFF071120)
+                    )
+                }
+            )
+        }
+        val logoBorderBrush = remember {
+            Brush.verticalGradient(
+                colors = listOf(
+                    CyanGlow.copy(alpha = 0.65f),
+                    CyanZephyr.copy(alpha = 0.30f)
+                )
+            )
+        }
+        val topBarScrimBrush = remember {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color(0xFF06101F).copy(alpha = 0.62f),
+                    Color(0xFF06101F).copy(alpha = 0.24f),
+                    Color.Transparent
+                )
+            )
+        }
+
+        CompositionLocalProvider(LocalWeatherAnimationsPaused provides animationsPausedState) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = if (visualSpec != null) {
-                            listOf(
-                                visualSpec.gradientTop,
-                                visualSpec.gradientMid,
-                                visualSpec.gradientBottom
-                            )
-                        } else {
-                            listOf(
-                                Color(0xFF0A1628),
-                                Color(0xFF0D213D),
-                                Color(0xFF071120)
-                            )
-                        }
-                    )
-                )
+                .background(rootBackdropBrush)
         ) {
             if (visualSpec != null) {
                 WeatherSkyBackdrop(
@@ -557,12 +586,7 @@ fun ZephyrWeatherApp(
                                     color = Color(0xFF0A182D).copy(alpha = 0.82f),
                                     border = BorderStroke(
                                         width = 1.2.dp,
-                                        brush = Brush.verticalGradient(
-                                            colors = listOf(
-                                                CyanGlow.copy(alpha = 0.65f),
-                                                CyanZephyr.copy(alpha = 0.30f)
-                                            )
-                                        )
+                                        brush = logoBorderBrush
                                     ),
                                     modifier = Modifier.size(38.dp)
                                 ) {
@@ -679,15 +703,7 @@ fun ZephyrWeatherApp(
                             titleContentColor = Color.White
                         ),
                         modifier = Modifier
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color(0xFF06101F).copy(alpha = 0.62f),
-                                        Color(0xFF06101F).copy(alpha = 0.24f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
+                            .background(topBarScrimBrush)
                             .testTag("weather_top_bar")
                     )
                 },
@@ -736,7 +752,7 @@ fun ZephyrWeatherApp(
                             )
                         }
                     } else {
-                        ProvideSharedWeatherIconAnimation {
+                        ProvideSharedWeatherIconAnimation(enabled = state.activeTab == WeatherNavTab.FORECAST) {
                         Crossfade(
                             targetState = state.activeTab,
                             animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
@@ -785,7 +801,8 @@ fun ZephyrWeatherApp(
                                                 onSelectChartMode = { viewModel.setChartMode(it) },
                                                 onSelectHourIndex = { viewModel.selectHourIndex(it) },
                                                 onToggleExpandDay = { viewModel.toggleExpandedDay(it) },
-                                                onNavigateToRadar = { viewModel.selectTab(WeatherNavTab.RADAR) }
+                                                onNavigateToRadar = { viewModel.selectTab(WeatherNavTab.RADAR) },
+                                                onScrollingChanged = onTabScrollingChanged
                                             )
                                         } else if (state.isInitialDbLoaded && state.savedCities.isEmpty()) {
                                             Box(
@@ -868,7 +885,8 @@ fun ZephyrWeatherApp(
                                             onSelectChartMode = { viewModel.setChartMode(it) },
                                             onSelectHourIndex = { viewModel.selectHourIndex(it) },
                                             onToggleExpandDay = { viewModel.toggleExpandedDay(it) },
-                                            onNavigateToRadar = { viewModel.selectTab(WeatherNavTab.RADAR) }
+                                            onNavigateToRadar = { viewModel.selectTab(WeatherNavTab.RADAR) },
+                                            onScrollingChanged = onTabScrollingChanged
                                         )
                                     }
                                 }
@@ -890,7 +908,8 @@ fun ZephyrWeatherApp(
                                         isRefreshing = state.isRefreshing,
                                         onRefresh = { viewModel.refreshCurrentWeather() },
                                         onSelectLayer = { viewModel.selectRadarLayer(it) },
-                                        onSelectTimelineIndex = { viewModel.selectRadarTimelineIndex(it) }
+                                        onSelectTimelineIndex = { viewModel.selectRadarTimelineIndex(it) },
+                                        onScrollingChanged = onTabScrollingChanged
                                     )
                                 } else if (state.isInitialDbLoaded) {
                                     Box(
@@ -935,7 +954,8 @@ fun ZephyrWeatherApp(
                                 onAddCity = { viewModel.addAndSelectCity(it) },
                                 onSelectCity = { viewModel.selectCity(it, switchToForecastTab = true) },
                                 onTogglePinCity = { viewModel.togglePinCity(it) },
-                                onRemoveCity = { viewModel.removeCity(it) }
+                                onRemoveCity = { viewModel.removeCity(it) },
+                                onScrollingChanged = onTabScrollingChanged
                             )
 
                             WeatherNavTab.SETTINGS -> SettingsTabScreen(
@@ -981,7 +1001,8 @@ fun ZephyrWeatherApp(
                                 onCheckForUpdates = { viewModel.checkForAppAndWeatherUpdates(context) },
                                 onSendFeedbackEmail = { category, rating, message ->
                                     viewModel.sendFeedbackEmail(context, category, rating, message)
-                                }
+                                },
+                                onScrollingChanged = onTabScrollingChanged
                             )
                         }
                         }
@@ -1109,6 +1130,7 @@ fun ZephyrWeatherApp(
                     }
                 }
             }
+        }
         }
     }
 }

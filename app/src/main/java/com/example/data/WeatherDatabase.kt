@@ -2,6 +2,7 @@ package com.example.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.runtime.Immutable
 import androidx.core.content.edit
 import androidx.room.Dao
 import androidx.room.Database
@@ -20,6 +21,7 @@ import com.example.model.WeatherUnits
 import com.example.model.WordColorPalette
 import kotlinx.coroutines.flow.Flow
 
+@Immutable
 @Entity(tableName = "saved_cities")
 data class SavedCityEntity(
     @PrimaryKey val id: Long,

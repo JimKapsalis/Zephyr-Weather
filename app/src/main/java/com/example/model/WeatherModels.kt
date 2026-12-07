@@ -1,5 +1,6 @@
 package com.example.model
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.ui.theme.WeatherIcons
@@ -325,6 +326,7 @@ enum class AutoRefreshInterval(
         if (lang == AppLanguage.GREEK) subtitleEl else subtitle
 }
 
+@Immutable
 data class WeatherVisualSpec(
     val code: Int,
     val label: String,
@@ -713,6 +715,7 @@ enum class HourlyChartMode(val title: String, val titleEl: String) {
         if (lang == AppLanguage.GREEK) titleEl else title
 }
 
+@Immutable
 data class WeatherUnits(
     val useFahrenheit: Boolean = false,
     val useMph: Boolean = false,
@@ -746,6 +749,7 @@ data class WeatherUnits(
     }
 }
 
+@Immutable
 data class HourlyForecastItem(
     val isoTime: String,
     val displayHour: String,
@@ -763,6 +767,7 @@ data class HourlyForecastItem(
     val cloudCoverPercent: Int = 50
 )
 
+@Immutable
 data class DailyForecastItem(
     val dateIso: String,
     val dayLabel: String,
@@ -782,6 +787,7 @@ data class DailyForecastItem(
     val hourly: List<HourlyForecastItem> = emptyList()
 )
 
+@Immutable
 data class AirQualityTelemetry(
     val usAqi: Int,
     val europeanAqi: Int,
@@ -828,6 +834,7 @@ data class AirQualityTelemetry(
         }
 }
 
+@Immutable
 data class CurrentWeatherTelemetry(
     val tempC: Double,
     val feelsLikeC: Double,
@@ -871,6 +878,7 @@ data class CurrentWeatherTelemetry(
         }
 }
 
+@Immutable
 data class ActivitySuitability(
     val id: String,
     val name: String,
@@ -881,6 +889,7 @@ data class ActivitySuitability(
     val accentColor: Color
 )
 
+@Immutable
 data class RainTimingOutlook(
     val hasRainInNext48h: Boolean,
     val nextRainOnsetLabel: String,
@@ -892,6 +901,7 @@ data class RainTimingOutlook(
     val hourlyRainTimeline: List<HourlyRainPoint>
 )
 
+@Immutable
 data class HourlyRainPoint(
     val hourLabel: String,
     val probabilityPercent: Int,
@@ -901,12 +911,14 @@ data class HourlyRainPoint(
     val isRaining: Boolean
 )
 
+@Immutable
 data class SmartWeatherInsight(
     val headline: String,
     val detail: String,
     val tag: String
 )
 
+@Immutable
 data class CityWeatherBundle(
     val cityId: Long,
     val cityName: String,

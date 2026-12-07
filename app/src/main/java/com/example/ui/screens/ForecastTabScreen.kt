@@ -16,12 +16,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,6 +56,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -67,10 +69,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -111,6 +115,8 @@ import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
 import com.example.ui.theme.GlassInnerDeep
 import com.example.ui.theme.GlassRimSpecular
+import com.example.ui.theme.GlassSurfaceBottom
+import com.example.ui.theme.GlassSurfaceTop
 import com.example.ui.theme.M3BodyText
 import com.example.ui.theme.M3CardSurface
 import com.example.ui.theme.M3CardSurfaceElevated
@@ -128,6 +134,7 @@ import com.example.ui.theme.ZephyrTelemetryBar
 import com.example.ui.theme.ZephyrTrendSparkline
 import com.example.util.SevereWeatherAlertEvent
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -209,6 +216,7 @@ fun ForecastTabScreen(
     onSelectHourIndex: (Int) -> Unit,
     onToggleExpandDay: (Int) -> Unit,
     onNavigateToRadar: () -> Unit,
+    onScrollingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val resolvedAlerts = remember(activeSevereAlerts, activeSevereAlert) {
@@ -221,6 +229,29 @@ fun ForecastTabScreen(
     }
 
     val pullToRefreshState = rememberPullToRefreshState()
+    val listState = rememberLazyListState()
+    val latestOnScrollingChanged by rememberUpdatedState(onScrollingChanged)
+
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling ->
+                latestOnScrollingChanged(scrolling)
+            }
+    }
+    DisposableEffect(Unit) {
+        onDispose { latestOnScrollingChanged(false) }
+    }
+
+    val dailyOverallMin = remember(bundle?.daily) {
+        bundle?.daily?.minOfOrNull { it.minTempC } ?: 5.0
+    }
+    val dailyOverallMax = remember(bundle?.daily) {
+        bundle?.daily?.maxOfOrNull { it.maxTempC } ?: 28.0
+    }
+    val hourly24 = remember(bundle?.hourly) {
+        bundle?.hourly?.take(24).orEmpty()
+    }
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -242,11 +273,12 @@ fun ForecastTabScreen(
             .testTag("forecast_pull_to_refresh")
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("forecast_tab_list"),
             contentPadding = PaddingValues(top = 6.dp, bottom = 116.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.Top
         ) {
             // 0. Home Screen City Search Bar & Quick City Chips
             item(key = "home_search_and_chips", contentType = "search_bar") {
@@ -273,7 +305,7 @@ fun ForecastTabScreen(
                         language = language,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                     )
                 }
                 return@LazyColumn
@@ -294,7 +326,9 @@ fun ForecastTabScreen(
                     onRefresh = onRefresh,
                     onSelectCity = onSelectCity,
                     onNavigateToRadar = onNavigateToRadar,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp)
                 )
             }
 
@@ -312,124 +346,134 @@ fun ForecastTabScreen(
                         onNavigateToRadar = onNavigateToRadar,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                     )
                 }
             }
 
-            // 2. 10-Day Temperature Range Bar Forecast Card
-            item(key = "ten_day_forecast_section", contentType = "ten_day_forecast") {
-                val overallMin = remember(bundle.daily) { bundle.daily.minOfOrNull { it.minTempC } ?: 5.0 }
-                val overallMax = remember(bundle.daily) { bundle.daily.maxOfOrNull { it.maxTempC } ?: 28.0 }
+            // 2. 10-Day Temperature Range Bar Forecast (lazily sliced per day for zero scroll frame spikes)
+            item(key = "ten_day_forecast_header", contentType = "ten_day_header") {
+                val tenDayTrend = remember(bundle.daily, language) {
+                    val todayMax = bundle.daily.firstOrNull()?.maxTempC
+                    val nextDays = bundle.daily.drop(1).take(3)
+                    val avgNext = if (nextDays.isNotEmpty()) nextDays.map { it.maxTempC }.average() else todayMax
+                    val delta = if (todayMax != null && avgNext != null) avgNext - todayMax else 0.0
+                    when {
+                        delta >= 1.5 -> (if (language == AppLanguage.GREEK) "↑ Θέρμανση" else "↑ Warming") to AmberSol
+                        delta <= -1.5 -> (if (language == AppLanguage.GREEK) "↓ Ψύχρα" else "↓ Cooling") to CyanGlow
+                        else -> (if (language == AppLanguage.GREEK) "→ Σταθερά" else "→ Steady") to EmeraldBreeze
+                    }
+                }
+                val (tenDayTrendLabel, tenDayTrendColor) = tenDayTrend
 
-                ZephyrGlassCard(
+                TenDayGlassSlice(
+                    isFirst = true,
+                    isLast = bundle.daily.isEmpty(),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .testTag("ten_day_forecast_card"),
-                    cornerRadius = 28.dp
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .testTag("ten_day_forecast_card")
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                ZephyrIconBadge(
-                                    icon = WeatherIcons.WbSunny,
-                                    tint = AmberSol,
-                                    badgeSize = 30.dp,
-                                    iconSize = 16.dp
-                                )
-                                Text(
-                                    text = if (language == AppLanguage.GREEK) "Πρόγνωση 10 Ημερών" else "10-Day Forecast",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            val tenDayTrendLabel = remember(bundle.daily, language) {
-                                val todayMax = bundle.daily.firstOrNull()?.maxTempC
-                                val nextDays = bundle.daily.drop(1).take(3)
-                                val avgNext = if (nextDays.isNotEmpty()) nextDays.map { it.maxTempC }.average() else todayMax
-                                val delta = if (todayMax != null && avgNext != null) avgNext - todayMax else 0.0
-                                when {
-                                    delta >= 1.5 -> if (language == AppLanguage.GREEK) "↑ Θέρμανση" else "↑ Warming"
-                                    delta <= -1.5 -> if (language == AppLanguage.GREEK) "↓ Ψύχρα" else "↓ Cooling"
-                                    else -> if (language == AppLanguage.GREEK) "→ Σταθερά" else "→ Steady"
-                                }
-                            }
-                            val tenDayTrendColor = remember(bundle.daily) {
-                                val todayMax = bundle.daily.firstOrNull()?.maxTempC
-                                val nextDays = bundle.daily.drop(1).take(3)
-                                val avgNext = if (nextDays.isNotEmpty()) nextDays.map { it.maxTempC }.average() else todayMax
-                                val delta = if (todayMax != null && avgNext != null) avgNext - todayMax else 0.0
-                                when {
-                                    delta >= 1.5 -> AmberSol
-                                    delta <= -1.5 -> CyanGlow
-                                    else -> EmeraldBreeze
-                                }
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = tenDayTrendColor.copy(alpha = 0.14f),
-                                border = BorderStroke(0.9.dp, tenDayTrendColor.copy(alpha = 0.38f)),
-                                modifier = Modifier.testTag("ten_day_trend_pill")
-                            ) {
-                                Text(
-                                    text = tenDayTrendLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = tenDayTrendColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
+                            ZephyrIconBadge(
+                                icon = WeatherIcons.WbSunny,
+                                tint = AmberSol,
+                                badgeSize = 30.dp,
+                                iconSize = 16.dp
+                            )
+                            Text(
+                                text = if (language == AppLanguage.GREEK) "Πρόγνωση 10 Ημερών" else "10-Day Forecast",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        bundle.daily.forEachIndexed { idx, day ->
-                            if (idx > 0) {
-                                HorizontalDivider(
-                                    color = Color.White.copy(alpha = 0.07f),
-                                    modifier = Modifier.padding(vertical = 3.dp)
-                                )
-                            }
-                            DailyRangeRow(
-                                day = day,
-                                isToday = idx == 0,
-                                currentTempC = if (idx == 0) bundle.current.tempC else null,
-                                overallMinC = overallMin,
-                                overallMaxC = overallMax,
-                                isExpanded = expandedDayIndex == idx,
-                                units = units,
-                                language = language,
-                                onToggleExpand = { onToggleExpandDay(idx) }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = tenDayTrendColor.copy(alpha = 0.14f),
+                            border = BorderStroke(0.9.dp, tenDayTrendColor.copy(alpha = 0.38f)),
+                            modifier = Modifier.testTag("ten_day_trend_pill")
+                        ) {
+                            Text(
+                                text = tenDayTrendLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = tenDayTrendColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
                 }
             }
 
+            itemsIndexed(
+                items = bundle.daily,
+                key = { idx, day -> "ten_day_row_${idx}_${day.dateIso}" },
+                contentType = { _, _ -> "ten_day_row" }
+            ) { idx, day ->
+                val isLastDay = idx == bundle.daily.lastIndex
+                TenDayGlassSlice(
+                    isFirst = false,
+                    isLast = isLastDay,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 18.dp,
+                                end = 18.dp,
+                                bottom = if (isLastDay) 16.dp else 0.dp
+                            )
+                    ) {
+                        if (idx > 0) {
+                            HorizontalDivider(
+                                color = Color.White.copy(alpha = 0.07f),
+                                modifier = Modifier.padding(vertical = 3.dp)
+                            )
+                        }
+                        DailyRangeRow(
+                            day = day,
+                            isToday = idx == 0,
+                            currentTempC = if (idx == 0) bundle.current.tempC else null,
+                            overallMinC = dailyOverallMin,
+                            overallMaxC = dailyOverallMax,
+                            isExpanded = expandedDayIndex == idx,
+                            units = units,
+                            language = language,
+                            onToggleExpand = { onToggleExpandDay(idx) }
+                        )
+                    }
+                }
+            }
+
             // 3. Interactive 24-Hour Curve & Hourly Scrubber Card
-            item(key = "hourly_curve_section") {
+            item(key = "hourly_curve_section", contentType = "hourly_curve") {
                 val safeHourIdx = selectedHourIndex.coerceIn(0, (bundle.hourly.size - 1).coerceAtLeast(0))
                 val inspectedHour = bundle.hourly.getOrNull(safeHourIdx)
 
                 ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                         .testTag("hourly_curve_card"),
                     cornerRadius = 28.dp
                 ) {
@@ -527,8 +571,9 @@ fun ForecastTabScreen(
                             modifier = Modifier.testTag("hourly_items_row")
                         ) {
                             itemsIndexed(
-                                items = bundle.hourly.take(24),
-                                key = { idx, hourItem -> "${idx}_${hourItem.displayHour}" }
+                                items = hourly24,
+                                key = { idx, hourItem -> "${idx}_${hourItem.displayHour}" },
+                                contentType = { _, _ -> "hourly_pill" }
                             ) { idx, hourItem ->
                                 HourlyPillItem(
                                     item = hourItem,
@@ -551,7 +596,7 @@ fun ForecastTabScreen(
                     onNavigateToRadar = onNavigateToRadar,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                 )
             }
 
@@ -640,7 +685,7 @@ fun ForecastTabScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
@@ -744,7 +789,7 @@ fun ForecastTabScreen(
             }
 
             // 6. Circular Solar Horizon, Wind Compass & Air Quality Observatory Card
-            item(key = "circular_observatory_section") {
+            item(key = "circular_observatory_section", contentType = "circular_observatory") {
                 CircularObservatoryDashboardCard(
                     bundle = bundle,
                     units = units,
@@ -752,11 +797,92 @@ fun ForecastTabScreen(
                     onNavigateToRadar = onNavigateToRadar,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                 )
             }
         }
     }
+}
+
+private val TEN_DAY_SLICE_FILL = Brush.verticalGradient(
+    colors = listOf(
+        GlassSurfaceTop.copy(alpha = 0.42f),
+        GlassSurfaceBottom.copy(alpha = 0.46f)
+    )
+)
+
+private val TEN_DAY_TOP_SHEEN = Brush.horizontalGradient(
+    colors = listOf(
+        Color.Transparent,
+        Color.White.copy(alpha = 0.24f),
+        Color.White.copy(alpha = 0.24f),
+        Color.Transparent
+    )
+)
+
+private val TEN_DAY_TOP_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+private val TEN_DAY_BOTTOM_SHAPE = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+private val TEN_DAY_FULL_SHAPE = RoundedCornerShape(28.dp)
+private val HOURLY_PILL_SHAPE = RoundedCornerShape(24.dp)
+private val DAILY_ROW_SHAPE = RoundedCornerShape(18.dp)
+private val TODAY_ROW_BRUSH = Brush.horizontalGradient(
+    colors = listOf(
+        CyanZephyr.copy(alpha = 0.14f),
+        CyanZephyr.copy(alpha = 0.04f)
+    )
+)
+
+/**
+ * Seamless frosted dark-glass card slice that allows the 10-Day Forecast to render as one
+ * visually continuous glass card while composing and measuring each day lazily inside LazyColumn.
+ */
+@Composable
+private fun TenDayGlassSlice(
+    isFirst: Boolean,
+    isLast: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = when {
+        isFirst && isLast -> TEN_DAY_FULL_SHAPE
+        isFirst -> TEN_DAY_TOP_SHAPE
+        isLast -> TEN_DAY_BOTTOM_SHAPE
+        else -> androidx.compose.ui.graphics.RectangleShape
+    }
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(TEN_DAY_SLICE_FILL)
+            .drawBehind {
+                val strokePx = 1.dp.toPx()
+                val sideColor = GlassRimSpecular.copy(alpha = 0.18f)
+                val cornerPx = 28.dp.toPx()
+                val startY = if (isFirst) cornerPx else 0f
+                val endY = if (isLast) (size.height - cornerPx).coerceAtLeast(startY) else size.height
+                drawLine(sideColor, Offset(strokePx / 2f, startY), Offset(strokePx / 2f, endY), strokePx)
+                drawLine(sideColor, Offset(size.width - strokePx / 2f, startY), Offset(size.width - strokePx / 2f, endY), strokePx)
+                if (isFirst) {
+                    val inset = cornerPx.coerceAtMost(size.width * 0.25f)
+                    drawLine(
+                        brush = TEN_DAY_TOP_SHEEN,
+                        start = Offset(inset, 0.9.dp.toPx()),
+                        end = Offset(size.width - inset, 0.9.dp.toPx()),
+                        strokeWidth = 0.95.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+                if (isLast) {
+                    val inset = cornerPx.coerceAtMost(size.width * 0.25f)
+                    drawLine(
+                        color = GlassRimSpecular.copy(alpha = 0.10f),
+                        start = Offset(inset, size.height - strokePx / 2f),
+                        end = Offset(size.width - inset, size.height - strokePx / 2f),
+                        strokeWidth = strokePx
+                    )
+                }
+            },
+        content = content
+    )
 }
 
 @Composable
@@ -1519,10 +1645,8 @@ fun CurrentWeatherHeroSection(
                             modifier = Modifier.testTag("hero_location_subtitle_text")
                         )
                     }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = GlassInnerDeep.copy(alpha = 0.78f),
-                        border = BorderStroke(
+                    val clockBorderStroke = remember {
+                        BorderStroke(
                             width = 1.dp,
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
@@ -1530,7 +1654,12 @@ fun CurrentWeatherHeroSection(
                                     CyanZephyr.copy(alpha = 0.45f)
                                 )
                             )
-                        ),
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = GlassInnerDeep.copy(alpha = 0.78f),
+                        border = clockBorderStroke,
                         modifier = Modifier.testTag("hero_live_clock_badge")
                     ) {
                         Row(
@@ -1559,6 +1688,16 @@ fun CurrentWeatherHeroSection(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Editorial Hero Temperature + Rain % + Animated Weather Badge
+                val baseDisplayLarge = MaterialTheme.typography.displayLarge
+                val heroTempStyle = remember(baseDisplayLarge) {
+                    baseDisplayLarge.copy(
+                        shadow = Shadow(
+                            color = Color.Black.copy(alpha = 0.36f),
+                            offset = Offset(0f, 4f),
+                            blurRadius = 12f
+                        )
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1567,13 +1706,7 @@ fun CurrentWeatherHeroSection(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = temperatureDisplay,
-                            style = MaterialTheme.typography.displayLarge.copy(
-                                shadow = Shadow(
-                                    color = Color.Black.copy(alpha = 0.36f),
-                                    offset = Offset(0f, 4f),
-                                    blurRadius = 12f
-                                )
-                            ),
+                            style = heroTempStyle,
                             color = Color.White,
                             maxLines = 1,
                             softWrap = false,
@@ -1584,16 +1717,18 @@ fun CurrentWeatherHeroSection(
                     Column(
                         horizontalAlignment = Alignment.End
                     ) {
-                        val heroRainProb = bundle?.let {
-                            val currentHourProb = it.hourly.firstOrNull()?.precipProbability ?: 0
-                            val peakProb = it.rainOutlook.peakPrecipProbability
-                            val directProb = if (it.current.weatherCode in 51..99 || it.current.precipitationMm > 0.05) {
-                                maxOf(currentHourProb, peakProb, 65)
-                            } else {
-                                maxOf(currentHourProb, peakProb, currentHourProb)
-                            }
-                            directProb.coerceIn(0, 100)
-                        } ?: 0
+                        val heroRainProb = remember(bundle) {
+                            bundle?.let {
+                                val currentHourProb = it.hourly.firstOrNull()?.precipProbability ?: 0
+                                val peakProb = it.rainOutlook.peakPrecipProbability
+                                val directProb = if (it.current.weatherCode in 51..99 || it.current.precipitationMm > 0.05) {
+                                    maxOf(currentHourProb, peakProb, 65)
+                                } else {
+                                    maxOf(currentHourProb, peakProb, currentHourProb)
+                                }
+                                directProb.coerceIn(0, 100)
+                            } ?: 0
+                        }
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1951,60 +2086,58 @@ private fun HourlyPillItem(
     val pillFillColor = if (isSelected) CyanZephyr.copy(alpha = 0.26f) else GlassInnerDeep.copy(alpha = 0.48f)
     val pillBorderColor = if (isSelected) CyanZephyr.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f)
 
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = pillFillColor,
-        border = BorderStroke(
-            width = if (isSelected) 1.2.dp else 0.9.dp,
-            color = pillBorderColor
-        ),
+    Column(
         modifier = Modifier
             .width(80.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(HOURLY_PILL_SHAPE)
+            .background(pillFillColor)
+            .border(
+                width = if (isSelected) 1.2.dp else 0.9.dp,
+                color = pillBorderColor,
+                shape = HOURLY_PILL_SHAPE
+            )
             .clickable(onClick = onClick)
+            .padding(vertical = 11.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 11.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        Text(
+            text = hourText,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (isSelected) Color.White else Color.White.copy(alpha = 0.92f),
+            maxLines = 1,
+            softWrap = false
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = hourText,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.92f),
-                maxLines = 1,
-                softWrap = false
+            AnimatedWeatherStatusIcon(
+                visualSpec = spec,
+                iconSize = 20.dp,
+                contentDescription = spec.localizedLabel(language),
+                animateContinuous = false
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                AnimatedWeatherStatusIcon(
-                    visualSpec = spec,
-                    iconSize = 20.dp,
-                    contentDescription = spec.localizedLabel(language)
+            if (showRainPercent) {
+                Text(
+                    text = "$rainPercent%",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CyanGlow,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    softWrap = false
                 )
-                if (showRainPercent) {
-                    Text(
-                        text = "$rainPercent%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CyanGlow,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
             }
-            Text(
-                text = units.formatTemp(item.tempC, includeUnit = false),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
-                maxLines = 1,
-                softWrap = false
-            )
         }
+        Text(
+            text = units.formatTemp(item.tempC, includeUnit = false),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -2030,26 +2163,12 @@ private fun DailyRangeRow(
     }
     val showRainPercent = rainPercent >= 10 || day.weatherCode >= 51
     val localizedDay = localizeDayLabel(day.dayLabel, language)
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (isExpanded) 180f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "dailyChevronRotation"
-    )
-
-    val todayRowBrush = remember {
-        Brush.horizontalGradient(
-            colors = listOf(
-                CyanZephyr.copy(alpha = 0.14f),
-                CyanZephyr.copy(alpha = 0.04f)
-            )
-        )
-    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .then(if (isToday) Modifier.background(todayRowBrush) else Modifier)
+            .clip(DAILY_ROW_SHAPE)
+            .then(if (isToday) Modifier.background(TODAY_ROW_BRUSH) else Modifier)
             .clickable(onClick = onToggleExpand)
             .padding(vertical = 9.dp, horizontal = 8.dp)
     ) {
@@ -2138,7 +2257,7 @@ private fun DailyRangeRow(
                 tint = if (isExpanded) CyanGlow else Color.White.copy(alpha = 0.82f),
                 modifier = Modifier
                     .size(18.dp)
-                    .graphicsLayer { rotationZ = chevronRotation }
+                    .graphicsLayer { rotationZ = if (isExpanded) 180f else 0f }
             )
         }
 

@@ -4,7 +4,30 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.4.6] — Build 20 (Latest Official Release)
+## [v1.4.7] — Build 21 (Latest Official Release)
+
+### 📦 Release Assets
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.7.apk)
+- **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.7.apk`](./public/assets/ZephyrWeather.1.4.7.apk)
+- **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.7.apk`](./releases/ZephyrWeather.1.4.7.apk)
+- **Root APK Bundle**: [`ZephyrWeather.1.4.7.apk`](./ZephyrWeather.1.4.7.apk)
+
+### ⚡ Zero-Lag 60/120fps Scrolling Engine Overhaul
+- **Scroll-Aware Animation Pausing**: Automatically pauses background rain/snow particle canvas loops and shared icon animation clocks while flinging or scrolling through Forecast, Radar, Cities, and Settings (`LocalWeatherAnimationsPaused`), restoring silky-smooth 60/120fps scrolling with zero frame drops.
+- **Lazy 10-Day Forecast Slices**: Replaced the single giant non-lazy 10-Day Forecast container with true per-day `LazyColumn` glass slice items so Compose only measures and draws rows actually on screen.
+- **Immutable State & Zero-Allocation Scrolling**: Annotated core weather data models (`@Immutable`), memoized background sky brushes and hero text styles, cached the sky backdrop onto a GPU `RenderNode` layer, hoisted chart fill gradients out of draw loops, and streamlined hourly pills and Settings cards for ultra-lightweight scrolling.
+
+### 🧩 4 Weather-Reactive Liquid Glass Home Screen Widgets + Widget Studio
+- **Zephyr Glance (`2×2`)**, **Zephyr Chrono (`4×2`)**, **Zephyr Horizon (`4×2`)**, and **Zephyr Command (`4×3`)** — built from scratch with 3-layer translucent Liquid Glass drawables that dynamically shift tint for Clear Day, Sunset Dusk, Rain Storm, and Starlit Midnight.
+- **Visual Liquid Glass Widget Studio**: Live interactive widget previews powered by your active city's real weather in **Settings** with one-tap **Add** pinning (`requestPinAppWidget`).
+
+### 🗺️ Instant Real-Location Weather Radar & Hardened GitHub Updater
+- **Zero USA / Placeholder Flash**: Eliminated the static fallback map image and added synchronous cache reads plus automatic background radar tile pre-warming so the **Radar** tab opens straight to your real location.
+- **Reliable `v1.4.7` APK Export & Updater**: Cleanly exports `ZephyrWeather.1.4.7.apk` and automatically removes stale prior-version APKs across root, `releases/`, and `public/assets/`.
+
+---
+
+## [v1.4.6] — Build 20
 
 ### 📦 Release Assets
 - **GitHub Releases Asset**: [`ZephyrWeather.1.4.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.6.apk)

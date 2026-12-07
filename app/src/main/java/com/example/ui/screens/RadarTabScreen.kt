@@ -31,13 +31,17 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +88,7 @@ fun RadarTabScreen(
     onRefresh: () -> Unit = {},
     onSelectLayer: (RadarLayerMode) -> Unit,
     onSelectTimelineIndex: (Int) -> Unit,
+    onScrollingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isGreek = language == AppLanguage.GREEK
@@ -91,6 +96,19 @@ fun RadarTabScreen(
     val safeTimelineIdx = selectedTimelineIndex.coerceIn(0, (forecastHours.size - 1).coerceAtLeast(0))
     val activeHour = forecastHours.getOrNull(safeTimelineIdx)
     val pullToRefreshState = rememberPullToRefreshState()
+    val radarListState = rememberLazyListState()
+    val latestOnScrollingChanged by rememberUpdatedState(onScrollingChanged)
+
+    LaunchedEffect(radarListState) {
+        snapshotFlow { radarListState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling ->
+                latestOnScrollingChanged(scrolling)
+            }
+    }
+    DisposableEffect(Unit) {
+        onDispose { latestOnScrollingChanged(false) }
+    }
 
     // Live RainViewer Doppler precipitation timeline (free global past 2h frames at 10-min intervals)
     val rainViewerTimeline = rememberRainViewerTimeline()
@@ -224,6 +242,7 @@ fun RadarTabScreen(
             .testTag("radar_pull_to_refresh")
     ) {
         LazyColumn(
+            state = radarListState,
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("radar_tab_list"),

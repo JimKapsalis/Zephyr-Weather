@@ -33,12 +33,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -111,6 +113,15 @@ private fun rememberUnscaledSkyBitmap(resId: Int): ImageBitmap? {
 }
 
 /**
+ * Shared scroll-pause state (`true` while the active tab's LazyColumn is dragging or flinging).
+ * Held as a [State] inside a static CompositionLocal so flipping scroll state triggers ZERO
+ * recompositions anywhere in the tree; animation drivers observe it via `snapshotFlow`.
+ */
+val LocalWeatherAnimationsPaused = androidx.compose.runtime.staticCompositionLocalOf<State<Boolean>> {
+    mutableStateOf(false)
+}
+
+/**
  * Immutable pre-computed particle descriptor so zero allocations occur during Canvas draw frames.
  */
 data class WeatherParticleSpec(
@@ -133,16 +144,16 @@ fun buildParticlesForEffect(
     isCompactOverlay: Boolean
 ): List<WeatherParticleSpec> {
     val count = when (effect) {
-        SkyParticleEffect.RAIN -> if (isCompactOverlay) 18 else 38
-        SkyParticleEffect.THUNDER -> if (isCompactOverlay) 22 else 44
-        SkyParticleEffect.SNOW -> if (isCompactOverlay) 18 else 36
-        SkyParticleEffect.SNOW_STORM -> if (isCompactOverlay) 26 else 52
+        SkyParticleEffect.RAIN -> if (isCompactOverlay) 16 else 28
+        SkyParticleEffect.THUNDER -> if (isCompactOverlay) 18 else 32
+        SkyParticleEffect.SNOW -> if (isCompactOverlay) 16 else 26
+        SkyParticleEffect.SNOW_STORM -> if (isCompactOverlay) 22 else 36
         SkyParticleEffect.CLOUDS -> if (isCompactOverlay) 6 else 10
         SkyParticleEffect.FOG -> if (isCompactOverlay) 8 else 14
-        SkyParticleEffect.STARFIELD -> if (isCompactOverlay) 16 else 38
-        SkyParticleEffect.SUNRISE_DAWN -> if (isCompactOverlay) 10 else 18
-        SkyParticleEffect.SUNSET_DUSK -> if (isCompactOverlay) 10 else 20
-        SkyParticleEffect.SUN_RAYS -> if (isCompactOverlay) 10 else 18
+        SkyParticleEffect.STARFIELD -> if (isCompactOverlay) 16 else 32
+        SkyParticleEffect.SUNRISE_DAWN -> if (isCompactOverlay) 10 else 16
+        SkyParticleEffect.SUNSET_DUSK -> if (isCompactOverlay) 10 else 18
+        SkyParticleEffect.SUN_RAYS -> if (isCompactOverlay) 10 else 16
     }
 
     return List(count) { i ->
@@ -305,24 +316,35 @@ fun WeatherParticleSystem(
     }
 
     val isResumed = rememberIsAppResumed()
+    val pausedState = LocalWeatherAnimationsPaused.current
     val cyclePhaseAnim = remember { Animatable(0f) }
-    LaunchedEffect(visualSpec.particleEffect, isCompactOverlay, isResumed) {
-        if (isResumed) {
-            val cycleDurationMs = when (visualSpec.particleEffect) {
-                SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> if (isCompactOverlay) 5500 else 4200
-                SkyParticleEffect.SNOW_STORM -> if (isCompactOverlay) 7000 else 5800
-                else -> if (isCompactOverlay) 12000 else 10000
-            }
-            cyclePhaseAnim.snapTo(0f)
-            cyclePhaseAnim.animateTo(
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = cycleDurationMs, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                )
-            )
-        } else {
+    LaunchedEffect(visualSpec.particleEffect, isCompactOverlay, isResumed, pausedState) {
+        if (!isResumed) {
             cyclePhaseAnim.snapTo(0.25f)
+            return@LaunchedEffect
+        }
+        val cycleDurationMs = when (visualSpec.particleEffect) {
+            SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> if (isCompactOverlay) 5500 else 4200
+            SkyParticleEffect.SNOW_STORM -> if (isCompactOverlay) 7000 else 5800
+            else -> if (isCompactOverlay) 12000 else 10000
+        }
+        snapshotFlow { pausedState.value }.collectLatest { isPaused ->
+            if (!isPaused) {
+                val remaining = (1f - cyclePhaseAnim.value).coerceIn(0.01f, 1f)
+                val firstDuration = (cycleDurationMs * remaining).roundToInt().coerceAtLeast(16)
+                cyclePhaseAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = firstDuration, easing = LinearEasing)
+                )
+                cyclePhaseAnim.snapTo(0f)
+                cyclePhaseAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = cycleDurationMs, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
+                    )
+                )
+            }
         }
     }
     val cyclePhaseState: State<Float> = cyclePhaseAnim.asState()
@@ -759,15 +781,16 @@ fun WeatherSkyBackdrop(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // 1. Real 9:16 sky photography + live dawn/dusk glow decoded unscaled for zero-jank scrolling and universal emulator compatibility
+        // 1. Real 9:16 sky photography + live dawn/dusk glow isolated in a hardware RenderNode for locked 60/120fps scrolling
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer()
                 .background(baseSkyBrush)
         ) {
             Crossfade(
                 targetState = textureRes,
-                animationSpec = tween(durationMillis = 550),
+                animationSpec = tween(durationMillis = 420),
                 label = "photorealistic_sky_crossfade"
             ) { activeSkyDrawable ->
                 val unscaledBitmap = rememberUnscaledSkyBitmap(activeSkyDrawable)
@@ -1352,21 +1375,35 @@ fun WeatherConditionAnimation(
 val LocalSharedWeatherIconPhase = androidx.compose.runtime.staticCompositionLocalOf<State<Float>?> { null }
 
 @Composable
-fun ProvideSharedWeatherIconAnimation(content: @Composable () -> Unit) {
+fun ProvideSharedWeatherIconAnimation(
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
     val isResumed = rememberIsAppResumed()
+    val pausedState = LocalWeatherAnimationsPaused.current
     val sharedPhaseAnim = remember { Animatable(0f) }
-    LaunchedEffect(isResumed) {
-        if (isResumed) {
-            sharedPhaseAnim.snapTo(0f)
-            sharedPhaseAnim.animateTo(
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 3200, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                )
-            )
-        } else {
+    LaunchedEffect(isResumed, enabled, pausedState) {
+        if (!isResumed || !enabled) {
             sharedPhaseAnim.snapTo(0.20f)
+            return@LaunchedEffect
+        }
+        snapshotFlow { pausedState.value }.collectLatest { isPaused ->
+            if (!isPaused) {
+                val remaining = (1f - sharedPhaseAnim.value).coerceIn(0.01f, 1f)
+                val firstDuration = (3200f * remaining).roundToInt().coerceAtLeast(16)
+                sharedPhaseAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = firstDuration, easing = LinearEasing)
+                )
+                sharedPhaseAnim.snapTo(0f)
+                sharedPhaseAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 3200, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
+                    )
+                )
+            }
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(
@@ -1376,15 +1413,17 @@ fun ProvideSharedWeatherIconAnimation(content: @Composable () -> Unit) {
 }
 
 /**
- * Dynamic Compose-based animated weather status icon (e.g., spinning sun, oscillating rain drops,
- * drifting clouds, flashing thunderstorm, swaying mist, and rocking night moon with twinkling stars).
+ * Dynamic Compose-based weather status icon.
+ * Defaults to the zero-Canvas, zero-allocation static fast path (`animateContinuous = false`) so
+ * scrolling lists (10-Day Forecast, 24-Hour pills, Cities) never trigger 60fps Canvas invalidations.
+ * Pass `animateContinuous = true` on hero/centerpiece badges for full dynamic motion.
  */
 @Composable
 fun AnimatedWeatherStatusIcon(
     visualSpec: WeatherVisualSpec,
     iconSize: Dp = 22.dp,
     contentDescription: String? = visualSpec.label,
-    animateContinuous: Boolean = true,
+    animateContinuous: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     // Fast zero-allocation static path for scrolling lists (10-Day, 24-Hour, Cities):
@@ -2251,6 +2290,14 @@ fun InteractiveHourlyCurveChart(
     val secPath = remember { Path() }
     val curvePath = remember { Path() }
     val fillPath = remember { Path() }
+    val fillBrush = remember(lineColor) {
+        Brush.verticalGradient(
+            colors = listOf(
+                lineColor.copy(alpha = 0.35f),
+                lineColor.copy(alpha = 0.03f)
+            )
+        )
+    }
 
     Canvas(
         modifier = modifier
@@ -2333,14 +2380,7 @@ fun InteractiveHourlyCurveChart(
 
         drawPath(
             path = fillPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    lineColor.copy(alpha = 0.35f),
-                    lineColor.copy(alpha = 0.03f)
-                ),
-                startY = padTop,
-                endY = h - padBottom
-            )
+            brush = fillBrush
         )
 
         drawPath(
