@@ -80,15 +80,32 @@ object SatelliteTileLoader {
     private const val RAINVIEWER_MAX_ZOOM = 7
 
     private val httpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+        com.example.network.NetworkModule.sharedOkHttpClient.newBuilder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(true)
+            .callTimeout(15, TimeUnit.SECONDS)
             .build()
     }
 
-    private val bitmapCache = object : LruCache<String, Bitmap>(40) {}
-    private val radarOverlayCache = object : LruCache<String, Bitmap>(32) {}
+    // KB-bounded caches: max 6 MB opaque base maps + 4 MB transparent radar overlays (down from ~72 MB)
+    private val bitmapCache = object : LruCache<String, Bitmap>(6 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
+    private val radarOverlayCache = object : LruCache<String, Bitmap>(4 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
+
+    fun trimMemoryCaches() {
+        bitmapCache.trimToSize(2 * 1024)
+        radarOverlayCache.trimToSize(1 * 1024)
+    }
+
+    fun clearMemoryCaches() {
+        bitmapCache.evictAll()
+        radarOverlayCache.evictAll()
+    }
 
     @Volatile
     private var cachedTimeline: RainViewerTimeline? = null
@@ -289,32 +306,37 @@ object SatelliteTileLoader {
 
             val fullGridSize = TILE_SIZE * GRID_SPAN
             val fullGrid = createBitmap(fullGridSize, fullGridSize, Bitmap.Config.ARGB_8888)
-            val fullCanvas = Canvas(fullGrid)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            try {
+                val fullCanvas = Canvas(fullGrid)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-            for (t in tiles) {
-                val bmp = t.bmp ?: continue
-                fullCanvas.drawBitmap(bmp, t.gx * TILE_SIZE.toFloat(), t.gy * TILE_SIZE.toFloat(), paint)
+                for (t in tiles) {
+                    val bmp = t.bmp ?: continue
+                    fullCanvas.drawBitmap(bmp, t.gx * TILE_SIZE.toFloat(), t.gy * TILE_SIZE.toFloat(), paint)
+                    bmp.recycle()
+                }
+
+                // Compute exact sub-window when base map zoom exceeds RainViewer's native max zoom (7)
+                val zoomScaleRatio = 2.0.pow((safeBaseZoom - radarZoom).toDouble()).toFloat()
+                val cropSpan = (OUTPUT_SIZE / zoomScaleRatio).roundToInt().coerceIn(4, fullGridSize)
+                val exactCenterX = TILE_SIZE + coord.offsetPxX
+                val exactCenterY = TILE_SIZE + coord.offsetPxY
+                val cropLeft = (exactCenterX - cropSpan / 2f).roundToInt().coerceIn(0, fullGridSize - cropSpan)
+                val cropTop = (exactCenterY - cropSpan / 2f).roundToInt().coerceIn(0, fullGridSize - cropSpan)
+
+                val output = createBitmap(OUTPUT_SIZE, OUTPUT_SIZE, Bitmap.Config.ARGB_8888)
+                val outCanvas = Canvas(output)
+                outCanvas.drawBitmap(
+                    fullGrid,
+                    Rect(cropLeft, cropTop, cropLeft + cropSpan, cropTop + cropSpan),
+                    Rect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE),
+                    paint
+                )
+                radarOverlayCache.put(key, output)
+                output
+            } finally {
+                fullGrid.recycle()
             }
-
-            // Compute exact sub-window when base map zoom exceeds RainViewer's native max zoom (7)
-            val zoomScaleRatio = 2.0.pow((safeBaseZoom - radarZoom).toDouble()).toFloat()
-            val cropSpan = (OUTPUT_SIZE / zoomScaleRatio).roundToInt().coerceIn(4, fullGridSize)
-            val exactCenterX = TILE_SIZE + coord.offsetPxX
-            val exactCenterY = TILE_SIZE + coord.offsetPxY
-            val cropLeft = (exactCenterX - cropSpan / 2f).roundToInt().coerceIn(0, fullGridSize - cropSpan)
-            val cropTop = (exactCenterY - cropSpan / 2f).roundToInt().coerceIn(0, fullGridSize - cropSpan)
-
-            val output = createBitmap(OUTPUT_SIZE, OUTPUT_SIZE, Bitmap.Config.ARGB_8888)
-            val outCanvas = Canvas(output)
-            outCanvas.drawBitmap(
-                fullGrid,
-                Rect(cropLeft, cropTop, cropLeft + cropSpan, cropTop + cropSpan),
-                Rect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE),
-                paint
-            )
-            radarOverlayCache.put(key, output)
-            output
         }.getOrNull()
     }
 
@@ -413,69 +435,84 @@ object SatelliteTileLoader {
             val loadedCount = results.count { it.baseBitmap != null }
             val hasCenterTile = results.any { it.gx == 1 && it.gy == 1 && it.baseBitmap != null }
             if (!hasCenterTile || loadedCount < 5) {
+                results.forEach {
+                    it.baseBitmap?.recycle()
+                    it.roadsBitmap?.recycle()
+                    it.labelBitmap?.recycle()
+                }
                 return@runCatching null
             }
 
             val fullGridSize = TILE_SIZE * GRID_SPAN // 768x768
-            val fullGridBitmap = createBitmap(fullGridSize, fullGridSize, Bitmap.Config.ARGB_8888)
-            val fullCanvas = Canvas(fullGridBitmap)
-            val basePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                if (mapStyle == SatelliteMapStyle.DARK_RADAR) {
-                    // Transform bright street map into a sleek midnight-navy meteorological dark radar map
-                    // with crisp silver roads/labels and rich deep-blue oceans.
-                    colorFilter = ColorMatrixColorFilter(
-                        ColorMatrix(
-                            floatArrayOf(
-                                -0.78f, 0.00f, 0.00f, 0f, 212f,
-                                0.00f, -0.74f, 0.00f, 0f, 218f,
-                                0.00f, 0.00f, -0.62f, 0f, 232f,
-                                0.00f, 0.00f, 0.00f, 1f, 0f
+            // Opaque map mosaics use RGB_565 (50% less RAM than ARGB_8888 with identical map clarity)
+            val fullGridBitmap = createBitmap(fullGridSize, fullGridSize, Bitmap.Config.RGB_565)
+            try {
+                val fullCanvas = Canvas(fullGridBitmap)
+                val basePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    if (mapStyle == SatelliteMapStyle.DARK_RADAR) {
+                        // Transform bright street map into a sleek midnight-navy meteorological dark radar map
+                        // with crisp silver roads/labels and rich deep-blue oceans.
+                        colorFilter = ColorMatrixColorFilter(
+                            ColorMatrix(
+                                floatArrayOf(
+                                    -0.78f, 0.00f, 0.00f, 0f, 212f,
+                                    0.00f, -0.74f, 0.00f, 0f, 218f,
+                                    0.00f, 0.00f, -0.62f, 0f, 232f,
+                                    0.00f, 0.00f, 0.00f, 1f, 0f
+                                )
                             )
                         )
-                    )
+                    }
                 }
-            }
-            val roadPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                alpha = 225
-            }
-            val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                alpha = 255
-            }
-
-            fullCanvas.drawColor(0xFF0A1628.toInt())
-
-            for (tile in results) {
-                val left = tile.gx * TILE_SIZE.toFloat()
-                val top = tile.gy * TILE_SIZE.toFloat()
-                val bmp = tile.baseBitmap ?: continue
-                fullCanvas.drawBitmap(bmp, left, top, basePaint)
-                if (tile.roadsBitmap != null) {
-                    fullCanvas.drawBitmap(tile.roadsBitmap, left, top, roadPaint)
+                val roadPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    alpha = 225
                 }
-                if (tile.labelBitmap != null) {
-                    fullCanvas.drawBitmap(tile.labelBitmap, left, top, labelPaint)
+                val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    alpha = 255
                 }
+
+                fullCanvas.drawColor(0xFF0A1628.toInt())
+
+                for (tile in results) {
+                    val left = tile.gx * TILE_SIZE.toFloat()
+                    val top = tile.gy * TILE_SIZE.toFloat()
+                    val bmp = tile.baseBitmap
+                    if (bmp != null) {
+                        fullCanvas.drawBitmap(bmp, left, top, basePaint)
+                        bmp.recycle()
+                    }
+                    tile.roadsBitmap?.let { roads ->
+                        fullCanvas.drawBitmap(roads, left, top, roadPaint)
+                        roads.recycle()
+                    }
+                    tile.labelBitmap?.let { label ->
+                        fullCanvas.drawBitmap(label, left, top, labelPaint)
+                        label.recycle()
+                    }
+                }
+
+                val exactCenterX = TILE_SIZE + coord.offsetPxX
+                val exactCenterY = TILE_SIZE + coord.offsetPxY
+                val cropLeft = (exactCenterX - OUTPUT_SIZE / 2f).roundToInt()
+                    .coerceIn(0, fullGridSize - OUTPUT_SIZE)
+                val cropTop = (exactCenterY - OUTPUT_SIZE / 2f).roundToInt()
+                    .coerceIn(0, fullGridSize - OUTPUT_SIZE)
+
+                val cropped = createBitmap(OUTPUT_SIZE, OUTPUT_SIZE, Bitmap.Config.RGB_565)
+                val cropCanvas = Canvas(cropped)
+                val cropPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                cropCanvas.drawBitmap(
+                    fullGridBitmap,
+                    Rect(cropLeft, cropTop, cropLeft + OUTPUT_SIZE, cropTop + OUTPUT_SIZE),
+                    Rect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE),
+                    cropPaint
+                )
+
+                bitmapCache.put(key, cropped)
+                cropped
+            } finally {
+                fullGridBitmap.recycle()
             }
-
-            val exactCenterX = TILE_SIZE + coord.offsetPxX
-            val exactCenterY = TILE_SIZE + coord.offsetPxY
-            val cropLeft = (exactCenterX - OUTPUT_SIZE / 2f).roundToInt()
-                .coerceIn(0, fullGridSize - OUTPUT_SIZE)
-            val cropTop = (exactCenterY - OUTPUT_SIZE / 2f).roundToInt()
-                .coerceIn(0, fullGridSize - OUTPUT_SIZE)
-
-            val cropped = createBitmap(OUTPUT_SIZE, OUTPUT_SIZE, Bitmap.Config.ARGB_8888)
-            val cropCanvas = Canvas(cropped)
-            val cropPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            cropCanvas.drawBitmap(
-                fullGridBitmap,
-                Rect(cropLeft, cropTop, cropLeft + OUTPUT_SIZE, cropTop + OUTPUT_SIZE),
-                Rect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE),
-                cropPaint
-            )
-
-            bitmapCache.put(key, cropped)
-            cropped
         }.getOrNull()
     }
 

@@ -207,7 +207,7 @@ object ZephyrWidgetManager {
     ): Pair<String, String> {
         val tz = runCatching { TimeZone.getTimeZone(bundle.timezoneId) }.getOrDefault(TimeZone.getDefault())
         val cal = Calendar.getInstance(tz)
-        val locale = if (isGreek) Locale("el", "GR") else Locale.US
+        val locale = if (isGreek) Locale.forLanguageTag("el-GR") else Locale.US
         val dateStr = runCatching {
             SimpleDateFormat("EEE, MMM d", locale).apply { timeZone = tz }.format(Date())
         }.getOrDefault("Today")

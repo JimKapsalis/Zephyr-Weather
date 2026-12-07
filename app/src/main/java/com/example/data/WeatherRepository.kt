@@ -68,6 +68,9 @@ class WeatherRepository(
             carbonMonoxide = 180.0
         )
         val built = buildResilientFallbackBundle(city, defaultAqi, provider)
+        if (instantPreviewCache.size >= 8) {
+            instantPreviewCache.clear()
+        }
         instantPreviewCache[previewKey] = built
         return built
     }
@@ -123,6 +126,10 @@ class WeatherRepository(
         val prefix = "${cityId}_"
         bundleCache.keys.removeIf { it.startsWith(prefix) }
         instantPreviewCache.keys.removeIf { it.startsWith(prefix) }
+    }
+
+    fun pruneExpiredDiskCache() {
+        diskCache?.pruneExpired()
     }
 
     fun findNearestKnownCity(
@@ -484,7 +491,7 @@ class WeatherRepository(
         )
     )
 
-    private val localGreekCityCatalog = listOf(
+    private val localGreekCityCatalog by lazy { listOf(
         Triple(
             SavedCityEntity(
                 id = 258577L,
@@ -673,7 +680,7 @@ class WeatherRepository(
         Triple(SavedCityEntity(id = 259820L, name = "Καλαμάτα", regionName = "Πελοπόννησος", countryName = "Ελλάδα", latitude = 37.0389, longitude = 22.1142, elevationMeters = 15.0), "καλαματα kalamata", "messinia"),
         Triple(SavedCityEntity(id = 400666L, name = "Ρόδος", regionName = "Νότιο Αιγαίο", countryName = "Ελλάδα", latitude = 36.4341, longitude = 28.2176, elevationMeters = 20.0), "ροδος rhodes rodos", "aegean"),
         Triple(SavedCityEntity(id = 2463679L, name = "Κέρκυρα", regionName = "Ιόνια Νησιά", countryName = "Ελλάδα", latitude = 39.6243, longitude = 19.9217, elevationMeters = 18.0), "κερκυρα corfu kerkyra", "ionian")
-    )
+    ) }
 
     private fun normalizeGreekSearch(input: String): String {
         return input.lowercase(Locale.ROOT)
@@ -1199,6 +1206,10 @@ class WeatherRepository(
         // Never poison the memory cache, disk cache, or Room DB with synthetic offline fallback bundles;
         // if the network was briefly unavailable, the next request should retry live immediately.
         if (bundle.isLiveNetwork) {
+            if (bundleCache.size >= 8 && !bundleCache.containsKey(cacheKey)) {
+                val oldestKey = bundleCache.entries.minByOrNull { it.value.fetchedAtEpochMs }?.key
+                if (oldestKey != null) bundleCache.remove(oldestKey)
+            }
             bundleCache[cacheKey] = bundle
             diskCache?.saveBundle(bundle)
 

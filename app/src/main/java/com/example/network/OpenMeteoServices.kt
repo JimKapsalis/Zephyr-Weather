@@ -292,7 +292,7 @@ object NetworkModule {
     private val moshi: Moshi = Moshi.Builder()
         .build()
 
-    private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+    internal val sharedOkHttpClient: OkHttpClient = OkHttpClient.Builder()
         .connectionPool(okhttp3.ConnectionPool(4, 30, TimeUnit.SECONDS))
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
@@ -300,6 +300,9 @@ object NetworkModule {
         .callTimeout(12, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
+
+    private val okHttpClient: OkHttpClient
+        get() = sharedOkHttpClient
 
     val forecastService: OpenMeteoForecastService by lazy {
         Retrofit.Builder()

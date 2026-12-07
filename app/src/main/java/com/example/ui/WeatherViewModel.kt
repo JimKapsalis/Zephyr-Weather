@@ -75,6 +75,12 @@ enum class WeatherNavTab {
     SETTINGS
 }
 
+enum class DeferredInitStage {
+    NOT_STARTED,
+    SCHEDULED,
+    COMPLETED
+}
+
 data class WeatherUiState(
     val loadingState: LoadingState = LoadingState.Loading,
     val activeTab: WeatherNavTab = WeatherNavTab.FORECAST,
@@ -129,42 +135,27 @@ class WeatherViewModel(
     private val appContext: Context? = null
 ) : ViewModel() {
 
-    private val initialProvider = preferences?.loadProvider() ?: WeatherProvider.BEST_MATCH
-    private val initialUnits = preferences?.loadUnits() ?: WeatherUnits()
-    private val initialLanguage = preferences?.loadLanguage() ?: AppLanguage.ENGLISH
-    private val initialEmyAlerts = preferences?.loadEmyAlerts() ?: true
-    private val initialRainAlerts = preferences?.loadRainAlerts() ?: true
-
-    private val initialRepoSlug = preferences?.loadGitHubRepoSlug() ?: WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG
-
     private val _uiState = MutableStateFlow(
         WeatherUiState(
             loadingState = LoadingState.Loading,
             savedCities = emptyList(),
             suggestedCities = repository.getSuggestedCitiesForSelection(),
-            selectedCityId = preferences?.loadSelectedCityId() ?: -1L,
+            selectedCityId = -1L,
             primaryBundle = null,
             isRefreshing = false,
             isLocatingGps = false,
-            units = initialUnits,
-            language = initialLanguage,
-            selectedProvider = initialProvider,
-            selectedTheme = preferences?.loadTheme() ?: AppThemeSetting.AEGEAN_NIGHT,
-            selectedWordPalette = preferences?.loadWordPalette() ?: WordColorPalette.STANDARD_WHITE,
-            refreshInterval = preferences?.loadRefreshInterval() ?: AutoRefreshInterval.EVERY_15_MIN,
-            batterySaverSyncEnabled = preferences?.loadBatterySaverSync() ?: true,
-            emyAlertsEnabled = initialEmyAlerts,
-            rainAlertsEnabled = initialRainAlerts,
-            activeSevereAlert = null,
-            activeSevereAlerts = emptyList(),
-            githubRepoSlug = initialRepoSlug,
-            latestReleaseDownloadUrl = "https://github.com/$initialRepoSlug/releases/latest/download/$CURRENT_APK_FILENAME",
-            latestReleasePageUrl = "https://github.com/$initialRepoSlug/releases/latest"
+            githubRepoSlug = WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG,
+            latestReleaseDownloadUrl = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest/download/$CURRENT_APK_FILENAME",
+            latestReleasePageUrl = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest"
         )
     )
     val uiState: StateFlow<WeatherUiState> = _uiState.asStateFlow()
 
+    private val _deferredInitStage = MutableStateFlow(DeferredInitStage.NOT_STARTED)
+    val deferredInitStage: StateFlow<DeferredInitStage> = _deferredInitStage.asStateFlow()
+
     private var initialSeedJob: Job? = null
+    private var deferredInitJob: Job? = null
     private var searchJob: Job? = null
     private var autoRefreshJob: Job? = null
     private var gpsLocateJob: Job? = null
@@ -172,10 +163,24 @@ class WeatherViewModel(
     private var isAppInForeground: Boolean = true
     private var hasAutoDetectedOnLoad: Boolean = false
     private var hasDispatchedInitialWeatherNotification: Boolean = false
+    private val deferredServicesStarted = AtomicBoolean(false)
 
     init {
+        // Essential cold-start path ONLY: load persisted preferences, saved cities, and cached weather on Dispatchers.IO
+        // so the ViewModel constructor performs zero disk/IPC work on the main UI thread.
         initialSeedJob = viewModelScope.launch(Dispatchers.IO) {
             runCatching {
+                val loadedProvider = preferences?.loadProvider() ?: WeatherProvider.BEST_MATCH
+                val loadedUnits = preferences?.loadUnits() ?: WeatherUnits()
+                val loadedLanguage = preferences?.loadLanguage() ?: AppLanguage.ENGLISH
+                val loadedTheme = preferences?.loadTheme() ?: AppThemeSetting.AEGEAN_NIGHT
+                val loadedWordPalette = preferences?.loadWordPalette() ?: WordColorPalette.STANDARD_WHITE
+                val loadedRefreshInterval = preferences?.loadRefreshInterval() ?: AutoRefreshInterval.EVERY_15_MIN
+                val loadedBatterySaver = preferences?.loadBatterySaverSync() ?: true
+                val loadedEmyAlerts = preferences?.loadEmyAlerts() ?: true
+                val loadedRainAlerts = preferences?.loadRainAlerts() ?: true
+                val loadedRepoSlug = preferences?.loadGitHubRepoSlug() ?: WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG
+
                 val initialCities = repository.ensureDefaultCitiesSeeded(preferences)
                 if (initialCities.isNotEmpty()) {
                     preferences?.markInitialGpsSetupCompleted()
@@ -183,16 +188,16 @@ class WeatherViewModel(
                     val primaryCity = initialCities.find { it.id == preferredId }
                         ?: initialCities.first()
                     preferences?.saveSelectedCityId(primaryCity.id)
-                    val diskBundle = repository.loadCachedBundleFromDisk(primaryCity, initialProvider)
-                    val openingBundle = diskBundle ?: repository.buildInstantPreviewBundle(primaryCity, initialProvider)
+                    val diskBundle = repository.loadCachedBundleFromDisk(primaryCity, loadedProvider)
+                    val openingBundle = diskBundle ?: repository.buildInstantPreviewBundle(primaryCity, loadedProvider)
                     val initialAlerts = if (diskBundle != null) {
                         withContext(Dispatchers.Default) {
                             SevereWeatherNotifier.evaluateAllActiveAlerts(
                                 bundle = diskBundle,
-                                units = initialUnits,
-                                language = initialLanguage,
-                                emyAlertsEnabled = initialEmyAlerts,
-                                rainAlertsEnabled = initialRainAlerts
+                                units = loadedUnits,
+                                language = loadedLanguage,
+                                emyAlertsEnabled = loadedEmyAlerts,
+                                rainAlertsEnabled = loadedRainAlerts
                             )
                         }
                     } else {
@@ -204,6 +209,18 @@ class WeatherViewModel(
                             primaryBundle = it.primaryBundle ?: openingBundle,
                             savedCities = initialCities,
                             selectedCityId = primaryCity.id,
+                            units = loadedUnits,
+                            language = loadedLanguage,
+                            selectedProvider = loadedProvider,
+                            selectedTheme = loadedTheme,
+                            selectedWordPalette = loadedWordPalette,
+                            refreshInterval = loadedRefreshInterval,
+                            batterySaverSyncEnabled = loadedBatterySaver,
+                            emyAlertsEnabled = loadedEmyAlerts,
+                            rainAlertsEnabled = loadedRainAlerts,
+                            githubRepoSlug = loadedRepoSlug,
+                            latestReleaseDownloadUrl = "https://github.com/$loadedRepoSlug/releases/latest/download/$CURRENT_APK_FILENAME",
+                            latestReleasePageUrl = "https://github.com/$loadedRepoSlug/releases/latest",
                             activeSevereAlert = initialAlerts.firstOrNull() ?: it.activeSevereAlert,
                             activeSevereAlerts = if (initialAlerts.isNotEmpty()) initialAlerts else it.activeSevereAlerts,
                             isInitialDbLoaded = true,
@@ -213,10 +230,10 @@ class WeatherViewModel(
                     }
 
                     val nowMs = System.currentTimeMillis()
-                    val startupFreshnessMs = if (_uiState.value.batterySaverSyncEnabled) {
-                        _uiState.value.refreshInterval.intervalMs.coerceAtLeast(10 * 60 * 1000L)
+                    val startupFreshnessMs = if (loadedBatterySaver) {
+                        loadedRefreshInterval.intervalMs.coerceAtLeast(10 * 60 * 1000L)
                     } else {
-                        _uiState.value.refreshInterval.intervalMs.coerceAtLeast(5 * 60 * 1000L)
+                        loadedRefreshInterval.intervalMs.coerceAtLeast(5 * 60 * 1000L)
                     }
                     val dayRolledOver = hasActiveBundleDayRolledOver(diskBundle)
                     val isDiskFresh = diskBundle != null &&
@@ -240,6 +257,18 @@ class WeatherViewModel(
                         it.copy(
                             savedCities = emptyList(),
                             selectedCityId = -1L,
+                            units = loadedUnits,
+                            language = loadedLanguage,
+                            selectedProvider = loadedProvider,
+                            selectedTheme = loadedTheme,
+                            selectedWordPalette = loadedWordPalette,
+                            refreshInterval = loadedRefreshInterval,
+                            batterySaverSyncEnabled = loadedBatterySaver,
+                            emyAlertsEnabled = loadedEmyAlerts,
+                            rainAlertsEnabled = loadedRainAlerts,
+                            githubRepoSlug = loadedRepoSlug,
+                            latestReleaseDownloadUrl = "https://github.com/$loadedRepoSlug/releases/latest/download/$CURRENT_APK_FILENAME",
+                            latestReleasePageUrl = "https://github.com/$loadedRepoSlug/releases/latest",
                             isInitialDbLoaded = true
                         )
                     }
@@ -315,16 +344,54 @@ class WeatherViewModel(
             }
         }
 
-        appContext?.let { ctx ->
-            viewModelScope.launch(Dispatchers.IO) {
-                WeatherBackgroundSyncScheduler.scheduleBackgroundSync(
-                    context = ctx,
-                    intervalMs = _uiState.value.refreshInterval.intervalMs
-                )
+        // Non-essential services (legacy DB cleanup, disk cache pruning, notification channels,
+        // JobScheduler background sync, auto-refresh loop, GitHub Releases sync) are intentionally
+        // deferred until MainActivity invokes onFirstFrameRendered() after frame 1 commits.
+    }
+
+    /**
+     * Deferred initialization entry point invoked after the first Compose frame renders.
+     * Runs non-essential services in three staggered background IO phases so cold launch
+     * keeps the main UI thread completely unblocked and responsive.
+     */
+    fun onFirstFrameRendered() {
+        if (!deferredServicesStarted.compareAndSet(false, true)) return
+        _deferredInitStage.value = DeferredInitStage.SCHEDULED
+        deferredInitJob = viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                // Phase 1: Lightweight storage maintenance after opening animation settles
+                delay(350L)
+                appContext?.let { ctx ->
+                    WeatherDatabase.cleanupLegacyDatabasesIfNeeded(ctx)
+                }
+                repository.pruneExpiredDiskCache()
+
+                // Phase 2: Non-critical system Binder IPC (notification channels & periodic sync)
+                delay(900L)
+                appContext?.let { ctx ->
+                    SevereWeatherNotifier.ensureChannelsCreated(ctx)
+                    WeatherBackgroundSyncScheduler.scheduleBackgroundSync(
+                        context = ctx,
+                        intervalMs = _uiState.value.refreshInterval.intervalMs
+                    )
+                }
+                restartAutoRefreshLoop()
+
+                // Phase 3: Remote GitHub Releases metadata sync (foreground-only, throttled)
+                syncLiveGitHubReleaseStats()
             }
+            _deferredInitStage.value = DeferredInitStage.COMPLETED
         }
-        syncLiveGitHubReleaseStats()
-        restartAutoRefreshLoop()
+    }
+
+    override fun onCleared() {
+        deferredInitJob?.cancel()
+        initialSeedJob?.cancel()
+        activeWeatherLoadJob?.cancel()
+        autoRefreshJob?.cancel()
+        gpsLocateJob?.cancel()
+        searchJob?.cancel()
+        super.onCleared()
     }
 
     private fun syncLiveGitHubReleaseStats() {
@@ -780,6 +847,9 @@ class WeatherViewModel(
                         forceDispatch = false
                     )
                 }
+                // Stagger widget RemoteViews IPC and radar mosaic pre-warming well past opening animations
+                // so cold start and initial scrolling stay completely lag-free.
+                delay(1_200L)
                 ZephyrWidgetManager.updateAllWidgetsFromBundle(
                     context = appContext,
                     bundle = bundle,
@@ -787,15 +857,16 @@ class WeatherViewModel(
                     language = currentState.language,
                     alert = primaryAlert
                 )
-                // Pre-warm the user's real location satellite radar map in background so opening
-                // the Radar tab displays their exact location immediately on frame 1.
-                runCatching {
-                    SatelliteTileLoader.fetchTownSatelliteMosaic(
-                        latitude = bundle.latitude,
-                        longitude = bundle.longitude,
-                        zoom = 9,
-                        mapStyle = SatelliteMapStyle.HYBRID_SATELLITE
-                    )
+                delay(2_200L)
+                if (isAppInForeground) {
+                    runCatching {
+                        SatelliteTileLoader.fetchTownSatelliteMosaic(
+                            latitude = bundle.latitude,
+                            longitude = bundle.longitude,
+                            zoom = 9,
+                            mapStyle = SatelliteMapStyle.HYBRID_SATELLITE
+                        )
+                    }
                 }
             }
         }
@@ -969,10 +1040,16 @@ class WeatherViewModel(
 
     fun updatePermissions(locationGranted: Boolean, notificationGranted: Boolean) {
         _uiState.update {
-            it.copy(
-                isLocationPermissionGranted = locationGranted,
-                isNotificationPermissionGranted = notificationGranted
-            )
+            if (it.isLocationPermissionGranted == locationGranted &&
+                it.isNotificationPermissionGranted == notificationGranted
+            ) {
+                it
+            } else {
+                it.copy(
+                    isLocationPermissionGranted = locationGranted,
+                    isNotificationPermissionGranted = notificationGranted
+                )
+            }
         }
     }
 
@@ -2373,7 +2450,6 @@ class WeatherViewModel(
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     val appContext = context.applicationContext
-                    SevereWeatherNotifier.ensureChannelsCreated(appContext)
                     val db = WeatherDatabase.getInstance(appContext)
                     val diskCache = WeatherBundleDiskCache(appContext)
                     val repo = WeatherRepository(db.cityDao(), diskCache = diskCache)

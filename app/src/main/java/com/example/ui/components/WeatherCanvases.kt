@@ -93,23 +93,34 @@ import androidx.compose.ui.unit.Dp
 import com.example.R
 import com.example.util.rememberTownSatelliteImageBitmap
 
-private val UNSCALED_SKY_BITMAP_CACHE = HashMap<Int, ImageBitmap>(8)
+private val UNSCALED_SKY_BITMAP_CACHE = android.util.LruCache<Int, ImageBitmap>(2)
+
+fun clearSkyBitmapCache() {
+    UNSCALED_SKY_BITMAP_CACHE.evictAll()
+}
 
 @Composable
 private fun rememberUnscaledSkyBitmap(resId: Int): ImageBitmap? {
-    val context = LocalContext.current
-    return remember(resId) {
-        UNSCALED_SKY_BITMAP_CACHE[resId] ?: runCatching {
-            val opts = BitmapFactory.Options().apply {
-                inScaled = false
-                inSampleSize = 2
-                inPreferredConfig = Bitmap.Config.ARGB_8888
+    val appResources = LocalContext.current.applicationContext.resources
+    val initial = remember(resId) { UNSCALED_SKY_BITMAP_CACHE.get(resId) }
+    val loaded by androidx.compose.runtime.produceState(initialValue = initial, key1 = resId) {
+        if (value == null) {
+            val decoded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                UNSCALED_SKY_BITMAP_CACHE.get(resId) ?: runCatching {
+                    val opts = BitmapFactory.Options().apply {
+                        inScaled = false
+                        inSampleSize = 1
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    }
+                    BitmapFactory.decodeResource(appResources, resId, opts)?.asImageBitmap()
+                }.getOrNull()?.also { bmp ->
+                    UNSCALED_SKY_BITMAP_CACHE.put(resId, bmp)
+                }
             }
-            BitmapFactory.decodeResource(context.resources, resId, opts)?.asImageBitmap()
-        }.getOrNull()?.also { decoded ->
-            UNSCALED_SKY_BITMAP_CACHE[resId] = decoded
+            value = decoded
         }
     }
+    return loaded
 }
 
 /**
@@ -798,14 +809,6 @@ fun WeatherSkyBackdrop(
                 if (unscaledBitmap != null) {
                     Image(
                         bitmap = unscaledBitmap,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        alpha = photoAlpha,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(id = activeSkyDrawable),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         alpha = photoAlpha,
@@ -1613,8 +1616,6 @@ fun AnimatedWeatherStatusIcon(
                         cap = StrokeCap.Round
                     )
                 }
-
-                else -> {}
             }
         }
 

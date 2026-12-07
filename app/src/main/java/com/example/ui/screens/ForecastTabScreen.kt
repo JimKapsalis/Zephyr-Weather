@@ -229,28 +229,59 @@ fun ForecastTabScreen(
     }
 
     val pullToRefreshState = rememberPullToRefreshState()
-    val listState = rememberLazyListState()
     val latestOnScrollingChanged by rememberUpdatedState(onScrollingChanged)
+    val latestCities by rememberUpdatedState(savedCities)
+    val latestSelectedId by rememberUpdatedState(selectedCityId)
+    val latestOnSelectCity by rememberUpdatedState(onSelectCity)
 
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress }
+    var isPagerScrolling by remember { mutableStateOf(false) }
+    var isListScrolling by remember { mutableStateOf(false) }
+
+    val selectedCityIndex = remember(savedCities, selectedCityId) {
+        savedCities.indexOfFirst { it.id == selectedCityId }.coerceAtLeast(0)
+    }
+    val hasMultipleCities = savedCities.size > 1
+    val cityPagerState = rememberPagerState(
+        initialPage = selectedCityIndex.coerceIn(0, (savedCities.size - 1).coerceAtLeast(0)),
+        pageCount = { savedCities.size.coerceAtLeast(1) }
+    )
+
+    LaunchedEffect(isPagerScrolling, isListScrolling) {
+        latestOnScrollingChanged(isPagerScrolling || isListScrolling)
+    }
+
+    // Sync external selectedCityId changes (e.g. clicking a chip or Cities tab) -> HorizontalPager
+    LaunchedEffect(selectedCityIndex, savedCities.size) {
+        if (hasMultipleCities &&
+            !cityPagerState.isScrollInProgress &&
+            selectedCityIndex in 0 until cityPagerState.pageCount &&
+            cityPagerState.currentPage != selectedCityIndex
+        ) {
+            cityPagerState.animateScrollToPage(selectedCityIndex)
+        }
+    }
+
+    // Sync user horizontal swipe -> selectedCityId in ViewModel without mid-swipe bounce
+    LaunchedEffect(cityPagerState, hasMultipleCities) {
+        if (!hasMultipleCities) {
+            isPagerScrolling = false
+            return@LaunchedEffect
+        }
+        snapshotFlow { Pair(cityPagerState.settledPage, cityPagerState.isScrollInProgress) }
             .distinctUntilChanged()
-            .collect { scrolling ->
-                latestOnScrollingChanged(scrolling)
+            .collect { (settled, scrolling) ->
+                isPagerScrolling = scrolling
+                if (!scrolling) {
+                    val targetCity = latestCities.getOrNull(settled)
+                    if (targetCity != null && targetCity.id != latestSelectedId) {
+                        latestOnSelectCity(targetCity)
+                    }
+                }
             }
     }
+
     DisposableEffect(Unit) {
         onDispose { latestOnScrollingChanged(false) }
-    }
-
-    val dailyOverallMin = remember(bundle?.daily) {
-        bundle?.daily?.minOfOrNull { it.minTempC } ?: 5.0
-    }
-    val dailyOverallMax = remember(bundle?.daily) {
-        bundle?.daily?.maxOfOrNull { it.maxTempC } ?: 28.0
-    }
-    val hourly24 = remember(bundle?.hourly) {
-        bundle?.hourly?.take(24).orEmpty()
     }
 
     PullToRefreshBox(
@@ -272,14 +303,141 @@ fun ForecastTabScreen(
             .fillMaxSize()
             .testTag("forecast_pull_to_refresh")
     ) {
-        LazyColumn(
-            state = listState,
+        HorizontalPager(
+            state = cityPagerState,
+            beyondViewportPageCount = 0,
+            userScrollEnabled = hasMultipleCities,
+            key = { page -> savedCities.getOrNull(page)?.id ?: page },
             modifier = Modifier
                 .fillMaxSize()
-                .testTag("forecast_tab_list"),
-            contentPadding = PaddingValues(top = 6.dp, bottom = 116.dp),
-            verticalArrangement = Arrangement.Top
-        ) {
+                .testTag("forecast_city_swipe_pager")
+        ) { page ->
+            val pageCity = savedCities.getOrNull(page)
+            val pageBundle = remember(bundle, pageCity, selectedProvider) {
+                when {
+                    bundle == null -> null
+                    pageCity == null || pageCity.id == bundle.cityId -> bundle
+                    else -> bundle.copy(
+                        cityId = pageCity.id,
+                        cityName = pageCity.name,
+                        regionName = pageCity.regionName,
+                        countryName = pageCity.countryName,
+                        latitude = pageCity.latitude,
+                        longitude = pageCity.longitude,
+                        elevationMeters = pageCity.elevationMeters,
+                        provider = selectedProvider,
+                        current = bundle.current.copy(
+                            tempC = pageCity.cachedTempC,
+                            highC = pageCity.cachedHighC,
+                            lowC = pageCity.cachedLowC,
+                            weatherCode = pageCity.cachedWeatherCode,
+                            isDay = pageCity.cachedIsDay
+                        ),
+                        airQuality = bundle.airQuality.copy(
+                            usAqi = pageCity.cachedAqi
+                        )
+                    )
+                }
+            }
+            val isActivePage = pageCity == null || pageCity.id == selectedCityId
+            ForecastCityPageColumn(
+                bundle = pageBundle,
+                savedCities = savedCities,
+                selectedCityId = selectedCityId,
+                selectedProvider = selectedProvider,
+                chartMode = chartMode,
+                selectedHourIndex = if (isActivePage) selectedHourIndex else 0,
+                expandedDayIndex = if (isActivePage) expandedDayIndex else null,
+                units = units,
+                language = language,
+                isRefreshing = isRefreshing,
+                isLocatingGps = isLocatingGps,
+                searchQuery = searchQuery,
+                searchResults = searchResults,
+                isSearching = isSearching,
+                animationTriggerKey = animationTriggerKey,
+                resolvedAlerts = if (isActivePage) resolvedAlerts else emptyList(),
+                dismissedAlertIds = dismissedAlertIds,
+                onRefresh = onRefresh,
+                onSearchQueryChange = onSearchQueryChange,
+                onAddAndSelectCity = onAddAndSelectCity,
+                onRequestGpsLocation = onRequestGpsLocation,
+                onTriggerTestAlert = onTriggerTestAlert,
+                onDismissAlert = onDismissAlert,
+                onRestoreDismissedAlerts = onRestoreDismissedAlerts,
+                onSelectCity = onSelectCity,
+                onSelectChartMode = onSelectChartMode,
+                onSelectHourIndex = onSelectHourIndex,
+                onToggleExpandDay = onToggleExpandDay,
+                onNavigateToRadar = onNavigateToRadar,
+                onScrollingChanged = { scrolling -> isListScrolling = scrolling }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ForecastCityPageColumn(
+    bundle: CityWeatherBundle?,
+    savedCities: List<SavedCityEntity>,
+    selectedCityId: Long,
+    selectedProvider: WeatherProvider,
+    chartMode: HourlyChartMode,
+    selectedHourIndex: Int,
+    expandedDayIndex: Int?,
+    units: WeatherUnits,
+    language: AppLanguage,
+    isRefreshing: Boolean,
+    isLocatingGps: Boolean,
+    searchQuery: String,
+    searchResults: List<SavedCityEntity>,
+    isSearching: Boolean,
+    animationTriggerKey: Int,
+    resolvedAlerts: List<SevereWeatherAlertEvent>,
+    dismissedAlertIds: Set<String>,
+    onRefresh: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onAddAndSelectCity: (SavedCityEntity) -> Unit,
+    onRequestGpsLocation: () -> Unit,
+    onTriggerTestAlert: () -> Unit,
+    onDismissAlert: (String) -> Unit,
+    onRestoreDismissedAlerts: () -> Unit,
+    onSelectCity: (SavedCityEntity) -> Unit,
+    onSelectChartMode: (HourlyChartMode) -> Unit,
+    onSelectHourIndex: (Int) -> Unit,
+    onToggleExpandDay: (Int) -> Unit,
+    onNavigateToRadar: () -> Unit,
+    onScrollingChanged: (Boolean) -> Unit
+) {
+    val listState = rememberLazyListState()
+    val latestOnScrollingChanged by rememberUpdatedState(onScrollingChanged)
+
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling ->
+                latestOnScrollingChanged(scrolling)
+            }
+    }
+
+    val dailyOverallMin = remember(bundle?.daily) {
+        bundle?.daily?.minOfOrNull { it.minTempC } ?: 5.0
+    }
+    val dailyOverallMax = remember(bundle?.daily) {
+        bundle?.daily?.maxOfOrNull { it.maxTempC } ?: 28.0
+    }
+    val hourly24 = remember(bundle?.hourly) {
+        bundle?.hourly?.take(24).orEmpty()
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("forecast_tab_list"),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 116.dp),
+        verticalArrangement = Arrangement.Top
+    ) {
             // 0. Home Screen City Search Bar & Quick City Chips
             item(key = "home_search_and_chips", contentType = "search_bar") {
                 HomeCitySearchAndQuickSwitchCard(
@@ -311,12 +469,10 @@ fun ForecastTabScreen(
                 return@LazyColumn
             }
 
-            // 1. Swipeable Hero Weather Pager (Automatic Live Environment Sky, without manual sky selector)
+            // 1. Hero Weather Card (full screen swiping handled cleanly by parent HorizontalPager)
             item(key = "hero_weather_pager_section", contentType = "hero_pager") {
-                SwipeableCityHeroPager(
+                CurrentWeatherHeroSection(
                     bundle = bundle,
-                    savedCities = savedCities,
-                    selectedCityId = selectedCityId,
                     selectedProvider = selectedProvider,
                     units = units,
                     language = language,
@@ -324,11 +480,10 @@ fun ForecastTabScreen(
                     animationTriggerKey = animationTriggerKey,
                     isRefreshing = isRefreshing,
                     onRefresh = onRefresh,
-                    onSelectCity = onSelectCity,
                     onNavigateToRadar = onNavigateToRadar,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 16.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                 )
             }
 
@@ -800,7 +955,6 @@ fun ForecastTabScreen(
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                 )
             }
-        }
     }
 }
 

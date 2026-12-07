@@ -471,6 +471,17 @@ class ExampleRobolectricTest {
             initialState.loadingState is com.example.ui.LoadingState.Loading
         )
         assertEquals(null, initialState.primaryBundle)
+        assertEquals(
+            "Non-essential services must remain deferred until the first UI frame renders",
+            com.example.ui.DeferredInitStage.NOT_STARTED,
+            viewModel.deferredInitStage.value
+        )
+        viewModel.onFirstFrameRendered()
+        assertTrue(
+            "Calling onFirstFrameRendered() should schedule or complete deferred non-essential services",
+            viewModel.deferredInitStage.value == com.example.ui.DeferredInitStage.SCHEDULED ||
+                viewModel.deferredInitStage.value == com.example.ui.DeferredInitStage.COMPLETED
+        )
     }
 
     @Test
@@ -667,10 +678,12 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `verify Web Mercator satellite tile computation and town satellite drawable resource`() {
+    fun `verify Web Mercator satellite tile computation and optimized sky drawable resource`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val drawable = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.img_satellite_town)
-        assertTrue("Bundled satellite town photo drawable should exist", drawable != null)
+        val drawable = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.img_sky_clear_day)
+        assertTrue("Optimized sky backdrop drawable should exist", drawable != null)
+        com.example.util.SatelliteTileLoader.trimMemoryCaches()
+        com.example.util.SatelliteTileLoader.clearMemoryCaches()
 
         val tile = com.example.util.SatelliteTileLoader.computeWebMercatorTile(
             lat = 37.9838,

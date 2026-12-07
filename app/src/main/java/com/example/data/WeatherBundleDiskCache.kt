@@ -48,6 +48,13 @@ class WeatherBundleDiskCache(context: Context) {
                 targetFile.writeText(json, Charsets.UTF_8)
                 tmpFile.delete()
             }
+            // Keep disk storage lean by retaining only the 12 most recently used cached city bundles
+            val files = cacheDir.listFiles { f -> f.isFile && f.name.endsWith(".json") }
+            if (files != null && files.size > MAX_CACHED_FILES) {
+                files.sortedByDescending { it.lastModified() }
+                    .drop(MAX_CACHED_FILES)
+                    .forEach { it.delete() }
+            }
         }
     }
 
@@ -111,6 +118,7 @@ class WeatherBundleDiskCache(context: Context) {
         private const val CACHE_DIR_NAME = "zephyr_bundle_cache"
         private const val SCHEMA_VERSION = 1
         private const val MAX_DISK_CACHE_AGE_MS = 72L * 60L * 60L * 1000L // 72 hours
+        private const val MAX_CACHED_FILES = 12
     }
 }
 

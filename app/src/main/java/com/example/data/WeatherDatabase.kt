@@ -80,15 +80,6 @@ abstract class WeatherDatabase : RoomDatabase() {
         fun getInstance(context: Context): WeatherDatabase {
             return INSTANCE ?: synchronized(this) {
                 val appCtx = context.applicationContext ?: context
-                runCatching {
-                    val cleanupPrefs = appCtx.getSharedPreferences("zephyr_weather_prefs", Context.MODE_PRIVATE)
-                    if (!cleanupPrefs.getBoolean("legacy_dbs_cleaned_v8", false)) {
-                        appCtx.deleteDatabase("zephyr_weather_v5.db")
-                        appCtx.deleteDatabase("zephyr_weather_v6.db")
-                        appCtx.deleteDatabase("zephyr_weather_v7.db")
-                        cleanupPrefs.edit { putBoolean("legacy_dbs_cleaned_v8", true) }
-                    }
-                }
                 val instance = Room.databaseBuilder(
                     appCtx,
                     WeatherDatabase::class.java,
@@ -101,14 +92,33 @@ abstract class WeatherDatabase : RoomDatabase() {
                 instance
             }
         }
+
+        /**
+         * Deferred background maintenance: removes legacy v5/v6/v7 Room DB files off the main thread.
+         */
+        fun cleanupLegacyDatabasesIfNeeded(context: Context) {
+            runCatching {
+                val appCtx = context.applicationContext ?: context
+                val cleanupPrefs = appCtx.getSharedPreferences("zephyr_weather_prefs", Context.MODE_PRIVATE)
+                if (!cleanupPrefs.getBoolean("legacy_dbs_cleaned_v8", false)) {
+                    appCtx.deleteDatabase("zephyr_weather_v5.db")
+                    appCtx.deleteDatabase("zephyr_weather_v6.db")
+                    appCtx.deleteDatabase("zephyr_weather_v7.db")
+                    cleanupPrefs.edit { putBoolean("legacy_dbs_cleaned_v8", true) }
+                }
+            }
+        }
     }
 }
 
 class WeatherPreferences(context: Context) {
-    private val prefs: SharedPreferences = (context.applicationContext ?: context).getSharedPreferences(
-        "zephyr_weather_prefs",
-        Context.MODE_PRIVATE
-    )
+    private val appContext: Context = context.applicationContext ?: context
+    private val prefs: SharedPreferences by lazy {
+        appContext.getSharedPreferences(
+            "zephyr_weather_prefs",
+            Context.MODE_PRIVATE
+        )
+    }
 
     fun loadUnits(): WeatherUnits {
         return runCatching {

@@ -19,6 +19,13 @@
 - **True Lazy 10-Day Forecast**: Split the 10-Day Forecast into individual per-day `LazyColumn` glass slice items so Compose only composes and draws visible rows.
 - **GPU RenderNode Backdrop & Immutable Models**: Annotated weather models with `@Immutable`, cached full-screen sky photography on a GPU `graphicsLayer()`, hoisted hourly chart brushes out of draw loops, and memoized sky gradients and hero styles for buttery-smooth scrolling.
 
+### 👆 Full-Screen Swipe Between Saved Cities
+- **Swipe Anywhere on Forecast**: Glide left or right anywhere on the Forecast screen to smoothly switch between your GPS location and saved cities without opening the Cities tab.
+
+### 🪶 Smaller APK, Lower Storage & Low-RAM Engine
+- **~5 MB Smaller APK**: Removed unused/duplicate imagery, optimized sky photography to crisp lightweight assets (~357 KB total), stripped 78+ unused library languages (`en`/`el` only), and enabled R8 + resource shrinking for release builds.
+- **60+ MB Lower Peak RAM**: Bounded radar & basemap tile caches to ≤10 MB (`RGB_565` opaque basemaps + instant temporary bitmap recycling), capped sky backdrop cache to 2 entries, capped disk bundle cache to 12 files, shared one OkHttp connection pool, and added automatic background memory trimming (`ZephyrApplication.onTrimMemory`).
+
 ### 🧩 4 Weather-Reactive Liquid Glass Home Screen Widgets + Widget Studio
 - **Zephyr Glance (`2×2`)** — City, weather icon, hero temperature, condition, and a Liquid Glass bottom capsule with High/Low and rain %.
 - **Zephyr Chrono (`4×2`)** — Giant live `TextClock` with date & day period paired with live weather and a **5-hour Liquid Glass forecast strip** with glowing `Now` capsule.

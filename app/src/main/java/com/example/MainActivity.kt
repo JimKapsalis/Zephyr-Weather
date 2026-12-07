@@ -141,11 +141,8 @@ import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
-    private lateinit var fusedLocationClient: FusedLocationProviderClient
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -154,7 +151,7 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         setContent {
-            ZephyrWeatherApp(fusedLocationClient = fusedLocationClient)
+            ZephyrWeatherApp()
         }
     }
 }
@@ -236,8 +233,12 @@ fun ZephyrWeatherApp(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val activeFusedClient = remember(context, fusedLocationClient) {
-        fusedLocationClient ?: LocationServices.getFusedLocationProviderClient(context)
+    val resolveFusedClient: () -> FusedLocationProviderClient = remember(context, fusedLocationClient) {
+        var cachedClient: FusedLocationProviderClient? = fusedLocationClient
+        {
+            cachedClient ?: LocationServices.getFusedLocationProviderClient(context.applicationContext)
+                .also { cachedClient = it }
+        }
     }
 
     var pendingTestAlertAfterNotifPermission by remember { mutableStateOf(false) }
@@ -335,7 +336,7 @@ fun ZephyrWeatherApp(
         if (granted) {
             fetchCurrentCoordinatesWithFusedClient(
                 context = context,
-                fusedLocationClient = activeFusedClient,
+                fusedLocationClient = resolveFusedClient(),
                 viewModel = viewModel
             )
         } else {
@@ -355,7 +356,7 @@ fun ZephyrWeatherApp(
         if (hasFine || hasCoarse) {
             fetchCurrentCoordinatesWithFusedClient(
                 context = context,
-                fusedLocationClient = activeFusedClient,
+                fusedLocationClient = resolveFusedClient(),
                 viewModel = viewModel
             )
         } else {
@@ -371,8 +372,11 @@ fun ZephyrWeatherApp(
         }
     }
 
-    // On launch, sync current permission states and fetch coordinates via FusedLocationProviderClient if permitted
-    LaunchedEffect(Unit) {
+    // Wait until Compose commits the very first frame before kicking off deferred non-essential services
+    // and launch-time permission/location sync so cold start keeps the UI thread completely responsive.
+    LaunchedEffect(viewModel) {
+        androidx.compose.runtime.withFrameNanos { }
+        viewModel.onFirstFrameRendered()
         val hasFine = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
@@ -1439,7 +1443,7 @@ fun LocationSetupSearchingScreen(
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Image(
-                    painter = painterResource(id = R.drawable.img_atmosphere_hero),
+                    painter = painterResource(id = R.drawable.img_sky_clear_day),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alpha = 0.22f,

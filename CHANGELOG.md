@@ -21,6 +21,13 @@ All notable changes to **Zephyr Weather** are documented in this file.
 - **Zephyr Glance (`2×2`)**, **Zephyr Chrono (`4×2`)**, **Zephyr Horizon (`4×2`)**, and **Zephyr Command (`4×3`)** — built from scratch with 3-layer translucent Liquid Glass drawables that dynamically shift tint for Clear Day, Sunset Dusk, Rain Storm, and Starlit Midnight.
 - **Visual Liquid Glass Widget Studio**: Live interactive widget previews powered by your active city's real weather in **Settings** with one-tap **Add** pinning (`requestPinAppWidget`).
 
+### 👆 Full-Screen Swipe Between Saved Cities
+- **Swipe Anywhere on Forecast**: Wrapped the entire Forecast dashboard in a zero-overhead `HorizontalPager` (`beyondViewportPageCount = 0`) so you can swipe left/right anywhere on the screen to jump smoothly between your GPS location and saved cities with zero visual clutter.
+
+### 🪶 Smaller APK, Lower Storage & Low-RAM Engine
+- **~5 MB Smaller APK**: Removed the unused 1.35 MB fallback map photo and duplicate hero image, optimized all 7 sky backdrops from 3.24 MB down to ~357 KB, stripped 78+ unused library locale packs (`resourceConfigurations = ["en", "el"]`), excluded redundant metadata, and enabled R8 minification & resource shrinking for release builds.
+- **Dramatically Lower RAM & Disk Usage**: Cut radar & map tile RAM cache ceilings from ~72 MB down to ≤10 MB using KB-bounded `LruCache`s and `RGB_565` opaque basemaps, recycled temporary tile canvases immediately, bounded sky backdrop RAM to 2 entries, capped disk weather cache to 12 recent files, shared a single `OkHttpClient` pool, and added `ZephyrApplication.onTrimMemory` to automatically release bitmap caches when backgrounded.
+
 ### 🗺️ Instant Real-Location Weather Radar & Hardened GitHub Updater
 - **Zero USA / Placeholder Flash**: Eliminated the static fallback map image and added synchronous cache reads plus automatic background radar tile pre-warming so the **Radar** tab opens straight to your real location.
 - **Reliable `v1.4.7` APK Export & Updater**: Cleanly exports `ZephyrWeather.1.4.7.apk` and automatically removes stale prior-version APKs across root, `releases/`, and `public/assets/`.
