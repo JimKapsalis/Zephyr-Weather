@@ -126,7 +126,6 @@ import com.example.ui.screens.CitiesTabScreen
 import com.example.ui.screens.ForecastTabScreen
 import com.example.ui.screens.RadarTabScreen
 import com.example.ui.screens.SettingsTabScreen
-import com.example.ui.screens.rememberLiveGreeceClock
 import com.example.ui.theme.AmberSol
 import com.example.ui.theme.CyanGlow
 import com.example.ui.theme.CyanZephyr
@@ -450,7 +449,7 @@ fun ZephyrWeatherApp(
     ) {
         val currentLoadingState = state.loadingState
         val activeBundle = state.primaryBundle ?: (currentLoadingState as? LoadingState.Success)?.bundle
-        val liveClock = rememberLiveGreeceClock(activeBundle?.timezoneId)
+        val liveClock = activeBundle?.currentLocalTimeLabel?.takeIf { it.isNotBlank() } ?: "14:00"
         val todayDaily = activeBundle?.daily?.firstOrNull()
         val sunriseTime = todayDaily?.sunriseTime ?: "06:30"
         val sunsetTime = todayDaily?.sunsetTime ?: "19:30"

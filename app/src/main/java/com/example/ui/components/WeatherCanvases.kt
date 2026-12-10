@@ -5,9 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.repeatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -110,7 +108,7 @@ private fun rememberUnscaledSkyBitmap(resId: Int): ImageBitmap? {
                     val opts = BitmapFactory.Options().apply {
                         inScaled = false
                         inSampleSize = 1
-                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                        inPreferredConfig = Bitmap.Config.RGB_565
                     }
                     BitmapFactory.decodeResource(appResources, resId, opts)?.asImageBitmap()
                 }.getOrNull()?.also { bmp ->
@@ -339,22 +337,20 @@ fun WeatherParticleSystem(
             SkyParticleEffect.SNOW_STORM -> if (isCompactOverlay) 7000 else 5800
             else -> if (isCompactOverlay) 12000 else 10000
         }
+        var hasCompletedCycles = false
         snapshotFlow { pausedState.value }.collectLatest { isPaused ->
-            if (!isPaused) {
-                val remaining = (1f - cyclePhaseAnim.value).coerceIn(0.01f, 1f)
-                val firstDuration = (cycleDurationMs * remaining).roundToInt().coerceAtLeast(16)
-                cyclePhaseAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = firstDuration, easing = LinearEasing)
-                )
+            if (!isPaused && !hasCompletedCycles) {
                 cyclePhaseAnim.snapTo(0f)
                 cyclePhaseAnim.animateTo(
                     targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
+                    animationSpec = repeatable(
+                        iterations = 3,
                         animation = tween(durationMillis = cycleDurationMs, easing = LinearEasing),
                         repeatMode = RepeatMode.Restart
                     )
                 )
+                hasCompletedCycles = true
+                cyclePhaseAnim.snapTo(0.25f)
             }
         }
     }
@@ -1390,22 +1386,20 @@ fun ProvideSharedWeatherIconAnimation(
             sharedPhaseAnim.snapTo(0.20f)
             return@LaunchedEffect
         }
+        var hasCompletedCycles = false
         snapshotFlow { pausedState.value }.collectLatest { isPaused ->
-            if (!isPaused) {
-                val remaining = (1f - sharedPhaseAnim.value).coerceIn(0.01f, 1f)
-                val firstDuration = (3200f * remaining).roundToInt().coerceAtLeast(16)
-                sharedPhaseAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = firstDuration, easing = LinearEasing)
-                )
+            if (!isPaused && !hasCompletedCycles) {
                 sharedPhaseAnim.snapTo(0f)
                 sharedPhaseAnim.animateTo(
                     targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
+                    animationSpec = repeatable(
+                        iterations = 2,
                         animation = tween(durationMillis = 3200, easing = LinearEasing),
                         repeatMode = RepeatMode.Restart
                     )
                 )
+                hasCompletedCycles = true
+                sharedPhaseAnim.snapTo(0.20f)
             }
         }
     }
@@ -1457,11 +1451,13 @@ fun AnimatedWeatherStatusIcon(
                 localPhaseAnim.snapTo(0f)
                 localPhaseAnim.animateTo(
                     targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
+                    animationSpec = repeatable(
+                        iterations = 2,
                         animation = tween(durationMillis = 3200, easing = LinearEasing),
                         repeatMode = RepeatMode.Restart
                     )
                 )
+                localPhaseAnim.snapTo(0.20f)
             } else {
                 localPhaseAnim.snapTo(0.20f)
             }
@@ -1697,11 +1693,13 @@ fun LottieStyleWeatherHeroBadge(
                 localOrbitPhase.snapTo(0f)
                 localOrbitPhase.animateTo(
                     targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
+                    animationSpec = repeatable(
+                        iterations = 2,
                         animation = tween(durationMillis = 4800, easing = LinearEasing),
                         repeatMode = RepeatMode.Restart
                     )
                 )
+                localOrbitPhase.snapTo(0.125f)
             }
         }
         localOrbitPhase.asState()

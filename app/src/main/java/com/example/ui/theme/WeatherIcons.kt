@@ -1,20 +1,5 @@
 package com.example.ui.theme
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -1320,25 +1305,264 @@ object WeatherIcons {
         }.build()
     }
 
-    val ExpandLess: ImageVector = Icons.Filled.KeyboardArrowUp
-    val ExpandMore: ImageVector = Icons.Filled.KeyboardArrowDown
+    private fun buildMaterialIcon(
+        name: String,
+        block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit
+    ): ImageVector = ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(fill = SolidColor(Color.White), pathBuilder = block)
+    }.build()
+
+    val ExpandLess: ImageVector by lazy {
+        buildMaterialIcon("ExpandLess") {
+            moveTo(7.41f, 15.41f)
+            lineTo(12f, 10.83f)
+            lineTo(16.59f, 15.41f)
+            lineTo(18f, 14f)
+            lineTo(12f, 8f)
+            lineTo(6f, 14f)
+            close()
+        }
+    }
+    val ExpandMore: ImageVector by lazy {
+        buildMaterialIcon("ExpandMore") {
+            moveTo(7.41f, 8.59f)
+            lineTo(12f, 13.17f)
+            lineTo(16.59f, 8.59f)
+            lineTo(18f, 10f)
+            lineTo(12f, 16f)
+            lineTo(6f, 10f)
+            close()
+        }
+    }
     val PushPin: ImageVector by lazy { AutoAwesome }
     val PushPinOutlined: ImageVector by lazy { AutoAwesome }
-    val DeleteOutline: ImageVector = Icons.Filled.Delete
-    val CompareArrows: ImageVector = Icons.Filled.Refresh
+    val DeleteOutline: ImageVector by lazy {
+        buildMaterialIcon("DeleteOutline") {
+            moveTo(6f, 19f)
+            curveTo(6f, 20.1f, 6.9f, 21f, 8f, 21f)
+            horizontalLineTo(16f)
+            curveTo(17.1f, 21f, 18f, 20.1f, 18f, 19f)
+            verticalLineTo(7f)
+            horizontalLineTo(6f)
+            verticalLineTo(19f)
+            close()
+            moveTo(19f, 4f)
+            horizontalLineTo(15.5f)
+            lineTo(14.5f, 3f)
+            horizontalLineTo(9.5f)
+            lineTo(8.5f, 4f)
+            horizontalLineTo(5f)
+            verticalLineTo(6f)
+            horizontalLineTo(19f)
+            verticalLineTo(4f)
+            close()
+        }
+    }
+    val Refresh: ImageVector by lazy {
+        buildMaterialIcon("Refresh") {
+            moveTo(17.65f, 6.35f)
+            curveTo(16.2f, 4.9f, 14.21f, 4f, 12f, 4f)
+            curveTo(7.58f, 4f, 4.01f, 7.58f, 4.01f, 12f)
+            curveTo(4.01f, 16.42f, 7.58f, 20f, 12f, 20f)
+            curveTo(15.73f, 20f, 18.84f, 17.45f, 19.73f, 14f)
+            horizontalLineTo(17.65f)
+            curveTo(16.83f, 16.33f, 14.61f, 18f, 12f, 18f)
+            curveTo(8.69f, 18f, 6f, 15.31f, 6f, 12f)
+            curveTo(6f, 8.69f, 8.69f, 6f, 12f, 6f)
+            curveTo(13.66f, 6f, 15.14f, 6.69f, 16.22f, 7.78f)
+            lineTo(13f, 11f)
+            horizontalLineTo(20f)
+            verticalLineTo(4f)
+            lineTo(17.65f, 6.35f)
+            close()
+        }
+    }
+    val CompareArrows: ImageVector by lazy { Refresh }
     val Palette: ImageVector by lazy { AutoAwesome }
-    val NotificationsActive: ImageVector = Icons.Filled.Notifications
-    val HealthAndSafety: ImageVector = Icons.Filled.Info
+    val NotificationsActive: ImageVector by lazy {
+        buildMaterialIcon("NotificationsActive") {
+            moveTo(12f, 22f)
+            curveTo(13.1f, 22f, 14f, 21.1f, 14f, 20f)
+            horizontalLineTo(10f)
+            curveTo(10f, 21.1f, 10.89f, 22f, 12f, 22f)
+            close()
+            moveTo(18f, 16f)
+            verticalLineTo(11f)
+            curveTo(18f, 7.93f, 16.36f, 5.36f, 13.5f, 4.68f)
+            verticalLineTo(4f)
+            curveTo(13.5f, 3.17f, 12.83f, 2.5f, 12f, 2.5f)
+            curveTo(11.17f, 2.5f, 10.5f, 3.17f, 10.5f, 4f)
+            verticalLineTo(4.68f)
+            curveTo(7.63f, 5.36f, 6f, 7.92f, 6f, 11f)
+            verticalLineTo(16f)
+            lineTo(4f, 18f)
+            verticalLineTo(19f)
+            horizontalLineTo(20f)
+            verticalLineTo(18f)
+            lineTo(18f, 16f)
+            close()
+        }
+    }
+    val HealthAndSafety: ImageVector by lazy {
+        buildMaterialIcon("Info") {
+            moveTo(12f, 2f)
+            curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f)
+            curveTo(2f, 17.52f, 6.48f, 22f, 12f, 22f)
+            curveTo(17.52f, 22f, 22f, 17.52f, 22f, 12f)
+            curveTo(22f, 6.48f, 17.52f, 2f, 12f, 2f)
+            close()
+            moveTo(13f, 17f)
+            horizontalLineTo(11f)
+            verticalLineTo(11f)
+            horizontalLineTo(13f)
+            verticalLineTo(17f)
+            close()
+            moveTo(13f, 9f)
+            horizontalLineTo(11f)
+            verticalLineTo(7f)
+            horizontalLineTo(13f)
+            verticalLineTo(9f)
+            close()
+        }
+    }
     val Explore: ImageVector by lazy { CompassCalibration }
-    val LocationOn: ImageVector = Icons.Filled.LocationOn
-    val Search: ImageVector = Icons.Filled.Search
-    val Clear: ImageVector = Icons.Filled.Clear
-    val AddCircle: ImageVector = Icons.Filled.AddCircle
-    val Check: ImageVector = Icons.Filled.Check
-    val CheckCircle: ImageVector = Icons.Filled.CheckCircle
-    val Warning: ImageVector = Icons.Filled.Warning
-    val Refresh: ImageVector = Icons.Filled.Refresh
-    val Close: ImageVector = Icons.Filled.Close
+    val LocationOn: ImageVector by lazy {
+        buildMaterialIcon("LocationOn") {
+            moveTo(12f, 2f)
+            curveTo(8.13f, 2f, 5f, 5.13f, 5f, 9f)
+            curveTo(5f, 14.25f, 12f, 22f, 12f, 22f)
+            curveTo(12f, 22f, 19f, 14.25f, 19f, 9f)
+            curveTo(19f, 5.13f, 15.87f, 2f, 12f, 2f)
+            close()
+            moveTo(12f, 11.5f)
+            curveTo(10.62f, 11.5f, 9.5f, 10.38f, 9.5f, 9f)
+            curveTo(9.5f, 7.62f, 10.62f, 6.5f, 12f, 6.5f)
+            curveTo(13.38f, 6.5f, 14.5f, 7.62f, 14.5f, 9f)
+            curveTo(14.5f, 10.38f, 13.38f, 11.5f, 12f, 11.5f)
+            close()
+        }
+    }
+    val Search: ImageVector by lazy {
+        buildMaterialIcon("Search") {
+            moveTo(15.5f, 14f)
+            horizontalLineTo(14.71f)
+            lineTo(14.43f, 13.73f)
+            curveTo(15.41f, 12.59f, 16f, 11.11f, 16f, 9.5f)
+            curveTo(16f, 5.91f, 13.09f, 3f, 9.5f, 3f)
+            curveTo(5.91f, 3f, 3f, 5.91f, 3f, 9.5f)
+            curveTo(3f, 13.09f, 5.91f, 16f, 9.5f, 16f)
+            curveTo(11.11f, 16f, 12.59f, 15.41f, 13.73f, 14.43f)
+            lineTo(14f, 14.71f)
+            verticalLineTo(15.5f)
+            lineTo(19f, 20.49f)
+            lineTo(20.49f, 19f)
+            lineTo(15.5f, 14f)
+            close()
+            moveTo(9.5f, 14f)
+            curveTo(7.01f, 14f, 5f, 11.99f, 5f, 9.5f)
+            curveTo(5f, 7.01f, 7.01f, 5f, 9.5f, 5f)
+            curveTo(11.99f, 5f, 14f, 7.01f, 14f, 9.5f)
+            curveTo(14f, 11.99f, 11.99f, 14f, 9.5f, 14f)
+            close()
+        }
+    }
+    val Close: ImageVector by lazy {
+        buildMaterialIcon("Close") {
+            moveTo(19f, 6.41f)
+            lineTo(17.59f, 5f)
+            lineTo(12f, 10.59f)
+            lineTo(6.41f, 5f)
+            lineTo(5f, 6.41f)
+            lineTo(10.59f, 12f)
+            lineTo(5f, 17.59f)
+            lineTo(6.41f, 19f)
+            lineTo(12f, 13.41f)
+            lineTo(17.59f, 19f)
+            lineTo(19f, 17.59f)
+            lineTo(13.41f, 12f)
+            close()
+        }
+    }
+    val Clear: ImageVector by lazy { Close }
+    val AddCircle: ImageVector by lazy {
+        buildMaterialIcon("AddCircle") {
+            moveTo(12f, 2f)
+            curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f)
+            curveTo(2f, 17.52f, 6.48f, 22f, 12f, 22f)
+            curveTo(17.52f, 22f, 22f, 17.52f, 22f, 12f)
+            curveTo(22f, 6.48f, 17.52f, 2f, 12f, 2f)
+            close()
+            moveTo(17f, 13f)
+            horizontalLineTo(13f)
+            verticalLineTo(17f)
+            horizontalLineTo(11f)
+            verticalLineTo(13f)
+            horizontalLineTo(7f)
+            verticalLineTo(11f)
+            horizontalLineTo(11f)
+            verticalLineTo(7f)
+            horizontalLineTo(13f)
+            verticalLineTo(11f)
+            horizontalLineTo(17f)
+            verticalLineTo(13f)
+            close()
+        }
+    }
+    val Check: ImageVector by lazy {
+        buildMaterialIcon("Check") {
+            moveTo(9f, 16.17f)
+            lineTo(4.83f, 12f)
+            lineTo(3.41f, 13.41f)
+            lineTo(9f, 19f)
+            lineTo(21f, 7f)
+            lineTo(19.59f, 5.59f)
+            close()
+        }
+    }
+    val CheckCircle: ImageVector by lazy {
+        buildMaterialIcon("CheckCircle") {
+            moveTo(12f, 2f)
+            curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f)
+            curveTo(2f, 17.52f, 6.48f, 22f, 12f, 22f)
+            curveTo(17.52f, 22f, 22f, 17.52f, 22f, 12f)
+            curveTo(22f, 6.48f, 17.52f, 2f, 12f, 2f)
+            close()
+            moveTo(10f, 17f)
+            lineTo(5f, 12f)
+            lineTo(6.41f, 10.59f)
+            lineTo(10f, 14.17f)
+            lineTo(17.59f, 6.58f)
+            lineTo(19f, 8f)
+            close()
+        }
+    }
+    val Warning: ImageVector by lazy {
+        buildMaterialIcon("Warning") {
+            moveTo(1f, 21f)
+            horizontalLineTo(23f)
+            lineTo(12f, 2f)
+            lineTo(1f, 21f)
+            close()
+            moveTo(13f, 18f)
+            horizontalLineTo(11f)
+            verticalLineTo(16f)
+            horizontalLineTo(13f)
+            verticalLineTo(18f)
+            close()
+            moveTo(13f, 14f)
+            horizontalLineTo(11f)
+            verticalLineTo(10f)
+            horizontalLineTo(13f)
+            verticalLineTo(14f)
+            close()
+        }
+    }
     val Send: ImageVector by lazy {
         ImageVector.Builder(
             name = "Send",

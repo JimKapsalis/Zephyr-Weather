@@ -13,11 +13,11 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.example"
+    applicationId = "com.jimkapsalis.zephyrweather"
     minSdk = 24
     targetSdk = 36
-    versionCode = 21
-    versionName = "1.4.7"
+    versionCode = 23
+    versionName = "1.4.8"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "OPENWEATHERMAP_API_KEY", "\"\"")
@@ -47,6 +47,9 @@ android {
       isCrunchPngs = true
       isMinifyEnabled = true
       isShrinkResources = true
+      ndk {
+        abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+      }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
@@ -99,12 +102,18 @@ android {
     includeInBundle = true
   }
   packaging {
+    jniLibs {
+      useLegacyPackaging = false
+    }
     resources {
       excludes += setOf(
         "META-INF/LICENSE*",
         "META-INF/NOTICE*",
         "META-INF/AL2.0",
         "META-INF/LGPL2.1",
+        "META-INF/*.version",
+        "META-INF/androidx/**",
+        "kotlin-tooling-metadata.json",
         "DebugProbesKt.bin"
       )
     }
@@ -132,7 +141,7 @@ dependencies {
   // implementation(libs.androidx.camera.core)
   // implementation(libs.androidx.camera.lifecycle)
   // implementation(libs.androidx.camera.view)
-  implementation(libs.androidx.compose.material.icons.core)
+  // implementation(libs.androidx.compose.material.icons.core)
   // implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui)
@@ -185,12 +194,13 @@ dependencies {
   "ksp"(libs.moshi.kotlin.codegen)
 }
 
-tasks.matching { it.name == "assembleDebug" || it.name == "packageDebug" }.configureEach {
+tasks.matching { it.name == "assembleRelease" || it.name == "packageRelease" }.configureEach {
   doLast {
+    val versionNameValue = android.defaultConfig.versionName ?: "1.4.8"
+    val targetApkName = "ZephyrWeather.${versionNameValue}.apk"
     val apkCandidates = listOf(
-      file("${layout.buildDirectory.get().asFile}/outputs/apk/debug/app-debug.apk"),
-      file("${rootDir}/app/build/outputs/apk/debug/app-debug.apk"),
-      file("${rootDir}/.build-outputs/app-debug.apk")
+      file("${layout.buildDirectory.get().asFile}/outputs/apk/release/app-release.apk"),
+      file("${rootDir}/app/build/outputs/apk/release/app-release.apk")
     )
     val builtApk = apkCandidates.firstOrNull { it.exists() && it.length() > 100_000L }
     if (builtApk != null) {
@@ -210,33 +220,23 @@ tasks.matching { it.name == "assembleDebug" || it.name == "packageDebug" }.confi
         "ZephyrWeather.1.4.1.apk",
         "ZephyrWeather.1.4.2.apk",
         "ZephyrWeather.1.4.5.apk",
-        "ZephyrWeather.1.4.6.apk"
+        "ZephyrWeather.1.4.6.apk",
+        "ZephyrWeather.1.4.7.apk"
       ).forEach { oldName ->
-        file("${rootDir}/${oldName}").delete()
-        file("${releasesDir}/${oldName}").delete()
-        file("${assetsDir}/${oldName}").delete()
+        if (oldName != targetApkName) {
+          file("${rootDir}/${oldName}").delete()
+          file("${releasesDir}/${oldName}").delete()
+          file("${assetsDir}/${oldName}").delete()
+        }
       }
-      builtApk.copyTo(file("${rootDir}/ZephyrWeather.1.4.7.apk"), overwrite = true)
-      builtApk.copyTo(file("${releasesDir}/ZephyrWeather.1.4.7.apk"), overwrite = true)
-      builtApk.copyTo(file("${assetsDir}/ZephyrWeather.1.4.7.apk"), overwrite = true)
+      builtApk.copyTo(file("${rootDir}/${targetApkName}"), overwrite = true)
+      builtApk.copyTo(file("${releasesDir}/${targetApkName}"), overwrite = true)
+      builtApk.copyTo(file("${assetsDir}/${targetApkName}"), overwrite = true)
     }
     val launcherPng = file("${rootDir}/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png")
     if (launcherPng.exists()) {
       val assetsDir = file("${rootDir}/public/assets").apply { mkdirs() }
       launcherPng.copyTo(file("${assetsDir}/app_icon.png"), overwrite = true)
-    }
-    val aistudioDir = file("${rootDir}/public/assets/aistudio")
-    val assetsDir = file("${rootDir}/public/assets").apply { mkdirs() }
-    file("${assetsDir}/screenshot_4_details.jpg").delete()
-    listOf(
-      "Screenshot_2026-11-28-16-00-59-855_com.example_22412794.jpg" to "screenshot_1_forecast.jpg",
-      "Screenshot_2026-11-28-16-01-04-901_com.example_d505c50a.jpg" to "screenshot_2_radar.jpg",
-      "Screenshot_2026-11-28-16-01-18-905_com.example_2b082131.jpg" to "screenshot_3_widgets.jpg"
-    ).forEach { (srcName, dstName) ->
-      val srcFile = file("${aistudioDir}/${srcName}")
-      if (srcFile.exists()) {
-        srcFile.copyTo(file("${assetsDir}/${dstName}"), overwrite = true)
-      }
     }
   }
 }

@@ -99,11 +99,27 @@ class WeatherRepository(
         } ?: return@withContext null
 
         val liveClock = formatLiveClockInTimezone(freshest.timezoneId)
-        val todayItem = freshest.daily.firstOrNull()
+        val todayIndex = freshest.daily.indexOfFirst { it.dateIso == localDateKey }
+        val alignedDaily = if (todayIndex > 0) {
+            freshest.daily.drop(todayIndex).mapIndexed { idx, item ->
+                if (idx == 0) item.copy(dayLabel = "Today") else item
+            }
+        } else {
+            freshest.daily
+        }
+        val todayItem = alignedDaily.firstOrNull()
         val liveSunProgress = if (todayItem != null) {
             computeSunProgress(liveClock, todayItem.sunriseTime, todayItem.sunsetTime)
         } else {
             freshest.sunProgressFraction
+        }
+        val alignedCurrent = if (todayIndex > 0 && todayItem != null) {
+            freshest.current.copy(
+                highC = maxOf(todayItem.maxTempC, freshest.current.tempC),
+                lowC = minOf(todayItem.minTempC, freshest.current.tempC)
+            )
+        } else {
+            freshest.current
         }
 
         val refreshed = freshest.copy(
@@ -112,10 +128,12 @@ class WeatherRepository(
             regionName = city.regionName,
             countryName = city.countryName,
             currentLocalTimeLabel = liveClock,
-            sunProgressFraction = liveSunProgress
+            sunProgressFraction = liveSunProgress,
+            current = alignedCurrent,
+            daily = alignedDaily
         )
 
-        if (refreshed.isLiveNetwork && refreshed.daily.firstOrNull()?.dateIso == localDateKey) {
+        if (refreshed.isLiveNetwork && todayIndex == 0) {
             bundleCache[cacheKey] = refreshed
         }
         refreshed
@@ -172,6 +190,41 @@ class WeatherRepository(
             return Triple(localizedName, bestCity.regionName, bestCity.countryName)
         }
         return null
+    }
+
+    /**
+     * Resolves canonical town-level coordinates and elevation so every user in the same city/village
+     * (whether added via GPS or search) queries the exact same Open-Meteo grid point and receives identical weather data.
+     */
+    fun resolveCanonicalCoordinatesAndElevation(
+        city: SavedCityEntity
+    ): Triple<Double, Double, Double?> {
+        val candidates = localGreekCityCatalog.map { it.first } + getSuggestedCitiesForSelection()
+        val normalizedTargetName = normalizeGreekSearch(city.name)
+        val exactMatch = candidates.firstOrNull { candidate ->
+            candidate.id == city.id ||
+                normalizeGreekSearch(candidate.name) == normalizedTargetName ||
+                areCitiesSameLocation(candidate, city)
+        } ?: candidates.minByOrNull { candidate ->
+            val dLat = candidate.latitude - city.latitude
+            val dLon = (candidate.longitude - city.longitude) * cos(Math.toRadians(city.latitude))
+            kotlin.math.sqrt(dLat * dLat + dLon * dLon)
+        }?.takeIf { candidate ->
+            val dLat = candidate.latitude - city.latitude
+            val dLon = (candidate.longitude - city.longitude) * cos(Math.toRadians(city.latitude))
+            kotlin.math.sqrt(dLat * dLat + dLon * dLon) <= 0.05
+        }
+
+        if (exactMatch != null) {
+            return Triple(
+                exactMatch.latitude,
+                exactMatch.longitude,
+                exactMatch.elevationMeters.takeIf { it > 0.0 }
+            )
+        }
+        val snappedLat = (city.latitude * 100.0).roundToInt() / 100.0
+        val snappedLon = (city.longitude * 100.0).roundToInt() / 100.0
+        return Triple(snappedLat, snappedLon, null)
     }
 
     suspend fun reverseGeocodeCoordinates(
@@ -963,8 +1016,9 @@ class WeatherRepository(
         forceRefresh: Boolean = false,
         lightweightBackgroundMode: Boolean = false
     ): CityWeatherBundle = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val (queryLat, queryLon, queryElevation) = resolveCanonicalCoordinatesAndElevation(city)
         val localDateKey = formatLiveDateIsoInTimezone(city.timezoneId)
-        val cacheKey = "${city.id}_${provider.id}_${localDateKey}_${String.format(Locale.US, "%.3f_%.3f", city.latitude, city.longitude)}"
+        val cacheKey = "${city.id}_${provider.id}_${localDateKey}_${String.format(Locale.US, "%.2f_%.2f", queryLat, queryLon)}"
         val nowMs = System.currentTimeMillis()
         if (!forceRefresh) {
             val cached = bundleCache[cacheKey]
@@ -997,7 +1051,6 @@ class WeatherRepository(
             }
         }
 
-        val queryElevation = city.elevationMeters.takeIf { it > 0.0 }
         val ecmwfCurrentParams = "temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
         val ecmwfHourlyParams = "temperature_2m,apparent_temperature,precipitation_probability,precipitation,rain,showers,snowfall,freezing_level_height,weather_code,is_day,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,uv_index,relative_humidity_2m,pressure_msl,visibility"
         val ecmwfDailyParams = "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max"
@@ -1009,8 +1062,8 @@ class WeatherRepository(
                 runCatching {
                     if (isSpecificModel) {
                         forecastService.getForecast(
-                            latitude = city.latitude,
-                            longitude = city.longitude,
+                            latitude = queryLat,
+                            longitude = queryLon,
                             elevation = queryElevation,
                             current = ecmwfCurrentParams,
                             minutely15 = null,
@@ -1021,8 +1074,8 @@ class WeatherRepository(
                         )
                     } else {
                         forecastService.getForecast(
-                            latitude = city.latitude,
-                            longitude = city.longitude,
+                            latitude = queryLat,
+                            longitude = queryLon,
                             elevation = queryElevation,
                             minutely15 = minutely15NowcastParams,
                             models = null,
@@ -1037,8 +1090,8 @@ class WeatherRepository(
                 kotlinx.coroutines.withTimeoutOrNull(3_000L) {
                     runCatching {
                         forecastService.getForecast(
-                            latitude = city.latitude,
-                            longitude = city.longitude,
+                            latitude = queryLat,
+                            longitude = queryLon,
                             elevation = queryElevation,
                             minutely15 = null,
                             models = null,
@@ -1050,11 +1103,11 @@ class WeatherRepository(
         }
         val secondaryEcmwfDeferred = async {
             if (provider == com.example.model.WeatherProvider.BEST_MATCH) {
-                kotlinx.coroutines.withTimeoutOrNull(2_400L) {
+                kotlinx.coroutines.withTimeoutOrNull(4_500L) {
                     runCatching {
                         forecastService.getForecast(
-                            latitude = city.latitude,
-                            longitude = city.longitude,
+                            latitude = queryLat,
+                            longitude = queryLon,
                             elevation = queryElevation,
                             current = ecmwfCurrentParams,
                             minutely15 = null,
@@ -1069,48 +1122,8 @@ class WeatherRepository(
                 null
             }
         }
-        val tertiaryIconDeferred = async {
-            if (!lightweightBackgroundMode && provider == com.example.model.WeatherProvider.BEST_MATCH) {
-                kotlinx.coroutines.withTimeoutOrNull(2_200L) {
-                    runCatching {
-                        forecastService.getForecast(
-                            latitude = city.latitude,
-                            longitude = city.longitude,
-                            elevation = queryElevation,
-                            current = ecmwfCurrentParams,
-                            minutely15 = null,
-                            hourly = ecmwfHourlyParams,
-                            daily = ecmwfDailyParams,
-                            models = "icon_seamless",
-                            cellSelection = "nearest"
-                        )
-                    }.getOrNull()
-                }
-            } else {
-                null
-            }
-        }
-        val quaternaryGfsDeferred = async {
-            if (!lightweightBackgroundMode && provider == com.example.model.WeatherProvider.BEST_MATCH) {
-                kotlinx.coroutines.withTimeoutOrNull(2_200L) {
-                    runCatching {
-                        forecastService.getForecast(
-                            latitude = city.latitude,
-                            longitude = city.longitude,
-                            elevation = queryElevation,
-                            current = ecmwfCurrentParams,
-                            minutely15 = null,
-                            hourly = ecmwfHourlyParams,
-                            daily = ecmwfDailyParams,
-                            models = "gfs_seamless",
-                            cellSelection = "nearest"
-                        )
-                    }.getOrNull()
-                }
-            } else {
-                null
-            }
-        }
+        val tertiaryIconDeferred = async<OpenMeteoForecastResponse?> { null }
+        val quaternaryGfsDeferred = async<OpenMeteoForecastResponse?> { null }
         val effectiveAqiTtl = if (lightweightBackgroundMode) aqiBackgroundCacheTtlMs else aqiCacheTtlMs
         val cachedAqiEntry = aqiCache[city.id]?.takeIf { (nowMs - it.first) < effectiveAqiTtl }?.second
             ?: diskCache?.loadLatestBundleForCity(city.id)
@@ -1120,11 +1133,11 @@ class WeatherRepository(
             if (cachedAqiEntry != null) {
                 null
             } else {
-                kotlinx.coroutines.withTimeoutOrNull(2_000L) {
+                kotlinx.coroutines.withTimeoutOrNull(2_500L) {
                     runCatching {
                         airQualityService.getAirQuality(
-                            latitude = city.latitude,
-                            longitude = city.longitude
+                            latitude = queryLat,
+                            longitude = queryLon
                         )
                     }.getOrNull()
                 }
@@ -1133,11 +1146,11 @@ class WeatherRepository(
         val openWeatherMapDeferred = async {
             val owmKey = com.example.BuildConfig.OPENWEATHERMAP_API_KEY
             if (!lightweightBackgroundMode && !owmKey.isBlank()) {
-                kotlinx.coroutines.withTimeoutOrNull(2_000L) {
+                kotlinx.coroutines.withTimeoutOrNull(2_500L) {
                     runCatching {
                         openWeatherMapService.getCurrentWeather(
-                            lat = city.latitude,
-                            lon = city.longitude,
+                            lat = queryLat,
+                            lon = queryLon,
                             appid = owmKey
                         )
                     }.getOrNull()
@@ -1213,14 +1226,14 @@ class WeatherRepository(
             bundleCache[cacheKey] = bundle
             diskCache?.saveBundle(bundle)
 
-            // Only update Room cache when telemetry meaningfully changed to avoid triggering redundant UI recompositions
-            val hasMeaningfulChange = abs(city.cachedTempC - bundle.current.tempC) >= 0.2 ||
-                abs(city.cachedHighC - bundle.current.highC) >= 0.3 ||
-                abs(city.cachedLowC - bundle.current.lowC) >= 0.3 ||
+            // Always keep Room city cache synchronized with live bundle telemetry so chips and cards match 100%
+            val hasMeaningfulChange = abs(city.cachedTempC - bundle.current.tempC) >= 0.05 ||
+                abs(city.cachedHighC - bundle.current.highC) >= 0.05 ||
+                abs(city.cachedLowC - bundle.current.lowC) >= 0.05 ||
                 city.cachedWeatherCode != bundle.current.weatherCode ||
                 city.cachedIsDay != bundle.current.isDay ||
                 city.cachedAqi != bundle.airQuality.usAqi ||
-                (System.currentTimeMillis() - city.lastUpdatedEpochMs) > 60_000L
+                (System.currentTimeMillis() - city.lastUpdatedEpochMs) > 3 * 60 * 60 * 1000L
             if (hasMeaningfulChange) {
                 val updatedEntity = city.copy(
                     cachedTempC = bundle.current.tempC,
@@ -1421,14 +1434,12 @@ class WeatherRepository(
         }
 
         val effectiveElevation = (
-            city.elevationMeters.takeIf { it >= 50.0 }
-                ?: response.elevation?.takeIf { it > 0.0 }
-                ?: city.elevationMeters
+            response.elevation?.takeIf { it > 0.0 }
+                ?: city.elevationMeters.takeIf { it > 0.0 }
+                ?: 25.0
             ).coerceAtLeast(5.0)
-        // Microclimate adiabatic lapse-rate correction (-0.0065 °C/m) if coarse model grid cell elevation differs from village elevation
-        val modelGridElev = response.elevation?.takeIf { it > 0.0 } ?: effectiveElevation
-        val elevationDeltaM = (effectiveElevation - modelGridElev).coerceIn(-650.0, 650.0)
-        val lapseRateCorrectionC = if (abs(elevationDeltaM) >= 65.0) -0.0065 * elevationDeltaM else 0.0
+        // Use Open-Meteo's server-side 90m Copernicus DEM downscaled temperature directly (0 client drift across devices)
+        val lapseRateCorrectionC = 0.0
 
         val baseTempC = blendMetric(
             currentDto.temperature2m,

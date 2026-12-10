@@ -337,7 +337,7 @@ fun HomeCitySearchAndQuickSwitchCard(
                                 visualSpec = spec,
                                 iconSize = 18.dp,
                                 contentDescription = spec.localizedLabel(language),
-                                animateContinuous = true
+                                animateContinuous = false
                             )
                             Text(
                                 text = city.name,

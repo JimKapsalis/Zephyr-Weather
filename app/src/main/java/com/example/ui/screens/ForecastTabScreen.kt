@@ -236,6 +236,7 @@ fun ForecastTabScreen(
 
     var isPagerScrolling by remember { mutableStateOf(false) }
     var isListScrolling by remember { mutableStateOf(false) }
+    val onListScrollingChanged: (Boolean) -> Unit = remember { { scrolling -> isListScrolling = scrolling } }
 
     val selectedCityIndex = remember(savedCities, selectedCityId) {
         savedCities.indexOfFirst { it.id == selectedCityId }.coerceAtLeast(0)
@@ -370,7 +371,7 @@ fun ForecastTabScreen(
                 onSelectHourIndex = onSelectHourIndex,
                 onToggleExpandDay = onToggleExpandDay,
                 onNavigateToRadar = onNavigateToRadar,
-                onScrollingChanged = { scrolling -> isListScrolling = scrolling }
+                onScrollingChanged = onListScrollingChanged
             )
         }
     }
@@ -860,7 +861,7 @@ private fun ForecastCityPageColumn(
                             icon = WeatherIcons.Air,
                             accent = CyanZephyr,
                             gaugeProgress = windProgress,
-                            gaugeColors = listOf(CyanZephyr, EmeraldBreeze, AmberSol),
+                            gaugeColors = BENTO_WIND_COLORS,
                             trendValues = windSeries,
                             trendBadge = windTrend,
                             onClick = onNavigateToRadar,
@@ -880,7 +881,7 @@ private fun ForecastCityPageColumn(
                             icon = WeatherIcons.WaterDrop,
                             accent = EmeraldBreeze,
                             gaugeProgress = humidityProgress,
-                            gaugeColors = listOf(EmeraldBreeze, CyanZephyr),
+                            gaugeColors = BENTO_HUMIDITY_COLORS,
                             trendValues = humiditySeries,
                             trendBadge = humidityTrend,
                             onClick = onNavigateToRadar,
@@ -908,7 +909,7 @@ private fun ForecastCityPageColumn(
                             icon = WeatherIcons.WbSunny,
                             accent = AmberSol,
                             gaugeProgress = uvProgress,
-                            gaugeColors = listOf(EmeraldBreeze, AmberSol, Color(0xFFFB923C), CoralWarmth, VioletStorm),
+                            gaugeColors = BENTO_UV_COLORS,
                             showFullSpectrumTrack = true,
                             trendValues = uvSeries,
                             trendBadge = uvTrend,
@@ -929,7 +930,7 @@ private fun ForecastCityPageColumn(
                             icon = WeatherIcons.Speed,
                             accent = CyanGlow,
                             gaugeProgress = pressureProgress,
-                            gaugeColors = listOf(CyanZephyr, CyanGlow, AmberSol),
+                            gaugeColors = BENTO_PRESSURE_COLORS,
                             showFullSpectrumTrack = true,
                             trendValues = pressureSeries,
                             trendBadge = pressureTrend,
@@ -985,6 +986,10 @@ private val TODAY_ROW_BRUSH = Brush.horizontalGradient(
         CyanZephyr.copy(alpha = 0.04f)
     )
 )
+private val BENTO_WIND_COLORS = listOf(CyanZephyr, EmeraldBreeze, AmberSol)
+private val BENTO_HUMIDITY_COLORS = listOf(EmeraldBreeze, CyanZephyr)
+private val BENTO_UV_COLORS = listOf(EmeraldBreeze, AmberSol, Color(0xFFFB923C), CoralWarmth, VioletStorm)
+private val BENTO_PRESSURE_COLORS = listOf(CyanZephyr, CyanGlow, AmberSol)
 
 /**
  * Seamless frosted dark-glass card slice that allows the 10-Day Forecast to render as one
@@ -1313,7 +1318,7 @@ fun CircularObservatoryDashboardCard(
     val sunset = today?.sunsetTime ?: "18:05"
     val daylightHrs = today?.daylightHours ?: 11.4
     val sunPct = (bundle.sunProgressFraction * 100f).roundToInt().coerceIn(0, 100)
-    val liveClockLabel = rememberLiveGreeceClock(bundle.timezoneId)
+    val liveClockLabel = bundle.currentLocalTimeLabel.ifBlank { "14:00" }
     val isLiveDay = remember(bundle.current.isDay, liveClockLabel, sunrise, sunset) {
         !resolveIsNightForClock(
             apiIsDay = bundle.current.isDay,
@@ -1322,7 +1327,7 @@ fun CircularObservatoryDashboardCard(
             sunsetLabel = sunset
         )
     }
-    val lunar = remember(sunrise, sunset, bundle.timezoneId, bundle.cityId, liveClockLabel) {
+    val lunar = remember(sunrise, sunset, bundle.timezoneId, bundle.cityId) {
         com.example.util.LunarAstronomy.compute(
             sunriseLabel = sunrise,
             sunsetLabel = sunset,
@@ -2574,15 +2579,17 @@ private fun DailyCompactHourChip(
     units: WeatherUnits,
     language: AppLanguage
 ) {
-    val isNightHour = resolveIsNightForClock(item.isDay, item.displayHour, sunriseTime, sunsetTime)
-    val isSunriseHour = WmoWeatherMapper.isSunriseClockTime(item.displayHour, sunriseTime)
-    val isSunsetHour = WmoWeatherMapper.isSunsetClockTime(item.displayHour, sunsetTime)
-    val spec = WmoWeatherMapper.resolve(
-        code = item.weatherCode,
-        isDay = !isNightHour,
-        isSunset = isSunsetHour,
-        isSunrise = isSunriseHour
-    )
+    val spec = remember(item.weatherCode, item.isDay, item.displayHour, sunriseTime, sunsetTime) {
+        val isNightHour = resolveIsNightForClock(item.isDay, item.displayHour, sunriseTime, sunsetTime)
+        val isSunriseHour = WmoWeatherMapper.isSunriseClockTime(item.displayHour, sunriseTime)
+        val isSunsetHour = WmoWeatherMapper.isSunsetClockTime(item.displayHour, sunsetTime)
+        WmoWeatherMapper.resolve(
+            code = item.weatherCode,
+            isDay = !isNightHour,
+            isSunset = isSunsetHour,
+            isSunrise = isSunriseHour
+        )
+    }
     val precipPct = if (item.weatherCode >= 51 && item.precipProbability == 0) 65 else item.precipProbability
     val showPrecip = precipPct > 0 || item.weatherCode >= 51
     val isSnowCode = item.weatherCode in 71..77 || item.weatherCode in 85..86 || item.weatherCode in 56..57 || item.weatherCode in 66..67

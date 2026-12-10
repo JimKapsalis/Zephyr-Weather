@@ -4,7 +4,23 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.4.7] — Build 21 (Latest Official Release)
+## [v1.4.8] — Build 23 (Latest Official Release)
+
+### 📦 Release Assets
+- **Package ID**: `com.jimkapsalis.zephyrweather`
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.8.apk)
+- **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.8.apk`](./public/assets/ZephyrWeather.1.4.8.apk)
+- **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.8.apk`](./releases/ZephyrWeather.1.4.8.apk)
+- **Root APK Bundle**: [`ZephyrWeather.1.4.8.apk`](./ZephyrWeather.1.4.8.apk)
+
+### 🪪 Permanent Package ID, Ultra-Slim R8 ARM-Only APK & Clean Release Tags
+- **Dedicated Application ID**: Migrated from template `com.example` to permanent `com.jimkapsalis.zephyrweather` (including background sync broadcast actions).
+- **Minified ARM-Only Release Pipeline**: Switched release packaging & GitHub Actions CI to build R8-minified, resource-shrunk `app-release.apk` targeting `arm64-v8a` and `armeabi-v7a` only (dropping `x86`/`x86_64`), paired with compact WebP sky backdrops (~150 KB total) decoded in `RGB_565` and zero `material-icons-core` bloat.
+- **Strict `vX.Y.Z` Release Tags**: CI now extracts `versionName` directly from `app/build.gradle.kts` and enforces exact `vX.Y.Z` GitHub release tags (`v1.4.8`), while the in-app updater prioritizes strict semantic tags over legacy irregular tags.
+
+---
+
+## [v1.4.7] — Build 22
 
 ### 📦 Release Assets
 - **GitHub Releases Asset**: [`ZephyrWeather.1.4.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.7.apk)

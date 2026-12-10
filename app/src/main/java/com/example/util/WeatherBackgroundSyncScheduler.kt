@@ -34,7 +34,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 object WeatherBackgroundSyncScheduler {
 
-    const val ACTION_BACKGROUND_WEATHER_SYNC = "com.example.action.BACKGROUND_WEATHER_SYNC"
+    const val ACTION_BACKGROUND_WEATHER_SYNC = "com.jimkapsalis.zephyrweather.action.BACKGROUND_WEATHER_SYNC"
     private const val JOB_ID_WEATHER_SYNC = 4901
     private const val ALARM_REQUEST_CODE = 4902
     private const val MIN_BACKGROUND_FETCH_GAP_MS = 12 * 60 * 1000L

@@ -36,6 +36,17 @@ import androidx.compose.ui.unit.dp
  * realistic live sky shines smoothly behind translucent glass while text remains razor-sharp.
  * All shapes, borders, and brushes are remembered for locked 60/120fps scrolling.
  */
+private val GLASS_TOP_SHEEN_BRUSH = Brush.horizontalGradient(
+    colors = listOf(
+        Color.Transparent,
+        Color.White.copy(alpha = 0.24f),
+        Color.White.copy(alpha = 0.24f),
+        Color.Transparent
+    )
+)
+
+private val TELEMETRY_PILL_SHAPE = RoundedCornerShape(50)
+
 @Composable
 fun ZephyrGlassCard(
     modifier: Modifier = Modifier,
@@ -84,17 +95,6 @@ fun ZephyrGlassCard(
         )
     }
 
-    val topSheenBrush = remember {
-        Brush.horizontalGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color.White.copy(alpha = 0.24f),
-                Color.White.copy(alpha = 0.24f),
-                Color.Transparent
-            )
-        )
-    }
-
     Card(
         modifier = modifier,
         shape = shape,
@@ -109,7 +109,7 @@ fun ZephyrGlassCard(
                     val w = size.width
                     val inset = cornerRadius.toPx().coerceAtMost(w * 0.25f)
                     drawLine(
-                        brush = topSheenBrush,
+                        brush = GLASS_TOP_SHEEN_BRUSH,
                         start = Offset(inset, 0.8.dp.toPx()),
                         end = Offset(w - inset, 0.8.dp.toPx()),
                         strokeWidth = 0.9.dp.toPx(),
@@ -173,12 +173,11 @@ fun ZephyrTelemetryBar(
 ) {
     val clamped = progress.coerceIn(0.03f, 0.97f)
     val gradientBrush = remember(gradientColors) { Brush.horizontalGradient(gradientColors) }
-    val pillShape = remember { RoundedCornerShape(50) }
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(10.dp)
-            .clip(pillShape)
+            .clip(TELEMETRY_PILL_SHAPE)
     ) {
         val barHeight = 5.dp.toPx()
         val barTop = (size.height - barHeight) / 2f

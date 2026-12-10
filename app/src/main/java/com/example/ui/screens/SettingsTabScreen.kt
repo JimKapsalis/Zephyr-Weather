@@ -105,10 +105,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.4.7 (Build 21)",
+    appVersionLabel: String = "v1.4.8 (Build 23)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.4.7",
+    latestReleaseTag: String = "v1.4.8",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
@@ -1024,20 +1024,20 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.4.7 Build 21)
+        // Section 8: GitHub Releases App Updater (v1.4.8 Build 23)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## 🌤️ Zephyr Weather v1.4.7 (Build 21) — Επίσημη Έκδοση\n" +
-                        "• Εξάλειψη Lag Κύλισης (60/120fps): Αυτόματη παύση εφέ βροχής/εικονιδίων κατά το scroll, σταδιακή φόρτωση της πρόγνωσης 10 ημερών ανά ημέρα, ελαφριά εικονίδια λιστών και @Immutable μοντέλα για απόλυτα ομαλή κύλιση σε όλες τις καρτέλες.\n" +
-                        "• 4 Ολοκαίνουργια Liquid Glass Widgets: Zephyr Glance (2×2), Zephyr Chrono (4×2), Zephyr Horizon (4×2) και Zephyr Command (4×3) με δυναμικά φόντα ανάλογα με τον καιρό και νέο Liquid Glass Widget Studio στις Ρυθμίσεις.\n" +
-                        "• Άμεση Τοποθεσία στο Ραντάρ (Χωρίς Flash ΗΠΑ): Αφαιρέθηκε η στατική προεπισκόπηση χάρτη, προστέθηκε προ-φόρτωση χάρτη για την πραγματική σας τοποθεσία και βελτιώθηκε το φιλτράρισμα mock GPS."
+                    "## 🌤️ Zephyr Weather v1.4.8 (Build 23) — Επίσημη Έκδοση\n" +
+                        "• Νέο Μοναδικό Package ID (com.jimkapsalis.zephyrweather) & Καθαρές Εκδόσεις v1.4.8: Σταθερό αναγνωριστικό εφαρμογής χωρίς συγκρούσεις και αυστηρή αντιστοίχιση tag έκδοσης.\n" +
+                        "• Πολύ Μικρότερο R8 ARM-Only APK & Μηδενικό Lag Κύλισης: Ενεργοποίηση R8 minification & resource shrinking στο release APK, αφαίρεση x86 βιβλιοθηκών και WebP φόντα ουρανού σε RGB_565.\n" +
+                        "• Ίδια Ζωντανά Δεδομένα σε Όλους + Άμεση Ενημέρωση σε Κάθε Άνοιγμα."
                 } else {
-                    "## 🌤️ Zephyr Weather v1.4.7 (Build 21) — Official Release\n" +
-                        "• Zero-Lag 60/120fps Scrolling Engine: Automatically pauses background particle and hero icon animations during active scrolling, lazily loads the 10-Day Forecast one day at a time, switches list icons to a zero-Canvas static fast path, and annotates weather models @Immutable.\n" +
-                        "• 4 Brand-New Weather-Reactive Liquid Glass Widgets: Zephyr Glance (2×2), Zephyr Chrono (4×2), Zephyr Horizon (4×2), and Zephyr Command (4×3) with sky-reactive glass themes and a visual Widget Studio in Settings.\n" +
-                        "• Instant Real-Location Weather Radar Fix: Eliminated the generic/USA map flash with synchronous LRU cache reads, background tile pre-warming, and tighter mock GPS filtering."
+                    "## 🌤️ Zephyr Weather v1.4.8 (Build 23) — Official Release\n" +
+                        "• Proper Package ID (com.jimkapsalis.zephyrweather) & Clean v1.4.8 Release Tags: Dedicated app identity with strict semver release tagging that always matches app version.\n" +
+                        "• Ultra-Slim R8 Minified ARM-Only Release APK & Zero-Lag Scrolling: Full R8 code/resource shrinking, dropped x86/x86_64 native libs, WebP sky backdrops in RGB_565, and zero-allocation scrolling.\n" +
+                        "• Unified Live Weather Across Devices + Fresh Fetch on Every Open."
                 }
             }
 

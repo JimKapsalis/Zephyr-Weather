@@ -34,7 +34,6 @@ import com.example.model.WeatherProvider
 import com.example.model.WeatherUnits
 import com.example.model.WordColorPalette
 import com.example.network.NetworkModule
-import com.example.util.SatelliteMapStyle
 import com.example.util.SatelliteTileLoader
 import com.example.util.SevereWeatherAlertEvent
 import com.example.util.SevereWeatherNotifier
@@ -161,6 +160,8 @@ class WeatherViewModel(
     private var gpsLocateJob: Job? = null
     private var activeWeatherLoadJob: Job? = null
     private var isAppInForeground: Boolean = true
+    @Volatile
+    private var lastLiveFetchCompletedAtMs: Long = 0L
     private var hasAutoDetectedOnLoad: Boolean = false
     private var hasDispatchedInitialWeatherNotification: Boolean = false
     private val deferredServicesStarted = AtomicBoolean(false)
@@ -229,27 +230,16 @@ class WeatherViewModel(
                         )
                     }
 
-                    val nowMs = System.currentTimeMillis()
-                    val startupFreshnessMs = if (loadedBatterySaver) {
-                        loadedRefreshInterval.intervalMs.coerceAtLeast(10 * 60 * 1000L)
-                    } else {
-                        loadedRefreshInterval.intervalMs.coerceAtLeast(5 * 60 * 1000L)
-                    }
-                    val dayRolledOver = hasActiveBundleDayRolledOver(diskBundle)
-                    val isDiskFresh = diskBundle != null &&
-                        diskBundle.isLiveNetwork &&
-                        !dayRolledOver &&
-                        (nowMs - diskBundle.fetchedAtEpochMs) < startupFreshnessMs
-
-                    if (!isDiskFresh) {
-                        launch(Dispatchers.IO) {
-                            // Let opening frame & transition animations settle at 60/120fps before starting TLS/JSON work
-                            delay(350L)
-                            loadWeatherForCity(
-                                city = primaryCity,
-                                forceRefresh = diskBundle == null || dayRolledOver
-                            )
-                        }
+                    // Always refresh live weather from the network every time the app is opened,
+                    // after letting the opening frame render immediately from disk cache.
+                    activeWeatherLoadJob?.cancel()
+                    activeWeatherLoadJob = viewModelScope.launch(Dispatchers.IO) {
+                        delay(220L)
+                        loadWeatherForCity(
+                            city = primaryCity,
+                            forceRefresh = true
+                        )
+                        refreshOtherSavedCitiesSilently(primaryCity.id)
                     }
                 } else {
                     preferences?.saveSelectedCityId(-1L)
@@ -319,7 +309,7 @@ class WeatherViewModel(
                                 preferences?.saveSelectedCityId(fallbackId)
                                 fallbackId
                             }
-                            if (state.savedCities == deduplicated && state.selectedCityId == validSelectedId) {
+                            if (areSavedCitiesEquivalentForUi(state.savedCities, deduplicated) && state.selectedCityId == validSelectedId) {
                                 state
                             } else {
                                 state.copy(
@@ -489,11 +479,31 @@ class WeatherViewModel(
         }
     }
 
+    private fun areSavedCitiesEquivalentForUi(
+        previous: List<SavedCityEntity>,
+        next: List<SavedCityEntity>
+    ): Boolean {
+        if (previous.size != next.size) return false
+        for (i in previous.indices) {
+            val a = previous[i]
+            val b = next[i]
+            if (a.copy(lastUpdatedEpochMs = 0L) != b.copy(lastUpdatedEpochMs = 0L)) {
+                return false
+            }
+        }
+        return true
+    }
+
     private fun hasActiveBundleDayRolledOver(bundle: CityWeatherBundle?): Boolean {
         if (bundle == null) return false
         val firstDayIso = bundle.daily.firstOrNull()?.dateIso?.takeIf { it.isNotBlank() } ?: return false
         val liveTodayIso = WeatherRepository.formatLiveDateIsoInTimezone(bundle.timezoneId)
-        return firstDayIso != liveTodayIso
+        if (firstDayIso != liveTodayIso) return true
+        val tz = java.util.TimeZone.getTimeZone(WeatherRepository.resolveEffectiveTimezoneId(bundle.timezoneId))
+        val fetchedDateIso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply {
+            timeZone = tz
+        }.format(java.util.Date(bundle.fetchedAtEpochMs))
+        return fetchedDateIso != liveTodayIso
     }
 
     private fun restartAutoRefreshLoop() {
@@ -526,6 +536,7 @@ class WeatherViewModel(
                 gpsLocateJob = null
                 _uiState.update { it.copy(isLocatingGps = false) }
             }
+            SatelliteTileLoader.trimMemoryCaches()
             appContext?.let { ctx ->
                 WeatherBackgroundSyncScheduler.scheduleBackgroundSync(
                     context = ctx,
@@ -539,7 +550,8 @@ class WeatherViewModel(
         if (wasBackground) {
             restartAutoRefreshLoop()
             if (currentState.isLocatingGps) return
-            viewModelScope.launch(Dispatchers.IO) {
+            activeWeatherLoadJob?.cancel()
+            activeWeatherLoadJob = viewModelScope.launch(Dispatchers.IO) {
                 val activeCity = _uiState.value.savedCities.find { it.id == _uiState.value.selectedCityId }
                     ?: _uiState.value.savedCities.firstOrNull()
                     ?: return@launch
@@ -576,18 +588,31 @@ class WeatherViewModel(
                 }
 
                 val daySwitched = hasActiveBundleDayRolledOver(appliedBundle)
-                val lastFetched = appliedBundle?.fetchedAtEpochMs ?: activeCity.lastUpdatedEpochMs
-                val elapsed = System.currentTimeMillis() - lastFetched
-                val refreshThresholdMs = if (_uiState.value.batterySaverSyncEnabled) {
-                    _uiState.value.refreshInterval.intervalMs.coerceAtLeast(10 * 60 * 1000L)
-                } else {
-                    _uiState.value.refreshInterval.intervalMs.coerceAtLeast(5 * 60 * 1000L)
-                }
-                if (appliedBundle == null || !appliedBundle.isLiveNetwork || daySwitched || elapsed >= refreshThresholdMs) {
-                    delay(250L)
+                val sinceLastLiveFetchMs = System.currentTimeMillis() - lastLiveFetchCompletedAtMs
+                // Always fetch fresh live weather every time the user opens/resumes the app
+                // (with a 10s guard to avoid duplicate calls during system permission dialogs).
+                if (appliedBundle == null || !appliedBundle.isLiveNetwork || daySwitched || sinceLastLiveFetchMs >= 10_000L) {
+                    delay(180L)
                     if (!isAppInForeground) return@launch
                     loadWeatherForCity(activeCity, forceRefresh = true, showRefreshConfirmation = false)
+                    refreshOtherSavedCitiesSilently(activeCity.id)
                 }
+            }
+        }
+    }
+
+    private suspend fun refreshOtherSavedCitiesSilently(activeCityId: Long) {
+        val provider = _uiState.value.selectedProvider
+        val others = _uiState.value.savedCities.filter { it.id != activeCityId }
+        for (otherCity in others) {
+            if (!isAppInForeground) break
+            runCatching {
+                repository.fetchWeatherForCity(
+                    city = otherCity,
+                    provider = provider,
+                    forceRefresh = true,
+                    lightweightBackgroundMode = true
+                )
             }
         }
     }
@@ -752,14 +777,13 @@ class WeatherViewModel(
                 )
             }
             val nowMs = System.currentTimeMillis()
-            val freshnessMs = _uiState.value.refreshInterval.intervalMs.coerceAtLeast(5 * 60 * 1000L)
-            val isDiskFresh = diskBundle != null &&
+            val isDiskVeryRecent = diskBundle != null &&
                 diskBundle.isLiveNetwork &&
                 !hasActiveBundleDayRolledOver(diskBundle) &&
-                (nowMs - diskBundle.fetchedAtEpochMs) < freshnessMs
-            if (!isDiskFresh) {
-                delay(180L)
-                loadWeatherForCity(city, forceRefresh = diskBundle == null)
+                (nowMs - diskBundle.fetchedAtEpochMs) < 30_000L
+            if (!isDiskVeryRecent) {
+                delay(150L)
+                loadWeatherForCity(city, forceRefresh = true)
             }
         }
     }
@@ -789,6 +813,9 @@ class WeatherViewModel(
         showRefreshConfirmation: Boolean = false
     ) = withContext(Dispatchers.IO) {
         val bundle = repository.fetchWeatherForCity(city, _uiState.value.selectedProvider, forceRefresh = forceRefresh)
+        if (bundle.isLiveNetwork) {
+            lastLiveFetchCompletedAtMs = System.currentTimeMillis()
+        }
         val latestSelectedId = _uiState.value.selectedCityId
         if (latestSelectedId != -1L && latestSelectedId != city.id) {
             return@withContext
@@ -832,7 +859,7 @@ class WeatherViewModel(
                 isLocatingGps = false,
                 isLocationSetupOpen = false,
                 statusBanner = refreshMsg,
-                animationTriggerKey = state.animationTriggerKey + 1
+                animationTriggerKey = if (showRefreshConfirmation) state.animationTriggerKey + 1 else state.animationTriggerKey
             )
         }
 
@@ -847,7 +874,7 @@ class WeatherViewModel(
                         forceDispatch = false
                     )
                 }
-                // Stagger widget RemoteViews IPC and radar mosaic pre-warming well past opening animations
+                // Stagger widget RemoteViews IPC well past opening animations
                 // so cold start and initial scrolling stay completely lag-free.
                 delay(1_200L)
                 ZephyrWidgetManager.updateAllWidgetsFromBundle(
@@ -857,17 +884,6 @@ class WeatherViewModel(
                     language = currentState.language,
                     alert = primaryAlert
                 )
-                delay(2_200L)
-                if (isAppInForeground) {
-                    runCatching {
-                        SatelliteTileLoader.fetchTownSatelliteMosaic(
-                            latitude = bundle.latitude,
-                            longitude = bundle.longitude,
-                            zoom = 9,
-                            mapStyle = SatelliteMapStyle.HYBRID_SATELLITE
-                        )
-                    }
-                }
             }
         }
     }
@@ -2222,7 +2238,7 @@ class WeatherViewModel(
 
         val existingCurrent = _uiState.value.primaryBundle?.current
         val canonicalId = WeatherRepository.resolveCanonicalCityId(resolvedName, lat, lon)
-        val gpsCity = SavedCityEntity(
+        val rawGpsCity = SavedCityEntity(
             id = canonicalId,
             name = resolvedName,
             regionName = resolvedRegion,
@@ -2238,6 +2254,12 @@ class WeatherViewModel(
             cachedLowC = existingCurrent?.lowC ?: 11.0,
             cachedWeatherCode = existingCurrent?.weatherCode ?: 2,
             cachedIsDay = existingCurrent?.isDay ?: true
+        )
+        val (canonicalLat, canonicalLon, canonicalElev) = repository.resolveCanonicalCoordinatesAndElevation(rawGpsCity)
+        val gpsCity = rawGpsCity.copy(
+            latitude = canonicalLat,
+            longitude = canonicalLon,
+            elevationMeters = canonicalElev ?: rawGpsCity.elevationMeters
         )
         activateResolvedGpsCity(gpsCity)
     }
@@ -2295,14 +2317,15 @@ class WeatherViewModel(
 
     companion object {
         const val FEEDBACK_RECIPIENT_EMAIL = ""
-        const val CURRENT_APP_VERSION_TAG = "v1.4.7"
-        const val CURRENT_APP_BUILD_NUMBER = 21
-        const val CURRENT_APP_VERSION_LABEL = "v1.4.7 (Build 21)"
-        const val CURRENT_APK_FILENAME = "ZephyrWeather.1.4.7.apk"
+        const val CURRENT_APP_VERSION_TAG = "v1.4.8"
+        const val CURRENT_APP_BUILD_NUMBER = 23
+        const val CURRENT_APP_VERSION_LABEL = "v1.4.8 (Build 23)"
+        const val CURRENT_APK_FILENAME = "ZephyrWeather.1.4.8.apk"
         private const val GITHUB_SYNC_THROTTLE_MS = 12L * 60L * 60L * 1000L
+        private val STRICT_SEMVER_TAG_REGEX = Regex("""^v\d+\.\d+\.\d+$""")
 
         fun extractSemanticVersionToken(raw: String): String? {
-            // Matches version numbers like "v1.2", "1.2", "1.4.1", or "ZephyrWeather.1.4.1.apk"
+            // Matches version numbers like "v1.2", "1.2", "1.4.8", or "ZephyrWeather.1.4.8.apk"
             val regex = Regex("""(?:v|V|ZephyrWeather[._-]?)?(\d+\.\d+(?:\.\d+)?)(?:\.apk|\b)""")
             val match = regex.find(raw) ?: return null
             val digits = match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
@@ -2377,7 +2400,8 @@ class WeatherViewModel(
             data class ScoredRelease(
                 val release: com.example.network.GitHubReleaseResponse,
                 val apkAsset: com.example.network.GitHubReleaseAssetDto?,
-                val extractedVersion: String
+                val extractedVersion: String,
+                val hasStrictTag: Boolean
             )
 
             val scored = validReleases.map { rel ->
@@ -2390,6 +2414,7 @@ class WeatherViewModel(
                 }
 
                 val versionCandidate = listOfNotNull(
+                    rel.tagName.takeIf { STRICT_SEMVER_TAG_REGEX.matches(it.trim()) },
                     apk?.name,
                     rel.name,
                     rel.tagName,
@@ -2400,7 +2425,8 @@ class WeatherViewModel(
                 ScoredRelease(
                     release = rel,
                     apkAsset = apk,
-                    extractedVersion = versionCandidate
+                    extractedVersion = versionCandidate,
+                    hasStrictTag = STRICT_SEMVER_TAG_REGEX.matches(rel.tagName.trim())
                 )
             }
 
@@ -2410,9 +2436,14 @@ class WeatherViewModel(
                     if (verCmp != 0) {
                         verCmp
                     } else {
-                        val aHasApk = if (a.apkAsset != null) 1 else 0
-                        val bHasApk = if (b.apkAsset != null) 1 else 0
-                        aHasApk.compareTo(bHasApk)
+                        val strictCmp = a.hasStrictTag.compareTo(b.hasStrictTag)
+                        if (strictCmp != 0) {
+                            strictCmp
+                        } else {
+                            val aHasApk = if (a.apkAsset != null) 1 else 0
+                            val bHasApk = if (b.apkAsset != null) 1 else 0
+                            aHasApk.compareTo(bHasApk)
+                        }
                     }
                 }
             ) ?: scored.first()
