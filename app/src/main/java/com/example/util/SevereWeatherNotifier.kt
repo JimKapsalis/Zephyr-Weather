@@ -11,6 +11,8 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import com.example.MainActivity
 import com.example.R
 import com.example.model.AppLanguage
@@ -376,10 +378,10 @@ object SevereWeatherNotifier {
 
             lastDispatchedSignature = canonicalSig
             lastDispatchedEpochMs = now
-            prefs?.edit()
-                ?.putString(KEY_LAST_ALERT_SIG, canonicalSig)
-                ?.putLong(KEY_LAST_ALERT_TIME, now)
-                ?.apply()
+            prefs?.edit {
+                putString(KEY_LAST_ALERT_SIG, canonicalSig)
+                putLong(KEY_LAST_ALERT_TIME, now)
+            }
         }
 
         val channelId = when (alert.type) {
@@ -470,7 +472,7 @@ object SevereWeatherNotifier {
                 return false
             }
         }
-        prefs?.edit()?.putString(KEY_LAST_NOTIFIED_UPDATE_TAG, remoteVersionTag)?.apply()
+        prefs?.edit { putString(KEY_LAST_NOTIFIED_UPDATE_TAG, remoteVersionTag) }
 
         val isGreek = language == AppLanguage.GREEK
         val title = if (isGreek) {
@@ -490,7 +492,7 @@ object SevereWeatherNotifier {
                 ?: "Version $remoteVersionTag is now available on GitHub Releases! Tap to download and install the latest APK."
         }
 
-        val downloadIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(downloadUrl)).apply {
+        val downloadIntent = Intent(Intent.ACTION_VIEW, downloadUrl.toUri()).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -521,9 +523,17 @@ object SevereWeatherNotifier {
             if (sysManager != null) {
                 sysManager.notify(NOTIFICATION_ID_APP_UPDATE, notification)
                 true
-            } else {
+            } else if (
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            ) {
                 NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_APP_UPDATE, notification)
                 true
+            } else {
+                false
             }
         }.getOrDefault(false)
     }

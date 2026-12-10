@@ -83,7 +83,8 @@ android {
       "IconLauncherShape",
       "HardcodedText",
       "SmallSp",
-      "DisableBaselineAlignment"
+      "DisableBaselineAlignment",
+      "ChromeOsAbiSupport"
     )
   }
   testOptions {

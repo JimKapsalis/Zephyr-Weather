@@ -16,6 +16,7 @@
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
 [![Live Radar](https://img.shields.io/badge/Radar-Live_Doppler_%26_Satellite-0EA5E9?style=flat-square&logo=googleearth&logoColor=white)](#-whats-new-in-v148-build-23)
 [![Zero Ads](https://img.shields.io/badge/Privacy-Zero_Ads_%26_No_Tracking-06B6D4?style=flat-square&logo=shield&logoColor=white)](#privacy--permissions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square&logo=opensourceinitiative&logoColor=white)](./LICENSE)
 
 <p align="center">
   <a href="#-download--install-v148--build-23">Download APK</a> •
@@ -144,6 +145,12 @@ Zephyr Weather ships with **4 brand-new weather-reactive Liquid Glass Home Scree
 
 ---
 
+## 📄 License
+
+**Zephyr Weather** is open-source software licensed under the [MIT License](./LICENSE).
+
+---
+
 <div align="center">
-  <sub>Built with Kotlin & Jetpack Compose • Official Repository: <a href="https://github.com/JimKapsalis/Zephyr-Weather">JimKapsalis/Zephyr-Weather</a></sub>
+  <sub>Built with Kotlin & Jetpack Compose • Licensed under MIT • Official Repository: <a href="https://github.com/JimKapsalis/Zephyr-Weather">JimKapsalis/Zephyr-Weather</a></sub>
 </div>

@@ -68,11 +68,7 @@ object WeatherBackgroundSyncScheduler {
             val jobScheduler = appContext.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler
                 ?: return@runCatching
             val existingJob = jobScheduler.allPendingJobs.firstOrNull { it.id == JOB_ID_WEATHER_SYNC }
-            val sameFlex = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                existingJob?.flexMillis == flexMs
-            } else {
-                true
-            }
+            val sameFlex = existingJob?.flexMillis == flexMs
             if (!forceReschedule && existingJob != null && existingJob.intervalMillis == effectiveIntervalMs && sameFlex) {
                 return@runCatching
             }
@@ -81,12 +77,7 @@ object WeatherBackgroundSyncScheduler {
             val builder = JobInfo.Builder(JOB_ID_WEATHER_SYNC, component)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                builder.setPeriodic(effectiveIntervalMs, flexMs)
-            } else {
-                builder.setPeriodic(effectiveIntervalMs)
-            }
+                .setPeriodic(effectiveIntervalMs, flexMs)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 builder.setRequiresBatteryNotLow(batterySaverOn)
@@ -251,6 +242,13 @@ class WeatherBackgroundJobService : JobService() {
  */
 class WeatherAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        val action = intent?.action ?: return
+        if (action != WeatherBackgroundSyncScheduler.ACTION_BACKGROUND_WEATHER_SYNC &&
+            action != Intent.ACTION_BOOT_COMPLETED &&
+            action != Intent.ACTION_MY_PACKAGE_REPLACED
+        ) {
+            return
+        }
         val appContext = context.applicationContext ?: context
         WeatherBackgroundSyncScheduler.scheduleBackgroundSync(
             context = appContext,
