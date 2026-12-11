@@ -55,6 +55,10 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.CityWeatherBundle
@@ -211,7 +215,7 @@ fun buildParticlesForEffect(
                 id = i,
                 baseX = seed1,
                 baseY = seed2,
-                speed = 1.5f + layer * 0.5f,
+                speed = 2.0f + layer * 1.0f,
                 radiusFactor = 2.0f + layer * 1.4f,
                 baseAlpha = 0.50f + layer * 0.22f,
                 driftAmplitude = 0.18f + layer * 0.06f,
@@ -235,7 +239,7 @@ fun buildParticlesForEffect(
                 id = i,
                 baseX = seed1,
                 baseY = 0.12f + (i.toFloat() / count.coerceAtLeast(1)) * 0.78f,
-                speed = if (i % 2 == 0) 1.0f else 1.5f,
+                speed = 1.0f + (i % 2),
                 radiusFactor = 0.16f + (i % 3) * 0.05f,
                 baseAlpha = 0.12f + (i % 3) * 0.04f,
                 driftAmplitude = 8f + (i % 3) * 5f,
@@ -499,7 +503,7 @@ fun WeatherParticleSystem(
                 }
                 val wispColor = if (isNightClouds) Color(0xFF94A3B8) else Color(0xFFF8FAFC)
                 for (c in 0 until 2) {
-                    val progress = ((c * 0.48f) + phase * (0.75f + c * 0.25f)) % 1f
+                    val progress = ((c * 0.48f) + phase * (1f + c)) % 1f
                     val cx = -w * 0.18f + progress * (w * 1.36f)
                     val cy = h * (0.14f + c * 0.16f) + sin(phase * twoPi + c) * (h * 0.012f)
                     drawLine(
@@ -626,7 +630,7 @@ fun WeatherParticleSystem(
                     radius = w * 0.26f
                 )
                 particles.forEach { p ->
-                    val floatY = ((p.baseY - phase * 0.22f + 1f) % 1f) * (h * 0.76f)
+                    val floatY = ((p.baseY - phase + 1f) % 1f) * (h * 0.76f)
                     val floatX = p.baseX * w + sin(phase * twoPi + p.phaseOffset) * (p.driftAmplitude * 0.65f)
                     val shimmer = 0.45f + 0.55f * abs(sin(phase * twoPi + p.phaseOffset))
                     drawCircle(
@@ -684,7 +688,7 @@ fun WeatherParticleSystem(
                 }
 
                 particles.forEach { p ->
-                    val floatY = ((p.baseY - phase * 0.28f + 1f) % 1f) * (h * 0.74f)
+                    val floatY = ((p.baseY - phase + 1f) % 1f) * (h * 0.74f)
                     val floatX = p.baseX * w + sin(phase * twoPi + p.phaseOffset) * (p.driftAmplitude * 0.85f)
                     val shimmer = 0.42f + 0.58f * abs(sin(phase * twoPi + p.phaseOffset))
                     drawCircle(
@@ -701,10 +705,6 @@ fun WeatherParticleSystem(
 private val CLOUD_LOBE_OFFSETS_X = floatArrayOf(-0.82f, -0.06f, 0.78f)
 private val CLOUD_LOBE_OFFSETS_Y = floatArrayOf(0.08f, -0.22f, 0.10f)
 private val CLOUD_LOBE_RADII = floatArrayOf(0.88f, 1.22f, 0.84f)
-private val ICON_DROP_OFFSETS_X = floatArrayOf(-0.28f, 0.0f, 0.28f)
-private val ICON_DROP_PHASES = floatArrayOf(0.0f, 0.35f, 0.68f)
-private val ICON_FLAKE_OFFSETS_X = floatArrayOf(-0.28f, 0.02f, 0.28f)
-private val ICON_FLAKE_PHASES = floatArrayOf(0.0f, 0.33f, 0.66f)
 
 /**
  * Renders a realistic multi-lobe volumetric cloud bank using zero-allocation layered soft circles
@@ -1033,7 +1033,7 @@ fun HeroWeatherSceneOverlay(
                         drawRect(color = Color(0xFFE0F2FE).copy(alpha = 0.12f))
                     }
                     for (i in 0..8) {
-                        val dropProgress = (phase * 2.2f + i * 0.137f) % 1f
+                        val dropProgress = (phase * 4f + i * 0.137f) % 1f
                         val rx = w * (0.48f + i * 0.058f) - dropProgress * 18f
                         val ry = h * (0.04f + dropProgress * 0.82f)
                         val alpha = (1f - abs(dropProgress - 0.5f) * 1.5f).coerceIn(0.14f, 0.44f)
@@ -1049,7 +1049,7 @@ fun HeroWeatherSceneOverlay(
 
                 SkyParticleEffect.SNOW, SkyParticleEffect.SNOW_STORM -> {
                     for (i in 0..8) {
-                        val flakeProgress = (phase * 1.2f + i * 0.12f) % 1f
+                        val flakeProgress = (phase * 2f + i * 0.12f) % 1f
                         val fx = w * (0.50f + i * 0.055f) + sin(flakeProgress * twoPi + i) * 10f
                         val fy = h * (0.06f + flakeProgress * 0.84f)
                         val alpha = (1f - abs(flakeProgress - 0.5f) * 1.5f).coerceIn(0.18f, 0.65f)
@@ -1247,9 +1247,10 @@ fun WeatherConditionAnimation(
                     )
                 }
 
-                // Drifting storm cloud canopy along the top edge
+                // Drifting storm cloud canopy along the top edge (1x integer harmonic — seamless wrap)
                 for (c in 0..3) {
-                    val cx = ((c * 0.28f + phase * 0.18f) % 1.28f - 0.14f) * w
+                    val progress = (c * 0.25f + phase) % 1f
+                    val cx = (progress * 1.28f - 0.14f) * w
                     drawRealisticVolumetricCloud(
                         centerX = cx,
                         centerY = h * 0.18f,
@@ -1308,14 +1309,15 @@ fun WeatherConditionAnimation(
             }
 
             SkyParticleEffect.CLOUDS -> {
-                // Warm golden sunrays peeking behind drifting volumetric 3D cumulus clouds
+                // Warm golden sunrays (day) or cool moonlight glow (night) peeking behind drifting cumulus clouds
                 val sunPos = Offset(w * 0.20f, h * 0.42f)
                 val sunPulse = 0.94f + 0.06f * sin(phase * twoPi)
+                val haloColor = if (visualSpec.isNight) Color(0xFF93C5FD) else AmberSol
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            AmberSol.copy(alpha = 0.48f),
-                            AmberSol.copy(alpha = 0.16f),
+                            haloColor.copy(alpha = if (visualSpec.isNight) 0.34f else 0.48f),
+                            haloColor.copy(alpha = 0.14f),
                             Color.Transparent
                         ),
                         center = sunPos,
@@ -1326,16 +1328,17 @@ fun WeatherConditionAnimation(
                 )
 
                 for (c in 0..3) {
-                    val cx = ((c * 0.30f + phase * (0.20f + (c % 2) * 0.08f)) % 1.32f - 0.16f) * w
+                    val progress = (c * 0.25f + phase * (1 + (c % 2))) % 1f
+                    val cx = (progress * 1.32f - 0.16f) * w
                     val cy = h * (0.42f + (c % 2) * 0.16f) + sin(phase * twoPi + c) * 3f
                     drawRealisticVolumetricCloud(
                         centerX = cx,
                         centerY = cy,
                         baseRadius = h * (0.52f + (c % 2) * 0.12f),
-                        crestColor = Color.White.copy(alpha = 0.52f),
-                        bodyColor = Color(0xFFE2E8F0).copy(alpha = 0.36f),
-                        shadowColor = Color(0xFF334155).copy(alpha = 0.28f),
-                        rimLightColor = Color(0xFFFEF3C7).copy(alpha = 0.42f)
+                        crestColor = if (visualSpec.isNight) Color(0xFFE2E8F0).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.52f),
+                        bodyColor = if (visualSpec.isNight) Color(0xFF64748B).copy(alpha = 0.34f) else Color(0xFFE2E8F0).copy(alpha = 0.36f),
+                        shadowColor = Color(0xFF334155).copy(alpha = 0.32f),
+                        rimLightColor = if (visualSpec.isNight) Color(0xFFBAE6FD).copy(alpha = 0.36f) else Color(0xFFFEF3C7).copy(alpha = 0.42f)
                     )
                 }
             }
@@ -1344,7 +1347,7 @@ fun WeatherConditionAnimation(
                 val isStorm = visualSpec.particleEffect == SkyParticleEffect.SNOW_STORM
                 val flakeCount = if (isStorm) 20 else 14
                 for (i in 0 until flakeCount) {
-                    val speed = if (isStorm) (1.5f + (i % 2)) else 1.0f
+                    val speed = if (isStorm) (2.0f + (i % 2)) else 1.0f
                     val p = ((i * 0.09f) + phase * speed) % 1f
                     val sway = sin(p * twoPi + i) * (if (isStorm) 14f else 7f)
                     val windShift = if (isStorm) p * w * 0.18f else 0f
@@ -1419,7 +1422,8 @@ fun WeatherConditionAnimation(
                     center = sunCenter
                 )
                 for (c in 0..2) {
-                    val cx = ((0.25f + c * 0.32f + phase * 0.20f) % 1.30f - 0.15f) * w
+                    val progress = (0.18f + c * 0.33f + phase) % 1f
+                    val cx = (progress * 1.30f - 0.15f) * w
                     drawRealisticVolumetricCloud(
                         centerX = cx,
                         centerY = h * (0.36f + (c % 2) * 0.18f),
@@ -1456,7 +1460,8 @@ fun WeatherConditionAnimation(
                     )
                 }
                 for (c in 0..2) {
-                    val cx = ((0.22f + c * 0.32f + phase * 0.20f) % 1.32f - 0.16f) * w
+                    val progress = (0.16f + c * 0.33f + phase) % 1f
+                    val cx = (progress * 1.32f - 0.16f) * w
                     drawRealisticVolumetricCloud(
                         centerX = cx,
                         centerY = h * (0.40f + (c % 2) * 0.18f),
@@ -1498,7 +1503,8 @@ fun ProvideSharedWeatherIconAnimation(
                 kotlinx.coroutines.delay(SCROLL_RESUME_HYSTERESIS_MS)
                 wasPaused = false
             }
-            sharedPhaseAnim.runContinuousLinearCycle(cycleDurationMs = 4600)
+            // Calm 8-second master cycle; all sub-effects use integer multiples for 100% seamless wrap
+            sharedPhaseAnim.runContinuousLinearCycle(cycleDurationMs = 8000)
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(
@@ -1508,10 +1514,14 @@ fun ProvideSharedWeatherIconAnimation(
 }
 
 /**
- * Dynamic Compose-based weather status icon.
- * Defaults to the zero-Canvas, zero-allocation static fast path (`animateContinuous = false`) so
- * scrolling lists (10-Day Forecast, 24-Hour pills, Cities) never trigger 60fps Canvas invalidations.
- * Pass `animateContinuous = true` on hero/centerpiece badges for full dynamic motion.
+ * Dynamic, zero-allocation procedural animated weather icon.
+ * Renders genuinely animated falling raindrops, flashing lightning, rolling fog ribbons,
+ * drifting parallax clouds, rotating golden sun rays, twinkling stars, and falling snowflakes
+ * across BOTH Hero badges (`animateContinuous = true`) and compact list rows (`animateContinuous = false`).
+ *
+ * Reads [LocalSharedWeatherIconPhase] strictly inside [Canvas] draw phase so ZERO Composable
+ * recompositions, ZERO per-icon coroutines, and ZERO scroll jank occur (auto-pauses during scrolls
+ * via [LocalWeatherAnimationsPaused]).
  */
 @Composable
 fun AnimatedWeatherStatusIcon(
@@ -1521,27 +1531,15 @@ fun AnimatedWeatherStatusIcon(
     animateContinuous: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    // Fast zero-allocation static path for scrolling lists (10-Day, 24-Hour, Cities):
-    // skips LifecycleEventObserver, Animatable, LaunchedEffect, and Canvas completely.
-    if (!animateContinuous) {
-        Box(
-            modifier = modifier.size(iconSize * 1.15f),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = visualSpec.icon,
-                contentDescription = contentDescription,
-                tint = visualSpec.resolvedIconTint(),
-                modifier = Modifier.size(iconSize)
-            )
-        }
-        return
+    val sharedPhase = LocalSharedWeatherIconPhase.current
+    val phaseStagger = remember(visualSpec.code, visualSpec.isNight, animateContinuous) {
+        if (animateContinuous) 0f
+        else ((visualSpec.code * 17 + if (visualSpec.isNight) 13 else 0) % 100) / 100f
     }
 
-    val sharedPhase = LocalSharedWeatherIconPhase.current
-    val phaseState: State<Float> = if (sharedPhase != null) {
+    val phaseState: State<Float>? = if (sharedPhase != null) {
         sharedPhase
-    } else {
+    } else if (animateContinuous) {
         val isResumed = rememberIsAppResumed()
         val pausedState = LocalWeatherAnimationsPaused.current
         val localPhaseAnim = remember { Animatable(0f) }
@@ -1549,208 +1547,47 @@ fun AnimatedWeatherStatusIcon(
             if (!isResumed) return@LaunchedEffect
             snapshotFlow { pausedState.value }.collectLatest { isPaused ->
                 if (!isPaused) {
-                    localPhaseAnim.runContinuousLinearCycle(cycleDurationMs = 4200)
+                    localPhaseAnim.runContinuousLinearCycle(cycleDurationMs = 8000)
                 }
             }
         }
         localPhaseAnim.asState()
+    } else {
+        null
     }
 
-    val twoPi = (2.0 * PI).toFloat()
-    val phaseStagger = remember(visualSpec.code, visualSpec.isNight) {
-        ((visualSpec.code * 17 + if (visualSpec.isNight) 5 else 0) % 100) / 100f
-    }
+    val reusablePath = remember { Path() }
+    val reusableHighlightPath = remember { Path() }
+    val containerSize = if (animateContinuous) iconSize * 1.28f else iconSize * 1.18f
 
     Box(
-        modifier = modifier.size(iconSize * 1.25f),
+        modifier = modifier
+            .size(containerSize)
+            .semantics {
+                if (!contentDescription.isNullOrBlank()) {
+                    this.contentDescription = contentDescription
+                    this.role = Role.Image
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
-        // Dynamic condition-specific particles & corona read phaseState.value inside draw scope only (0 recompositions, 0 allocations)
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val phase = (phaseState.value + phaseStagger) % 1f
-            val sinWave = sin(phase * twoPi)
-            val cosWave = cos(phase * twoPi)
-            val w = size.width
-            val h = size.height
-            val center = Offset(w / 2f, h / 2f)
-            val baseR = size.minDimension / 2f
-
-            when (visualSpec.particleEffect) {
-                SkyParticleEffect.SUN_RAYS -> {
-                    val pulseR = baseR * (0.80f + 0.16f * sinWave)
-                    drawCircle(
-                        color = AmberSol.copy(alpha = 0.24f + 0.10f * sinWave),
-                        radius = pulseR,
-                        center = center
-                    )
-                }
-
-                SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> {
-                    val isThunder = visualSpec.particleEffect == SkyParticleEffect.THUNDER
-                    if (visualSpec.isNight) {
-                        val moonPos = Offset(center.x - baseR * 0.34f, center.y - baseR * 0.30f)
-                        drawCircle(
-                            color = Color(0xFFFEF08A).copy(alpha = 0.78f),
-                            radius = baseR * 0.28f,
-                            center = moonPos
-                        )
-                        drawCircle(
-                            color = Color(0xFF0A192F),
-                            radius = baseR * 0.22f,
-                            center = Offset(moonPos.x - baseR * 0.10f, moonPos.y - baseR * 0.06f)
-                        )
-                    }
-                    if (isThunder && (phase in 0.14f..0.24f || phase in 0.58f..0.66f)) {
-                        drawCircle(
-                            color = Color(0xFFFDE047).copy(alpha = 0.42f),
-                            radius = baseR * 0.94f,
-                            center = center
-                        )
-                    }
-                    for (i in 0..2) {
-                        val p = (phase * 2f + ICON_DROP_PHASES[i]) % 1f
-                        val startY = h * 0.56f + p * (h * 0.36f)
-                        val startX = center.x + ICON_DROP_OFFSETS_X[i] * w - p * (w * 0.06f)
-                        val dropAlpha = (1f - abs(p - 0.5f) * 1.5f).coerceIn(0.30f, 0.96f)
-                        drawLine(
-                            color = CyanZephyr.copy(alpha = dropAlpha),
-                            start = Offset(startX, startY),
-                            end = Offset(startX - w * 0.045f, startY + h * 0.14f),
-                            strokeWidth = (iconSize.toPx() * 0.085f).coerceAtLeast(1.8f),
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
-
-                SkyParticleEffect.CLOUDS, SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> {
-                    val sunCenter = Offset(center.x - baseR * 0.24f, center.y - baseR * 0.20f)
-                    drawCircle(
-                        color = AmberSol.copy(alpha = 0.26f + 0.10f * sinWave),
-                        radius = baseR * 0.44f,
-                        center = sunCenter
-                    )
-                }
-
-                SkyParticleEffect.STARFIELD -> {
-                    val starAlpha1 = 0.4f + 0.6f * abs(sinWave)
-                    val starAlpha2 = 0.4f + 0.6f * abs(cosWave)
-                    drawCircle(
-                        color = Color(0xFFFEF08A).copy(alpha = starAlpha1),
-                        radius = (baseR * 0.12f).coerceAtLeast(1.6f),
-                        center = Offset(w * 0.78f, h * 0.24f)
-                    )
-                    drawCircle(
-                        color = Color(0xFFBAE6FD).copy(alpha = starAlpha2),
-                        radius = (baseR * 0.10f).coerceAtLeast(1.3f),
-                        center = Offset(w * 0.24f, h * 0.28f)
-                    )
-                    if (visualSpec.code >= 2) {
-                        val cloudDriftX = center.x + baseR * 0.10f + sinWave * (baseR * 0.14f)
-                        val cloudY = center.y + baseR * 0.30f
-                        drawCircle(
-                            color = Color(0xFFE0F2FE).copy(alpha = 0.82f),
-                            radius = baseR * 0.26f,
-                            center = Offset(cloudDriftX, cloudY)
-                        )
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.88f),
-                            radius = baseR * 0.21f,
-                            center = Offset(cloudDriftX - baseR * 0.18f, cloudY + baseR * 0.04f)
-                        )
-                        drawCircle(
-                            color = Color(0xFFBAE6FD).copy(alpha = 0.78f),
-                            radius = baseR * 0.19f,
-                            center = Offset(cloudDriftX + baseR * 0.18f, cloudY + baseR * 0.05f)
-                        )
-                    }
-                }
-
-                SkyParticleEffect.SNOW, SkyParticleEffect.SNOW_STORM -> {
-                    val isStorm = visualSpec.particleEffect == SkyParticleEffect.SNOW_STORM
-                    drawCircle(
-                        color = Color(0xFFBAE6FD).copy(alpha = if (isStorm) 0.26f else 0.18f),
-                        radius = baseR * (0.82f + 0.10f * sinWave),
-                        center = center
-                    )
-                    for (i in 0..2) {
-                        val p = (phase * 1.5f + ICON_FLAKE_PHASES[i]) % 1f
-                        val fy = h * 0.56f + p * (h * 0.34f)
-                        val fx = center.x + ICON_FLAKE_OFFSETS_X[i] * w + sin(p * twoPi) * (w * 0.05f)
-                        val alpha = (1f - abs(p - 0.5f) * 1.6f).coerceIn(0.30f, 0.95f)
-                        drawCircle(
-                            color = Color.White.copy(alpha = alpha),
-                            radius = (iconSize.toPx() * 0.068f).coerceAtLeast(1.5f),
-                            center = Offset(fx, fy)
-                        )
-                    }
-                }
-
-                SkyParticleEffect.FOG -> {
-                    val drift = sinWave * (w * 0.12f)
-                    val mistStroke = (iconSize.toPx() * 0.085f).coerceAtLeast(1.8f)
-                    drawLine(
-                        color = Color(0xFFCBD5E1).copy(alpha = 0.55f + 0.18f * abs(sinWave)),
-                        start = Offset(w * 0.14f + drift, h * 0.64f),
-                        end = Offset(w * 0.78f + drift, h * 0.64f),
-                        strokeWidth = mistStroke,
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = Color(0xFFBAE6FD).copy(alpha = 0.45f + 0.20f * abs(cosWave)),
-                        start = Offset(w * 0.22f - drift * 0.8f, h * 0.78f),
-                        end = Offset(w * 0.86f - drift * 0.8f, h * 0.78f),
-                        strokeWidth = mistStroke * 0.9f,
-                        cap = StrokeCap.Round
-                    )
-                }
-            }
+            val rawPhase = phaseState?.value ?: 0.25f
+            val phase = (rawPhase + phaseStagger) % 1f
+            drawProceduralAnimatedWeatherIcon(
+                visualSpec = visualSpec,
+                phase = phase,
+                reusablePath = reusablePath,
+                reusableHighlightPath = reusableHighlightPath,
+                highDetail = animateContinuous
+            )
         }
-
-        Icon(
-            imageVector = visualSpec.icon,
-            contentDescription = contentDescription,
-            tint = visualSpec.resolvedIconTint(),
-            modifier = Modifier
-                .size(iconSize)
-                .graphicsLayer {
-                    if (animateContinuous) {
-                        val phase = (phaseState.value + phaseStagger) % 1f
-                        val sinWave = sin(phase * twoPi)
-                        val cosWave = cos(phase * twoPi)
-                        rotationZ = when (visualSpec.particleEffect) {
-                            SkyParticleEffect.SUN_RAYS -> phase * 360f
-                            SkyParticleEffect.STARFIELD -> sinWave * 11f
-                            SkyParticleEffect.THUNDER, SkyParticleEffect.SNOW_STORM -> sinWave * 6f
-                            else -> sinWave * 4.2f
-                        }
-                        val sf = when (visualSpec.particleEffect) {
-                            SkyParticleEffect.SUN_RAYS -> 1f + 0.09f * sinWave
-                            SkyParticleEffect.THUNDER -> if (phase in 0.14f..0.24f || phase in 0.58f..0.66f) 1.15f else 1f + 0.055f * cosWave
-                            else -> 1f + 0.06f * cosWave
-                        }
-                        scaleX = sf
-                        scaleY = sf
-                        translationX = when (visualSpec.particleEffect) {
-                            SkyParticleEffect.CLOUDS, SkyParticleEffect.FOG, SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> sinWave * 3.6f
-                            SkyParticleEffect.SNOW_STORM -> sinWave * 3.8f
-                            SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> cosWave * 2.0f
-                            else -> 0f
-                        }
-                        translationY = when (visualSpec.particleEffect) {
-                            SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> sinWave * 2.5f
-                            SkyParticleEffect.SNOW, SkyParticleEffect.SNOW_STORM -> cosWave * 2.6f
-                            SkyParticleEffect.CLOUDS, SkyParticleEffect.STARFIELD, SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> cosWave * 2.0f
-                            else -> 0f
-                        }
-                    }
-                }
-        )
     }
 }
 
 /**
- * Dynamic animated hero weather badge featuring an orbiting satellite ring,
- * condition-aware particle effects, and a lifecycle-paused animated weather status icon.
+ * Dynamic animated hero weather badge featuring a seamless orbiting glass ring,
+ * clipped condition-authentic micro-effects, and a smooth entrance spring.
  */
 @Composable
 fun LottieStyleWeatherHeroBadge(
@@ -1762,7 +1599,7 @@ fun LottieStyleWeatherHeroBadge(
 
     LaunchedEffect(triggerKey) {
         if (triggerKey > 1) {
-            entranceScale.snapTo(0.82f)
+            entranceScale.snapTo(0.84f)
             entranceScale.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
@@ -1784,7 +1621,7 @@ fun LottieStyleWeatherHeroBadge(
             if (!isResumed) return@LaunchedEffect
             snapshotFlow { pausedState.value }.collectLatest { isPaused ->
                 if (!isPaused) {
-                    localOrbitPhase.runContinuousLinearCycle(cycleDurationMs = 4800)
+                    localOrbitPhase.runContinuousLinearCycle(cycleDurationMs = 8000)
                 }
             }
         }
@@ -1796,89 +1633,66 @@ fun LottieStyleWeatherHeroBadge(
 
     Box(
         modifier = modifier
-            .size(74.dp)
+            .size(76.dp)
             .testTag("hero_weather_icon_badge"),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val phase = phaseState.value
             val orbitAngleDeg = phase * 360f
-            val auraPulse = 1.0f + 0.06f * sin(phase * twoPi)
+            val auraPulse = 1.0f + 0.05f * sin(phase * twoPi * 2f)
             val center = Offset(size.width / 2f, size.height / 2f)
-            val baseRadius = size.minDimension / 2f - 6.dp.toPx()
+            val baseRadius = size.minDimension / 2f - 5.dp.toPx()
 
-            // Pulsing circular aura
+            // Soft breathing atmospheric aura
             drawCircle(
-                color = visualSpec.iconTint.copy(alpha = 0.22f),
+                color = visualSpec.iconTint.copy(alpha = 0.20f),
                 center = center,
-                radius = baseRadius * 1.08f * auraPulse
+                radius = baseRadius * 1.06f * auraPulse
             )
 
-            // Rotating dashed orbital ring
-            rotate(degrees = orbitAngleDeg * 0.5f, pivot = center) {
+            // Full 360-degree seamless rotating dashed orbital ring (zero 180-degree snap)
+            rotate(degrees = orbitAngleDeg, pivot = center) {
                 drawCircle(
-                    color = visualSpec.iconTint.copy(alpha = 0.48f),
+                    color = visualSpec.iconTint.copy(alpha = 0.44f),
                     radius = baseRadius * 0.92f,
                     center = center,
                     style = Stroke(
-                        width = 1.6.dp.toPx(),
+                        width = 1.4.dp.toPx(),
                         pathEffect = orbitalDash
                     )
                 )
             }
+
+            // Orbiting luminous satellite dot + soft glow halo
             val satRad = Math.toRadians(orbitAngleDeg.toDouble())
-            val satX = center.x + (baseRadius * 0.92f * cos(satRad)).toFloat()
-            val satY = center.y + (baseRadius * 0.92f * sin(satRad)).toFloat()
+            val satCenter = Offset(
+                center.x + (baseRadius * 0.92f * cos(satRad)).toFloat(),
+                center.y + (baseRadius * 0.92f * sin(satRad)).toFloat()
+            )
+            drawCircle(
+                color = visualSpec.iconTint.copy(alpha = 0.32f),
+                radius = 5.5.dp.toPx(),
+                center = satCenter
+            )
             drawCircle(
                 color = visualSpec.iconTint,
-                radius = 3.5.dp.toPx(),
-                center = Offset(satX, satY)
+                radius = 3.0.dp.toPx(),
+                center = satCenter
             )
 
-            // Inner circular glass medallion
+            // Crisp inner circular glass medallion
             drawCircle(
-                color = Color(0xFF0A192F).copy(alpha = 0.68f),
-                radius = baseRadius * 0.74f,
+                color = Color(0xFF0A192F).copy(alpha = 0.72f),
+                radius = baseRadius * 0.76f,
                 center = center
             )
             drawCircle(
-                color = visualSpec.iconTint.copy(alpha = 0.52f),
-                radius = baseRadius * 0.74f,
+                color = visualSpec.iconTint.copy(alpha = 0.54f),
+                radius = baseRadius * 0.76f,
                 center = center,
-                style = Stroke(width = 1.5.dp.toPx())
+                style = Stroke(width = 1.4.dp.toPx())
             )
-
-            // Condition-specific badge accents for Partly Cloudy and Foggy states
-            when (visualSpec.particleEffect) {
-                SkyParticleEffect.CLOUDS -> {
-                    drawCircle(
-                        color = AmberSol.copy(alpha = 0.28f),
-                        radius = baseRadius * 0.34f * auraPulse,
-                        center = Offset(center.x - baseRadius * 0.24f, center.y - baseRadius * 0.22f)
-                    )
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.22f),
-                        radius = baseRadius * 0.28f,
-                        center = Offset(center.x + baseRadius * 0.26f, center.y + baseRadius * 0.22f)
-                    )
-                }
-
-                SkyParticleEffect.FOG -> {
-                    for (band in 0..2) {
-                        val by = center.y + baseRadius * (0.18f + band * 0.16f)
-                        val halfSpan = baseRadius * (0.52f - band * 0.08f)
-                        drawLine(
-                            color = Color(0xFFBAE6FD).copy(alpha = 0.35f - band * 0.07f),
-                            start = Offset(center.x - halfSpan, by),
-                            end = Offset(center.x + halfSpan, by),
-                            strokeWidth = 2.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
-
-                else -> {}
-            }
         }
 
         androidx.compose.runtime.CompositionLocalProvider(

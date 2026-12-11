@@ -757,7 +757,9 @@ fun ZephyrWeatherApp(
                             )
                         }
                     } else {
-                        ProvideSharedWeatherIconAnimation(enabled = state.activeTab == WeatherNavTab.FORECAST) {
+                        ProvideSharedWeatherIconAnimation(
+                            enabled = state.activeTab == WeatherNavTab.FORECAST || state.activeTab == WeatherNavTab.CITIES
+                        ) {
                         val tabEasing = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
                         AnimatedContent(
                             targetState = state.activeTab,

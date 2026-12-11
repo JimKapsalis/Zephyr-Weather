@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.WeatherUnits
+import com.example.model.WmoWeatherMapper
 import com.example.ui.theme.AmberSol
 import com.example.ui.theme.CoralWarmth
 import com.example.ui.theme.CyanGlow
@@ -228,11 +230,15 @@ fun DismissibleSevereWeatherAlertCard(
             if (isGreek) "ΔΕΛΤΙΟ" else "ADVISORY"
         }
     }
-    val iconVector = when (alert.type) {
-        SevereAlertType.THUNDERSTORM -> WeatherIcons.Thunderstorm
-        SevereAlertType.HEAVY_RAIN, SevereAlertType.RAIN_ONSET -> WeatherIcons.Grain
-        SevereAlertType.GALE_WIND -> WeatherIcons.PartlySunny
-        SevereAlertType.ALL_CLEAR -> WeatherIcons.WbSunny
+    val alertVisualSpec = remember(alert.type) {
+        val code = when (alert.type) {
+            SevereAlertType.THUNDERSTORM -> 95
+            SevereAlertType.HEAVY_RAIN -> 65
+            SevereAlertType.RAIN_ONSET -> 61
+            SevereAlertType.GALE_WIND -> 3
+            SevereAlertType.ALL_CLEAR -> 0
+        }
+        WmoWeatherMapper.resolve(code = code, isDay = true)
     }
 
     Card(
@@ -277,11 +283,11 @@ fun DismissibleSevereWeatherAlertCard(
                             modifier = Modifier.size(44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = iconVector,
+                                AnimatedWeatherStatusIcon(
+                                    visualSpec = alertVisualSpec,
+                                    iconSize = 28.dp,
                                     contentDescription = severityBadgeLabel,
-                                    tint = Color.Unspecified,
-                                    modifier = Modifier.size(26.dp)
+                                    animateContinuous = false
                                 )
                             }
                         }

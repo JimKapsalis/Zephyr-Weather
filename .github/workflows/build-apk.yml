@@ -58,8 +58,8 @@ jobs:
           OPENWEATHERMAP_API_KEY: ${{ secrets.OPENWEATHERMAP_API_KEY || vars.OPENWEATHERMAP_API_KEY }}
         run: |
           : > .env
-          CLEAN_WINDY_KEY=$(printf '%s' "$WINDY_WEBCAMS_API_KEY" | tr -d '\r\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^WINDY_WEBCAMS_API_KEY=//; s/^["'"'"']//; s/["'"'"']$//')
-          CLEAN_OWM_KEY=$(printf '%s' "$OPENWEATHERMAP_API_KEY" | tr -d '\r\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^OPENWEATHERMAP_API_KEY=//; s/^["'"'"']//; s/["'"'"']$//')
+          CLEAN_WINDY_KEY=$(printf '%s' "$WINDY_WEBCAMS_API_KEY" | tr -d '\r\n "' | tr -d "'" | sed 's/^WINDY_WEBCAMS_API_KEY=//')
+          CLEAN_OWM_KEY=$(printf '%s' "$OPENWEATHERMAP_API_KEY" | tr -d '\r\n "' | tr -d "'" | sed 's/^OPENWEATHERMAP_API_KEY=//')
           if [[ -n "$CLEAN_WINDY_KEY" ]]; then
             printf 'WINDY_WEBCAMS_API_KEY=%s\n' "$CLEAN_WINDY_KEY" >> .env
             echo "WINDY_WEBCAMS_API_KEY: configured for release build (length=${#CLEAN_WINDY_KEY})."

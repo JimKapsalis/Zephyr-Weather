@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,12 +29,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.CityWeatherBundle
+import com.example.model.WmoWeatherMapper
 import com.example.ui.theme.AmberSol
 import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
-import com.example.ui.theme.WeatherIcons
 import com.example.ui.theme.ZephyrGlassCard
-import com.example.ui.theme.ZephyrIconBadge
 import java.util.Locale
 
 private fun isRainWmoCode(code: Int): Boolean =
@@ -184,12 +185,30 @@ fun RainExpectedCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    ZephyrIconBadge(
-                        icon = WeatherIcons.Grain,
-                        tint = accentColor,
-                        badgeSize = 32.dp,
-                        iconSize = 18.dp
-                    )
+                    val rainBadgeSpec = remember(isRainingNow, peakNext24hProb, bundle.current.weatherCode) {
+                        val rainCode = when {
+                            bundle.current.weatherCode in setOf(95, 96, 99) -> 95
+                            isRainingNow && bundle.current.precipitationMm >= 2.5 -> 65
+                            isRainingNow || peakNext24hProb >= 60 -> 63
+                            else -> 51
+                        }
+                        WmoWeatherMapper.resolve(code = rainCode, isDay = true)
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = accentColor.copy(alpha = 0.20f),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            AnimatedWeatherStatusIcon(
+                                visualSpec = rainBadgeSpec,
+                                iconSize = 22.dp,
+                                contentDescription = if (isGreek) "Αναμένεται Βροχή" else "Rain Expected",
+                                animateContinuous = false
+                            )
+                        }
+                    }
                     Text(
                         text = if (isGreek) "Αναμένεται Βροχή" else "Rain Expected",
                         style = MaterialTheme.typography.titleMedium,

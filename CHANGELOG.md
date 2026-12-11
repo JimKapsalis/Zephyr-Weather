@@ -13,7 +13,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 ### 📷 Worldwide Live Cameras, 1-Minute Auto-Refresh & GitHub Secret Injection Fix
 - **Bulletproof Windy Webcams Key Injection**: GitHub Actions now reads `WINDY_WEBCAMS_API_KEY` from Repository Secrets or Variables before Gradle starts, strips stray quotes/prefixes, and forces a fresh uncached `BuildConfig` for every release APK.
 - **Automatic 1-Minute Camera Refresh**: Live cameras update silently every 60 seconds while viewing the **Cameras** tab.
-- **Smooth Scrolling, Continuous Weather Animations & Once-Per-Update Changelog**: Eliminated scroll frame drops across all 5 tabs, fixed weather animations to loop continuously, and ensured the What's New dialog opens strictly once per update.
+- **Smooth Scrolling, Continuous Weather Animations & Fresh 2-Step Setup**: Eliminated scroll frame drops across all 5 tabs, fixed weather animations to loop continuously, reworded the bilingual onboarding setup screen, and ensured the What's New dialog opens strictly once per update.
 
 ---
 

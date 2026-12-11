@@ -14,14 +14,14 @@
 [![Android](https://img.shields.io/badge/Android-7.0%20–%2018%2B%20(API%2024%2B)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Live Cameras](https://img.shields.io/badge/Cameras-Live_Windy_Webcams_Map-A78BFA?style=flat-square&logo=googleearth&logoColor=white)](#-whats-new-in-v150-build-24)
+[![Live Cameras](https://img.shields.io/badge/Cameras-Live_Worldwide_Webcams-A78BFA?style=flat-square&logo=googleearth&logoColor=white)](#-whats-new-in-v151-build-26)
 [![Live Radar](https://img.shields.io/badge/Radar-Live_Doppler_%26_Satellite-0EA5E9?style=flat-square&logo=googleearth&logoColor=white)](#-multi-model-meteorological-engine)
 [![Zero Ads](https://img.shields.io/badge/Privacy-Zero_Ads_%26_No_Tracking-06B6D4?style=flat-square&logo=shield&logoColor=white)](#privacy--permissions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square&logo=opensourceinitiative&logoColor=white)](./LICENSE)
 
 <p align="center">
-  <a href="#-download--install-v150--build-24">Download APK</a> •
-  <a href="#-whats-new-in-v150-build-24">What's New</a> •
+  <a href="#-download--install-v151--build-26">Download APK</a> •
+  <a href="#-whats-new-in-v151-build-26">What's New</a> •
   <a href="#-in-app-screenshots">Screenshots</a> •
   <a href="#-multi-model-meteorological-engine">Forecast Models</a> •
   <a href="#-home-screen-widgets">Widgets</a> •
@@ -54,28 +54,22 @@
 
 > Full release notes: [`releases/RELEASE_NOTES_v1.5.1.md`](./releases/RELEASE_NOTES_v1.5.1.md) • Complete history: [`CHANGELOG.md`](./CHANGELOG.md)
 
-### 📷 Dedicated Live Cameras Tab (`Cameras` / `Κάμερες`)
-- **Works Immediately for Every Town Worldwide**: Tap the brand-new **Cameras** tab in the bottom navigation dock to explore an interactive, keyless **Windy Live Webcams Map** centered automatically on your active town — with **Town (11×)**, **Region (9×)**, and **Country (7×)** zoom presets, one-tap **Recenter**, a **Saved Cities Quick-Switcher**, live **Sky Telemetry**, and a **Fullscreen** immersive live camera modal.
-- **Native HD Snapshot Feed (Windy Webcams API v3)**: When `WINDY_WEBCAMS_API_KEY` is supplied at build time, Zephyr also unlocks native nearby camera cards with Haversine distance badges, auto-expanding `50 km → 120 km` radius, zero-bloat `RGB_565` caching, and Live/Daylight/Timelapse controls (*Webcams provided by Windy.com*).
+### 📷 Dedicated Worldwide Live Cameras Tab (`Cameras` / `Κάμερες`)
+- **All Available Cameras Worldwide (`25 / 75 / 250 km`)**: Powered by **Windy Webcams API v3** pagination (up to 250 cameras per query) with instant search for any town or city worldwide (Athens, Piraeus, suburbs/communities, Larissa, and everywhere globally), automatic community filter chips, Haversine distance badges, fullscreen HD & timelapse viewer, and **automatic 1-minute silent live refreshes** (*Webcams provided by Windy.com*).
+- **Reliable GitHub Release Secret Injection**: CI injects `WINDY_WEBCAMS_API_KEY` from GitHub Actions Secrets before Gradle runs so every official GitHub Release APK ships with live cameras ready out of the box.
 
-### ✨ Redesigned 5-Tab Liquid Glass Floating Navigation Dock
-- **Elevated Frosted Glass Pill**: Custom translucent capsule dock with top caustic rim highlight, chromatic specular active pills, spring-animated icon elevation, custom multi-color 3D vector icons (including the brand-new 3D `Cameras` icon), and a live **emerald update dot** on Settings when a newer GitHub APK is ready.
+### ✨ Silky-Smooth Scrolling, Continuous Weather Animations & Fresh 2-Step Setup
+- **Zero-Lag Scrolling & Continuous Animations**: Eliminated scroll frame drops across all 5 tabs and upgraded all sky & card weather animations to loop smoothly without freezing.
+- **Redesigned 5-Tab Liquid Glass Floating Navigation Dock**: Elevated translucent capsule dock with chromatic active pills, spring-animated 3D vector icons, and a live emerald update dot on **Settings**.
+- **Reworded 2-Step Welcome & Once-Per-Update Changelog**: Fresh English & Greek onboarding introducing Zephyr Weather & creator Jim Kapsalis before location setup, plus a strictly once-per-upgrade **What's New** dialog backed by the 6-hour Doze-friendly GitHub Releases background auto-updater.
 
 | Tab | English / Greek | Core Experience |
 | :---: | :--- | :--- |
-| **1** | **Forecast / Καιρός** | Unified live weather, 24-hour curve, Rain Expected, 10-day outlook, Solar Horizon & quick Cameras bridge |
+| **1** | **Forecast / Καιρός** | Unified live weather, 24-hour curve, Rain Expected, 10-day outlook & Solar Horizon |
 | **2** | **Radar / Ραντάρ** | Interactive Esri ArcGIS Satellite/Dark/Streets + RainViewer Doppler animation & wind streamlines |
-| **3** | **Cameras / Κάμερες** | Always-working live town webcams map, zoom presets, fullscreen viewer & nearby HD camera snapshots |
+| **3** | **Cameras / Κάμερες** | Worldwide live webcams gallery (`25/75/250 km`), community filters, 1-min auto-refresh & fullscreen HD |
 | **4** | **Cities / Πόλεις** | Saved cities switcher, typo-tolerant Greek & global village search with elevation data |
 | **5** | **Settings / Ρυθμίσεις** | Language (`EN`/`ΕΛ`), NWP model engine, Liquid Glass Widget Studio, Background Auto-Updater & Changelog |
-
-### 🔄 Reliable Background Auto-Updater & Automatic Post-Update Changelog
-- **Doze-Friendly Background Search**: Dedicated `AppUpdateBackgroundJobService` (`JobScheduler`, every 6 hours, reboot-persistent via `WeatherAlarmReceiver`) plus opportunistic piggyback sync and instant foreground disk hydration (`ON_START`) — controllable via Settings with a live last-checked timestamp.
-- **Automatic "What's New" Dialog**: Existing users automatically receive a sleek Liquid Glass bilingual changelog sheet once after upgrading to a new build (and can reopen it anytime in Settings).
-
-### ⚡ Unified Cross-Device Forecasts, Guided Setup & Smooth Reveals
-- **Consistent Town Data**: Deterministic `0.02°` grid snapping and server-timestamp alignment ensure everyone viewing the same town sees matching live weather conditions.
-- **Guided 2-Step Onboarding & GPU Fade-In**: Introduces Zephyr Weather & creator Jim Kapsalis before location setup, paired with silky GPU-accelerated fade-in transitions across every tab.
 
 ---
 
@@ -151,7 +145,7 @@ Zephyr Weather ships with **4 brand-new weather-reactive Liquid Glass Home Scree
 # 1. Run all unit & Robolectric verification tests
 ./gradlew :app:testDebugUnitTest
 
-# 2. Build the R8-minified ARM-only Release APK (exports ZephyrWeather.1.5.0.apk to /, /releases, and /public/assets)
+# 2. Build the R8-minified ARM-only Release APK (exports ZephyrWeather.1.5.1.apk)
 ./gradlew :app:assembleRelease
 ```
 

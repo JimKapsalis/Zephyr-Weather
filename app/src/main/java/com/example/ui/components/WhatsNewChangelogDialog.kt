@@ -78,34 +78,34 @@ fun WhatsNewChangelogDialog(
             ChangelogHighlight(
                 icon = WeatherIcons.Videocam,
                 accent = CyanGlow,
-                titleEn = "Dedicated Live Cameras Tab & 5-Tab Glass Dock",
-                titleEl = "Νέα Καρτέλα Ζωντανών Καμερών & Glass Dock",
-                bodyEn = "Browse ALL available live cameras for Athens, Piraeus, Larissa & every town worldwide (25/75/250 km + community filters) inside the redesigned 5-tab Liquid Glass dock.",
-                bodyEl = "Δείτε ΟΛΕΣ τις διαθέσιμες ζωντανές κάμερες για Αθήνα, Πειραιά, Λάρισα & κάθε πόλη παγκοσμίως (25/75/250 km & φίλτρα δήμων) στη νέα Liquid Glass μπάρα."
-            ),
-            ChangelogHighlight(
-                icon = WeatherIcons.Refresh,
-                accent = EmeraldBreeze,
-                titleEn = "Background Auto-Updater",
-                titleEl = "Αυτόματος Έλεγχος στο Παρασκήνιο",
-                bodyEn = "Zephyr now checks GitHub Releases quietly in the background every 6 hours and sends a one-tap notification when a new APK arrives.",
-                bodyEl = "Το Zephyr ελέγχει αθόρυβα το GitHub Releases κάθε 6 ώρες στο παρασκήνιο και σας ειδοποιεί άμεσα μόλις κυκλοφορήσει νέο APK."
+                titleEn = "Worldwide Live Cameras & 1-Min Auto-Refresh",
+                titleEl = "Ζωντανές Κάμερες Παγκοσμίως • Ανανέωση 1 Λεπτού",
+                bodyEn = "Browse all available live cameras across Athens, Piraeus, Larissa & every town worldwide (25/75/250 km + community filters) with automatic 60-second refreshes and fixed GitHub Release key support.",
+                bodyEl = "Δείτε όλες τις διαθέσιμες ζωντανές κάμερες για Αθήνα, Πειραιά, Λάρισα & κάθε πόλη παγκοσμίως (25/75/250 km & φίλτρα δήμων) με αυτόματη ανανέωση κάθε 60 δευτερόλεπτα."
             ),
             ChangelogHighlight(
                 icon = WeatherIcons.WbSunny,
                 accent = AmberSol,
-                titleEn = "Unified Town Data & Smooth Reveal",
-                titleEl = "Ενιαία Δεδομένα Πόλης & Ομαλές Μεταβάσεις",
-                bodyEn = "Everyone checking the same town sees matching live forecasts, wrapped in silky GPU fade-in transitions with zero scroll lag.",
-                bodyEl = "Όλοι στην ίδια πόλη βλέπουν ακριβώς τα ίδια ζωντανά δεδομένα, με ομαλές GPU fade-in εμφανίσεις χωρίς κανένα κόλλημα."
+                titleEn = "Silky-Smooth Scrolling & Continuous Animations",
+                titleEl = "Ομαλή Κύλιση & Συνεχόμενα Animations Καιρού",
+                bodyEn = "Eliminated scroll lag across all 5 tabs and upgraded all sky and weather card animations to loop smoothly without pausing or freezing.",
+                bodyEl = "Εξαλείφθηκαν τα κολλήματα κατά το scroll σε όλες τις 5 καρτέλες και όλα τα weather animations κινούνται πλέον συνεχόμενα και ομαλά."
             ),
             ChangelogHighlight(
                 icon = WeatherIcons.AutoAwesome,
                 accent = CyanZephyr,
-                titleEn = "Guided 2-Step Setup & Auto Changelog",
-                titleEl = "Οδηγός 2 Βημάτων & Αυτόματο Ιστορικό Αλλαγών",
-                bodyEn = "Fresh welcome card introducing Zephyr Weather & creator Jim Kapsalis, plus automatic What's New notes every time you update.",
-                bodyEl = "Ανανεωμένη αρχική παρουσίαση του Zephyr Weather & του δημιουργού Jim Kapsalis, και αυτόματη προβολή αλλαγών σε κάθε ενημέρωση."
+                titleEn = "Refreshed 2-Step Welcome & Setup Screen",
+                titleEl = "Ανανεωμένη Οθόνη Καλωσορίσματος 2 Βημάτων",
+                bodyEn = "Reworded the entire Zephyr Weather introduction, feature highlights, creator spotlight, and GPS location setup in English and Greek.",
+                bodyEl = "Ανανεώθηκαν όλα τα κείμενα παρουσίασης του Zephyr Weather, των δυνατοτήτων, του δημιουργού και της ρύθμισης τοποθεσίας."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.Refresh,
+                accent = EmeraldBreeze,
+                titleEn = "Once-Per-Update Changelog & Auto-Updater",
+                titleEl = "Ιστορικό Αλλαγών Μία Φορά & Auto-Updater",
+                bodyEn = "What's New now appears strictly once after each new version install, paired with the 6-hour background GitHub Releases updater.",
+                bodyEl = "Το παράθυρο αλλαγών εμφανίζεται πλέον αυστηρά μία φορά μετά από κάθε ενημέρωση, μαζί με τον αυτόματο έλεγχο GitHub Releases κάθε 6 ώρες."
             )
         )
     }
