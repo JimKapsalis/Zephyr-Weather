@@ -116,7 +116,7 @@ class WeatherBundleDiskCache(context: Context) {
 
     companion object {
         private const val CACHE_DIR_NAME = "zephyr_bundle_cache"
-        private const val SCHEMA_VERSION = 1
+        private const val SCHEMA_VERSION = 3
         private const val MAX_DISK_CACHE_AGE_MS = 72L * 60L * 60L * 1000L // 72 hours
         private const val MAX_CACHED_FILES = 12
     }
@@ -124,7 +124,7 @@ class WeatherBundleDiskCache(context: Context) {
 
 @JsonClass(generateAdapter = true)
 internal data class CachedWeatherBundleDto(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 3,
     val cityId: Long,
     val cityName: String,
     val regionName: String,
@@ -297,7 +297,7 @@ private fun CachedHourlyForecastDto.toDomain() = HourlyForecastItem(
 )
 
 private fun CityWeatherBundle.toDiskDto() = CachedWeatherBundleDto(
-    schemaVersion = 1,
+    schemaVersion = 3,
     cityId = cityId,
     cityName = cityName,
     regionName = regionName,

@@ -69,6 +69,7 @@ import com.example.ui.theme.M3SubtleBorder
 import com.example.ui.theme.M3TitleText
 import com.example.ui.theme.WeatherIcons
 import com.example.ui.theme.ZephyrGlassCard
+import com.example.ui.theme.zephyrSmoothReveal
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,6 +107,7 @@ fun CitiesTabScreen(
         onDispose { latestOnScrollingChanged(false) }
     }
 
+    val revealedCityKeys = remember { HashSet<Any>() }
     PullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = onRefresh,
@@ -379,7 +381,13 @@ fun CitiesTabScreen(
                 language = language,
                 onSelect = { onSelectCity(city) },
                 onTogglePin = { onTogglePinCity(city) },
-                onRemove = { onRemoveCity(city) }
+                onRemove = { onRemoveCity(city) },
+                modifier = Modifier.zephyrSmoothReveal(
+                    revealKey = "saved_city_${city.id}",
+                    revealedKeys = revealedCityKeys,
+                    durationMillis = 240,
+                    slideDistanceDp = 12.dp
+                )
             )
         }
         }
@@ -394,14 +402,15 @@ private fun SavedCityWeatherCard(
     language: AppLanguage,
     onSelect: () -> Unit,
     onTogglePin: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val spec = remember(city.cachedWeatherCode, city.cachedIsDay) {
         WmoWeatherMapper.resolve(city.cachedWeatherCode, city.cachedIsDay)
     }
 
     ZephyrGlassCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
             .clickable(onClick = onSelect)

@@ -222,8 +222,9 @@ class WeatherRepository(
                 exactMatch.elevationMeters.takeIf { it > 0.0 }
             )
         }
-        val snappedLat = (city.latitude * 100.0).roundToInt() / 100.0
-        val snappedLon = (city.longitude * 100.0).roundToInt() / 100.0
+        // Snap unlisted villages/towns to a deterministic 0.02-degree (~2 km) grid with server-side Copernicus DEM elevation
+        val snappedLat = (city.latitude * 50.0).roundToInt() / 50.0
+        val snappedLon = (city.longitude * 50.0).roundToInt() / 50.0
         return Triple(snappedLat, snappedLon, null)
     }
 
@@ -1056,10 +1057,13 @@ class WeatherRepository(
         val ecmwfDailyParams = "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max"
         val minutely15NowcastParams = "precipitation,rain,snowfall,weather_code"
 
+        // Deterministic single-source canonical fetch: every device in the same town receives the exact
+        // same Open-Meteo payload for the same (queryLat, queryLon, queryElevation) without racy partial
+        // secondary-model timeouts or 15-minute quarter-hour boundary splits causing cross-device mismatches.
         val forecastDeferred = async {
             val isSpecificModel = provider != com.example.model.WeatherProvider.BEST_MATCH && provider.modelQuery != null
-            val primary = kotlinx.coroutines.withTimeoutOrNull(4_500L) {
-                runCatching {
+            suspend fun executeCanonicalForecastCall(): OpenMeteoForecastResponse? {
+                return runCatching {
                     if (isSpecificModel) {
                         forecastService.getForecast(
                             latitude = queryLat,
@@ -1077,51 +1081,26 @@ class WeatherRepository(
                             latitude = queryLat,
                             longitude = queryLon,
                             elevation = queryElevation,
-                            minutely15 = minutely15NowcastParams,
+                            minutely15 = null,
                             models = null,
                             cellSelection = "nearest"
                         )
                     }
                 }.getOrNull()
             }
-            if (primary?.current != null && primary.daily != null) {
-                primary
+
+            val firstAttempt = kotlinx.coroutines.withTimeoutOrNull(7_000L) {
+                executeCanonicalForecastCall()
+            }
+            if (firstAttempt?.current != null && firstAttempt.daily != null) {
+                firstAttempt
             } else {
-                kotlinx.coroutines.withTimeoutOrNull(3_000L) {
-                    runCatching {
-                        forecastService.getForecast(
-                            latitude = queryLat,
-                            longitude = queryLon,
-                            elevation = queryElevation,
-                            minutely15 = null,
-                            models = null,
-                            cellSelection = "nearest"
-                        )
-                    }.getOrNull()
+                kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                    executeCanonicalForecastCall()
                 }
             }
         }
-        val secondaryEcmwfDeferred = async {
-            if (provider == com.example.model.WeatherProvider.BEST_MATCH) {
-                kotlinx.coroutines.withTimeoutOrNull(4_500L) {
-                    runCatching {
-                        forecastService.getForecast(
-                            latitude = queryLat,
-                            longitude = queryLon,
-                            elevation = queryElevation,
-                            current = ecmwfCurrentParams,
-                            minutely15 = null,
-                            hourly = ecmwfHourlyParams,
-                            daily = ecmwfDailyParams,
-                            models = "ecmwf_ifs025",
-                            cellSelection = "nearest"
-                        )
-                    }.getOrNull()
-                }
-            } else {
-                null
-            }
-        }
+        val secondaryEcmwfDeferred = async<OpenMeteoForecastResponse?> { null }
         val tertiaryIconDeferred = async<OpenMeteoForecastResponse?> { null }
         val quaternaryGfsDeferred = async<OpenMeteoForecastResponse?> { null }
         val effectiveAqiTtl = if (lightweightBackgroundMode) aqiBackgroundCacheTtlMs else aqiCacheTtlMs
@@ -1133,7 +1112,7 @@ class WeatherRepository(
             if (cachedAqiEntry != null) {
                 null
             } else {
-                kotlinx.coroutines.withTimeoutOrNull(2_500L) {
+                kotlinx.coroutines.withTimeoutOrNull(3_000L) {
                     runCatching {
                         airQualityService.getAirQuality(
                             latitude = queryLat,
@@ -1143,22 +1122,7 @@ class WeatherRepository(
                 }
             }
         }
-        val openWeatherMapDeferred = async {
-            val owmKey = com.example.BuildConfig.OPENWEATHERMAP_API_KEY
-            if (!lightweightBackgroundMode && !owmKey.isBlank()) {
-                kotlinx.coroutines.withTimeoutOrNull(2_500L) {
-                    runCatching {
-                        openWeatherMapService.getCurrentWeather(
-                            lat = queryLat,
-                            lon = queryLon,
-                            appid = owmKey
-                        )
-                    }.getOrNull()
-                }
-            } else {
-                null
-            }
-        }
+        val openWeatherMapDeferred = async<com.example.network.OpenWeatherMapCurrentResponse?> { null }
 
         val forecastResponse = forecastDeferred.await()
         val secondaryResponse = secondaryEcmwfDeferred.await()
@@ -1226,14 +1190,14 @@ class WeatherRepository(
             bundleCache[cacheKey] = bundle
             diskCache?.saveBundle(bundle)
 
-            // Always keep Room city cache synchronized with live bundle telemetry so chips and cards match 100%
-            val hasMeaningfulChange = abs(city.cachedTempC - bundle.current.tempC) >= 0.05 ||
-                abs(city.cachedHighC - bundle.current.highC) >= 0.05 ||
-                abs(city.cachedLowC - bundle.current.lowC) >= 0.05 ||
+            // Always keep Room city cache synchronized with live bundle telemetry without thrashing SQLite on micro-float drift
+            val hasMeaningfulChange = city.cachedTempC.roundToInt() != bundle.current.tempC.roundToInt() ||
+                city.cachedHighC.roundToInt() != bundle.current.highC.roundToInt() ||
+                city.cachedLowC.roundToInt() != bundle.current.lowC.roundToInt() ||
                 city.cachedWeatherCode != bundle.current.weatherCode ||
                 city.cachedIsDay != bundle.current.isDay ||
                 city.cachedAqi != bundle.airQuality.usAqi ||
-                (System.currentTimeMillis() - city.lastUpdatedEpochMs) > 3 * 60 * 60 * 1000L
+                (System.currentTimeMillis() - city.lastUpdatedEpochMs) > 30 * 60 * 1000L
             if (hasMeaningfulChange) {
                 val updatedEntity = city.copy(
                     cachedTempC = bundle.current.tempC,
@@ -1253,7 +1217,14 @@ class WeatherRepository(
         bundle
     }
 
-    private fun resolveBestSnowAndWeatherCode(
+    private fun cloudCodeFromCover(cloudCover: Int): Int = when {
+        cloudCover >= 80 -> 3
+        cloudCover >= 40 -> 2
+        cloudCover >= 15 -> 1
+        else -> 0
+    }
+
+    internal fun resolveBestSnowAndWeatherCode(
         primaryCode: Int,
         secondaryCode: Int?,
         tertiaryCode: Int? = null,
@@ -1265,20 +1236,21 @@ class WeatherRepository(
         windSpeedKmh: Double,
         cloudCover: Int,
         freezingLevelM: Double?,
-        elevationM: Double
+        elevationM: Double,
+        hasStationRainConfirmation: Boolean = false
     ): Int {
         val pureSnowCodes = setOf(71, 73, 75, 77, 85, 86)
         val freezingRainCodes = setOf(56, 57, 66, 67)
         val stormSnowCodes = setOf(75, 86)
         val isBelowFreezingLevel = freezingLevelM != null && elevationM > 50.0 && freezingLevelM <= (elevationM + 100.0)
         val isColdEnoughForSnow = tempC <= 2.5 || isBelowFreezingLevel
-        val hasActualSnowfall = snowfallCm >= 0.05 && isColdEnoughForSnow
-        val isSnowCondition = (primaryCode in pureSnowCodes && (snowfallCm >= 0.02 || precipMm >= 0.05 || precipProb >= 25 || isColdEnoughForSnow)) ||
-            (primaryCode in freezingRainCodes && isColdEnoughForSnow && (precipMm >= 0.05 || precipProb >= 25)) ||
-            (secondaryCode != null && secondaryCode in pureSnowCodes && isColdEnoughForSnow && (snowfallCm >= 0.04 || precipMm >= 0.15)) ||
-            (tertiaryCode != null && tertiaryCode in pureSnowCodes && isColdEnoughForSnow && (snowfallCm >= 0.04 || precipMm >= 0.15)) ||
+        val hasActualSnowfall = snowfallCm >= 0.08 && isColdEnoughForSnow
+        val isSnowCondition = (primaryCode in pureSnowCodes && isColdEnoughForSnow && (snowfallCm >= 0.05 || precipMm >= 0.20)) ||
+            (primaryCode in freezingRainCodes && isColdEnoughForSnow && precipMm >= 0.20) ||
+            (secondaryCode != null && secondaryCode in pureSnowCodes && isColdEnoughForSnow && (snowfallCm >= 0.08 || precipMm >= 0.25)) ||
+            (tertiaryCode != null && tertiaryCode in pureSnowCodes && isColdEnoughForSnow && (snowfallCm >= 0.08 || precipMm >= 0.25)) ||
             hasActualSnowfall ||
-            (precipMm >= 0.25 && (tempC <= 1.5 || isBelowFreezingLevel))
+            (precipMm >= 0.35 && (tempC <= 1.5 || isBelowFreezingLevel))
 
         if (isSnowCondition) {
             val effectiveSnowCm = maxOf(
@@ -1300,12 +1272,33 @@ class WeatherRepository(
             }
         }
 
-        // Preserve thunderstorm codes only when supported by real precipitation
-        if (primaryCode in 95..99 && (precipMm >= 0.20 || precipProb >= 50)) return primaryCode
-        if (secondaryCode != null && secondaryCode in 95..99 && precipProb >= 60 && precipMm >= 0.35) return secondaryCode
+        // Preserve thunderstorm codes only when supported by real measurable precipitation
+        if (primaryCode in 95..99 && (precipMm >= 0.30 || hasStationRainConfirmation || (precipProb >= 70 && precipMm >= 0.15))) {
+            return primaryCode
+        }
+        if (secondaryCode != null && secondaryCode in 95..99 && precipProb >= 70 && precipMm >= 0.45) {
+            return secondaryCode
+        }
 
         var resolved = primaryCode
-        if (resolved < 51 && (precipMm >= 0.15 || (precipProb >= 55 && precipMm >= 0.05))) {
+
+        // Downgrade dry/trace WMO rain, drizzle, shower, snow, or thunder codes when actual precipitation is negligible
+        val isLiquidRainCode = resolved in 51..67 || resolved in 80..82
+        if (isLiquidRainCode && !hasStationRainConfirmation) {
+            val availableCodes = listOfNotNull(primaryCode, secondaryCode, tertiaryCode, quaternaryCode)
+            val agreeingRainModels = availableCodes.count { it in 51..67 || it in 80..89 || it in 95..99 }
+            val hasMeasurableRain = precipMm >= 0.30 ||
+                (precipMm >= 0.20 && (agreeingRainModels >= 2 || precipProb >= 70))
+            if (!hasMeasurableRain) {
+                resolved = cloudCodeFromCover(cloudCover)
+            }
+        } else if (resolved in pureSnowCodes && !isSnowCondition) {
+            resolved = cloudCodeFromCover(cloudCover)
+        } else if (resolved in 95..99 && !hasStationRainConfirmation && precipMm < 0.25) {
+            resolved = cloudCodeFromCover(cloudCover)
+        }
+
+        if (resolved < 51 && (precipMm >= 0.45 || (precipProb >= 75 && precipMm >= 0.25))) {
             resolved = if (tempC <= 1.5) 71 else 61
         }
         return resolved
@@ -1575,10 +1568,13 @@ class WeatherRepository(
         val currentTimeStr = currentDto.time.orEmpty()
 
         val hourlyTimes = hourlyDto?.time.orEmpty()
-        val startIndex = hourlyTimes.indexOfFirst { it.startsWith(liveHourPrefix) }
-            .let { found ->
-                if (found != -1) found
-                else hourlyTimes.indexOfFirst { currentTimeStr.length >= 13 && it.startsWith(currentTimeStr.take(13)) }.let { if (it == -1) 0 else it }
+        // Align strictly to Open-Meteo's authoritative server timestamp first so devices with
+        // slightly different local clocks always display the exact same "Now" hour & precipitation probability.
+        val serverHourPrefix = currentTimeStr.take(13).takeIf { it.length == 13 }
+        val startIndex = (if (serverHourPrefix != null) hourlyTimes.indexOfFirst { it.startsWith(serverHourPrefix) } else -1)
+            .let { serverIdx ->
+                if (serverIdx != -1) serverIdx
+                else hourlyTimes.indexOfFirst { it.startsWith(liveHourPrefix) }.let { if (it == -1) 0 else it }
             }
 
         val resolvedCurrentIsDay = (currentDto.isDay ?: 1) == 1
@@ -1635,7 +1631,34 @@ class WeatherRepository(
         ).count { it >= 1.8 }
 
         val owmRain = openWeatherMapResponse?.rain?.rain1h ?: openWeatherMapResponse?.rain?.rain3h?.div(3.0)
-        val fusedCurrentPrecipMm = listOf(blendedLivePrecipMm, nowcastPrecipMm, owmRain ?: 0.0).maxOrNull()?.coerceAtLeast(0.0) ?: 0.0
+        val hasStationRainConfirmation = owmRain != null && owmRain >= 0.20
+        val currentModelCodes = listOfNotNull(
+            currentDto.weatherCode,
+            if (useEnsembleBlend) secondaryCurrent?.weatherCode else null,
+            if (useEnsembleBlend) tertiaryCurrent?.weatherCode else null,
+            if (useEnsembleBlend) quaternaryCurrent?.weatherCode else null
+        )
+        val rainModelCount = currentModelCodes.count {
+            it in 51..67 || it in 80..89 || it in 95..99
+        }
+        val activeMeasurableModels = listOfNotNull(
+            primaryLivePrecipMm,
+            if (useEnsembleBlend && secondaryCurrent != null) secondaryLivePrecipMm else null,
+            if (useEnsembleBlend && tertiaryCurrent != null) tertiaryLivePrecipMm else null,
+            if (useEnsembleBlend && quaternaryCurrent != null) quaternaryLivePrecipMm else null
+        ).count { it >= 0.20 }
+
+        // Prevent trace 15-minute model virga (< 0.30 mm) or a lone outlier model from overriding dry ground conditions
+        val trustedNowcastPrecipMm = if (nowcastPrecipMm >= 0.30 && (blendedLivePrecipMm >= 0.15 || activeMeasurableModels >= 2 || !useEnsembleBlend)) {
+            nowcastPrecipMm
+        } else {
+            0.0
+        }
+        val fusedCurrentPrecipMm = when {
+            hasStationRainConfirmation -> maxOf(blendedLivePrecipMm, owmRain!!).coerceAtLeast(0.0)
+            useEnsembleBlend && currentModelCodes.size >= 2 && activeMeasurableModels == 0 -> 0.0
+            else -> maxOf(blendedLivePrecipMm, trustedNowcastPrecipMm).coerceAtLeast(0.0)
+        }
 
         val candidateProbs = listOfNotNull(
             hourlyDto?.precipitationProbability?.getOrNull(startIndex),
@@ -1646,29 +1669,27 @@ class WeatherRepository(
         val rawCurrentProb = if (candidateProbs.isNotEmpty()) {
             candidateProbs.average().roundToInt().coerceIn(0, 100)
         } else {
-            if (fusedCurrentPrecipMm > 0.1 || (owmRain != null && owmRain > 0.0)) 85 else 0
+            if (fusedCurrentPrecipMm >= 0.30 || hasStationRainConfirmation) 85 else 0
         }
         val currentFreezingLevelM = hourlyDto?.freezingLevelHeight?.getOrNull(startIndex)
             ?: secondaryHourly?.freezingLevelHeight?.getOrNull(startIndex)
             ?: tertiaryHourly?.freezingLevelHeight?.getOrNull(startIndex)
             ?: quaternaryHourly?.freezingLevelHeight?.getOrNull(startIndex)
 
-        val currentModelCodes = listOfNotNull(
-            currentDto.weatherCode,
-            if (useEnsembleBlend) secondaryCurrent?.weatherCode else null,
-            if (useEnsembleBlend) tertiaryCurrent?.weatherCode else null,
-            if (useEnsembleBlend) quaternaryCurrent?.weatherCode else null
-        )
-        val rainModelCount = currentModelCodes.count {
-            it in 51..67 || it in 80..89 || it in 95..99
-        }
         val owmId = openWeatherMapResponse?.weather?.firstOrNull()?.id
         val owmWmoCode = if (owmId != null) com.example.network.mapOwmIdToWmoCode(owmId) else null
         val rawPrimaryCode = owmWmoCode ?: (currentDto.weatherCode ?: nowcastCode ?: 0)
+        val hasConfirmedCurrentRain = hasStationRainConfirmation ||
+            fusedCurrentPrecipMm >= 0.30 ||
+            (rainModelCount >= 2 && fusedCurrentPrecipMm >= 0.20) ||
+            (currentModelCodes.size == 1 && rawPrimaryCode in 51..82 && primaryLivePrecipMm >= 0.25)
         val effectivePrimaryCurrentCode = when {
+            (rawPrimaryCode in 51..67 || rawPrimaryCode in 80..82) && !hasConfirmedCurrentRain ->
+                cloudCodeFromCover(currentCloudCover)
             rawPrimaryCode in 51..99 -> rawPrimaryCode
-            nowcastCode != null && nowcastCode in 51..99 && fusedCurrentPrecipMm >= 0.15 -> nowcastCode
-            rainModelCount >= 2 && fusedCurrentPrecipMm >= 0.10 -> currentModelCodes.firstOrNull { it in 51..99 } ?: rawPrimaryCode
+            nowcastCode != null && nowcastCode in 51..99 && trustedNowcastPrecipMm >= 0.30 -> nowcastCode
+            rainModelCount >= 2 && fusedCurrentPrecipMm >= 0.25 ->
+                currentModelCodes.firstOrNull { it in 51..99 } ?: rawPrimaryCode
             else -> rawPrimaryCode
         }
 
@@ -1684,7 +1705,8 @@ class WeatherRepository(
             windSpeedKmh = currentWindSpeed,
             cloudCover = currentCloudCover,
             freezingLevelM = currentFreezingLevelM,
-            elevationM = effectiveElevation
+            elevationM = effectiveElevation,
+            hasStationRainConfirmation = hasStationRainConfirmation
         )
         val fusedCurrentProb = when {
             fusedCurrentCode in 0..1 && fusedCurrentPrecipMm < 0.05 -> minOf(rawCurrentProb, 15)
@@ -2113,16 +2135,23 @@ class WeatherRepository(
 
             val totalDaySnowCm = maxOf(dailySnowSumCm, dayHourlyTotalSnowCm)
             val isColdDayForSnow = dMin <= 2.5
+            val dayAvgCloud = if (dayHourly.isNotEmpty()) {
+                dayHourly.map { it.cloudCoverPercent }.average().roundToInt()
+            } else {
+                currentCloudCover
+            }
             val dCode = when {
-                isColdDayForSnow && (dayHourlyStormSnowHours >= 2 || totalDaySnowCm >= 3.5 || rawDCode in setOf(75, 86)) -> {
+                isColdDayForSnow && (dayHourlyStormSnowHours >= 2 || totalDaySnowCm >= 3.5 || (rawDCode in setOf(75, 86) && totalDaySnowCm >= 0.5)) -> {
                     if (rawDCode == 86 || secondaryDCode == 86 || tertiaryDCode == 86) 86 else 75
                 }
-                isColdDayForSnow && (dayHourlySnowHours >= 2 || totalDaySnowCm >= 0.30 || rawDCode in setOf(71, 73, 77, 85)) -> {
+                isColdDayForSnow && (dayHourlySnowHours >= 2 || totalDaySnowCm >= 0.40 || (rawDCode in setOf(71, 73, 77, 85) && totalDaySnowCm >= 0.20)) -> {
                     if (totalDaySnowCm >= 1.2 || rawDCode == 73) 73 else 71
                 }
-                rawDCode in 51..89 || rawDCode in 95..99 || rawDSumMm >= 0.25 || (dayHourlyMaxProb >= 55 && rawDSumMm >= 0.10) -> {
+                (rawDCode in 95..99 && rawDSumMm >= 0.30) -> rawDCode
+                rawDSumMm >= 0.80 || (rawDCode in 51..89 && rawDSumMm >= 0.40) || (dayHourlyMaxProb >= 65 && rawDSumMm >= 0.45) -> {
                     if (rawDCode in 51..89 || rawDCode in 95..99) rawDCode else 61
                 }
+                rawDCode in 51..99 -> cloudCodeFromCover(dayAvgCloud)
                 else -> rawDCode
             }
             val dProb = when {
@@ -2478,8 +2507,9 @@ class WeatherRepository(
             )
         }
 
-        val isCurrentlyRaining = current.precipitationMm >= 0.20 &&
-            current.weatherCode in listOf(51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99)
+        val isCurrentlyRaining = (current.weatherCode in listOf(51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99) &&
+            current.precipitationMm >= 0.25) ||
+            current.precipitationMm >= 0.50
         val firstRain = rainPoints.firstOrNull { it.isRaining || (it.probabilityPercent >= 65 && it.precipMm >= 0.25) }
         val peakRain = rainPoints.maxByOrNull { it.probabilityPercent }
         val peakProb = peakRain?.probabilityPercent ?: 0

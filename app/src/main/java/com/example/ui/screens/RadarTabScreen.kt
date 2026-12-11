@@ -67,6 +67,7 @@ import com.example.ui.theme.EmeraldBreeze
 import com.example.ui.theme.WeatherIcons
 import com.example.ui.theme.ZephyrGlassCard
 import com.example.ui.theme.ZephyrIconBadge
+import com.example.ui.theme.zephyrSmoothReveal
 import com.example.util.SatelliteMapStyle
 import com.example.util.rememberRainViewerOverlayBitmap
 import com.example.util.rememberRainViewerTimeline
@@ -254,6 +255,11 @@ fun RadarTabScreen(
                 ZephyrGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .zephyrSmoothReveal(
+                            revealKey = "live_radar_card_${bundle.cityId}",
+                            durationMillis = 260,
+                            slideDistanceDp = 14.dp
+                        )
                         .testTag("live_radar_card"),
                     cornerRadius = 30.dp
                 ) {

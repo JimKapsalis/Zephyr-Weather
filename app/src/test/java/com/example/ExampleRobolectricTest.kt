@@ -964,6 +964,178 @@ class ExampleRobolectricTest {
         )
     }
 
+    @Test
+    fun `verify nocturnal rain at 18_34 resolves night scene and consistent active precipitation outlook`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = WeatherRepository(WeatherDatabase.getInstance(context).cityDao())
+        val isNightAt1834 = com.example.ui.screens.resolveIsNightForClock(
+            apiIsDay = false,
+            clockLabel = "18:34",
+            sunriseLabel = "07:32",
+            sunsetLabel = "17:05"
+        )
+        assertTrue("18:34 after 17:05 sunset must resolve as night", isNightAt1834)
+
+        val nightRainSpec = com.example.model.SkyAtmospherePreset.LIVE_GPS.resolveVisualSpec(
+            liveCode = 61,
+            liveIsDay = !isNightAt1834,
+            liveIsSunset = false,
+            liveIsSunrise = false
+        )
+        assertTrue("Night rain visualSpec must have isNight = true", nightRainSpec.isNight)
+        assertEquals(com.example.model.SkyParticleEffect.RAIN, nightRainSpec.particleEffect)
+        assertEquals("Clouds & Rain", nightRainSpec.localizedLabel(AppLanguage.ENGLISH))
+
+        val rainyNightLarissa = SavedCityEntity(
+            id = 258576L,
+            name = "Larissa",
+            regionName = "Thessalia",
+            countryName = "Greece",
+            latitude = 39.6390,
+            longitude = 22.4191,
+            elevationMeters = 72.0,
+            cachedTempC = 4.0,
+            cachedHighC = 6.0,
+            cachedLowC = 0.0,
+            cachedWeatherCode = 61,
+            cachedIsDay = false,
+            lastUpdatedEpochMs = System.currentTimeMillis()
+        )
+        val bundle = repo.buildInstantPreviewBundle(rainyNightLarissa)
+        assertEquals("Precipitation active right now", bundle.rainOutlook.nextRainOnsetLabel)
+    }
+
+    @Test
+    fun `verify dry or trace model rain codes downgrade to clouds and never falsely report rain`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = WeatherRepository(WeatherDatabase.getInstance(context).cityDao())
+
+        // Open-Meteo often sends WMO 61/51 with 0.0 mm or 0.08 mm trace virga when it is dry outside
+        val dryOvercastResolved = repo.resolveBestSnowAndWeatherCode(
+            primaryCode = 61,
+            secondaryCode = 3,
+            tertiaryCode = 3,
+            quaternaryCode = 2,
+            tempC = 11.0,
+            precipMm = 0.0,
+            snowfallCm = 0.0,
+            precipProb = 35,
+            windSpeedKmh = 12.0,
+            cloudCover = 88,
+            freezingLevelM = 2200.0,
+            elevationM = 72.0
+        )
+        assertEquals("Dry WMO 61 with 0.0 mm must downgrade to overcast (3)", 3, dryOvercastResolved)
+
+        val traceDrizzleResolved = repo.resolveBestSnowAndWeatherCode(
+            primaryCode = 51,
+            secondaryCode = 2,
+            tertiaryCode = 2,
+            quaternaryCode = 1,
+            tempC = 14.0,
+            precipMm = 0.08,
+            snowfallCm = 0.0,
+            precipProb = 40,
+            windSpeedKmh = 10.0,
+            cloudCover = 55,
+            freezingLevelM = 2600.0,
+            elevationM = 72.0
+        )
+        assertEquals("Trace 0.08 mm drizzle must downgrade to partly cloudy (2)", 2, traceDrizzleResolved)
+
+        // Genuine measurable rain (>= 0.45 mm) must still accurately report rain
+        val realRainResolved = repo.resolveBestSnowAndWeatherCode(
+            primaryCode = 61,
+            secondaryCode = 61,
+            tertiaryCode = 61,
+            quaternaryCode = 3,
+            tempC = 9.0,
+            precipMm = 1.2,
+            snowfallCm = 0.0,
+            precipProb = 80,
+            windSpeedKmh = 18.0,
+            cloudCover = 95,
+            freezingLevelM = 2100.0,
+            elevationM = 72.0
+        )
+        assertEquals("Real measurable 1.2 mm rain must preserve rain code 61", 61, realRainResolved)
+    }
+
+    @Test
+    fun `verify repeated background and foreground resume cycles stay stable without errors`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = WeatherDatabase.getInstance(context)
+        val repo = WeatherRepository(db.cityDao(), diskCache = com.example.data.WeatherBundleDiskCache(context))
+        val prefs = com.example.data.WeatherPreferences(context)
+        val vm = com.example.ui.WeatherViewModel(repo, prefs, context)
+
+        // Simulate user leaving and returning to the app 4 times in a row
+        repeat(4) {
+            vm.onAppForegroundChanged(false)
+            vm.onAppForegroundChanged(true)
+        }
+        assertFalse(vm.uiState.value.isLocatingGps)
+    }
+
+    @Test
+    fun `verify two users in the same town resolve identical canonical coordinates and elevation`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = WeatherRepository(WeatherDatabase.getInstance(context).cityDao())
+
+        // Phone A (GPS fix on east side of Larissa with noisy altitude 84m) vs Phone B (searched Larisa with 0m altitude)
+        val phoneALarissa = SavedCityEntity(
+            id = WeatherRepository.GPS_CITY_ID,
+            name = "Larissa",
+            regionName = "Thessaly",
+            countryName = "Greece",
+            latitude = 39.6442,
+            longitude = 22.4258,
+            elevationMeters = 84.0,
+            isCurrentGps = true
+        )
+        val phoneBLarisa = SavedCityEntity(
+            id = 258576L,
+            name = "Larisa",
+            regionName = "Thessaly",
+            countryName = "Greece",
+            latitude = 39.6355,
+            longitude = 22.4140,
+            elevationMeters = 0.0,
+            isCurrentGps = false
+        )
+        assertEquals(
+            "Both phones in Larissa must query the exact same canonical coordinates and elevation",
+            repo.resolveCanonicalCoordinatesAndElevation(phoneALarissa),
+            repo.resolveCanonicalCoordinatesAndElevation(phoneBLarisa)
+        )
+
+        // Phone A and Phone B in an unlisted small village ~800m apart with different GPS altitudes
+        val phoneAVillage = SavedCityEntity(
+            id = 700001L,
+            name = "SmallVillageTest",
+            regionName = "Epirus",
+            countryName = "Greece",
+            latitude = 40.1231,
+            longitude = 21.3418,
+            elevationMeters = 512.0,
+            isCurrentGps = true
+        )
+        val phoneBVillage = SavedCityEntity(
+            id = 700002L,
+            name = "SmallVillageTest",
+            regionName = "Epirus",
+            countryName = "Greece",
+            latitude = 40.1182,
+            longitude = 21.3374,
+            elevationMeters = 485.0,
+            isCurrentGps = false
+        )
+        val canonicalA = repo.resolveCanonicalCoordinatesAndElevation(phoneAVillage)
+        val canonicalB = repo.resolveCanonicalCoordinatesAndElevation(phoneBVillage)
+        assertEquals("Both phones in the same unlisted village must snap to the exact same 0.02° grid point", canonicalA, canonicalB)
+        assertEquals("Unlisted villages must delegate elevation to server-side Copernicus DEM (null)", null, canonicalA.third)
+    }
+
     private fun syncRealAppScreenshots(assetsDir: java.io.File) {
         val aistudioDir = java.io.File(assetsDir, "aistudio")
         val mappings = listOf(

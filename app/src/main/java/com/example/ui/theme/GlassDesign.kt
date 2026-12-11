@@ -1,5 +1,8 @@
 package com.example.ui.theme
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -15,6 +18,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,9 +30,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 /**
  * Clean Build 18 crystal-clear frosted dark-glass card surface.
@@ -81,14 +88,14 @@ fun ZephyrGlassCard(
 
     val fillBrush = remember(elevated) {
         val topFill = if (elevated) {
-            GlassSurfaceElevatedTop.copy(alpha = 0.50f)
+            GlassSurfaceElevatedTop.copy(alpha = 0.76f)
         } else {
-            GlassSurfaceTop.copy(alpha = 0.36f)
+            GlassSurfaceTop.copy(alpha = 0.68f)
         }
         val bottomFill = if (elevated) {
-            GlassSurfaceElevatedBottom.copy(alpha = 0.64f)
+            GlassSurfaceElevatedBottom.copy(alpha = 0.86f)
         } else {
-            GlassSurfaceBottom.copy(alpha = 0.50f)
+            GlassSurfaceBottom.copy(alpha = 0.78f)
         }
         Brush.verticalGradient(
             colors = listOf(topFill, bottomFill)
@@ -333,4 +340,52 @@ fun ZephyrTrendSparkline(
         )
     }
 }
+
+/**
+ * Hardware-accelerated, zero-recomposition entrance reveal that smoothly fades and glides cards
+ * in from invisible (`alpha = 0f`) into sharp focus strictly inside the GPU `graphicsLayer` draw pass.
+ *
+ * Once an item's [revealKey] finishes appearing, it is recorded in [revealedKeys] so scrolling
+ * back up or returning to the app never causes re-blinking or extra animations.
+ */
+@Composable
+fun Modifier.zephyrSmoothReveal(
+    revealKey: Any,
+    revealedKeys: MutableSet<Any>? = null,
+    delayMillis: Int = 0,
+    durationMillis: Int = 260,
+    slideDistanceDp: Dp = 16.dp
+): Modifier {
+    val alreadyRevealed = remember(revealKey, revealedKeys) {
+        revealedKeys?.contains(revealKey) == true
+    }
+    if (alreadyRevealed) return this
+
+    val progress = remember(revealKey) { Animatable(0f) }
+    val slidePx = with(LocalDensity.current) { slideDistanceDp.toPx() }
+
+    LaunchedEffect(revealKey) {
+        if (delayMillis > 0) {
+            delay(delayMillis.toLong())
+        }
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = durationMillis,
+                easing = FastOutSlowInEasing
+            )
+        )
+        revealedKeys?.add(revealKey)
+    }
+
+    return this.graphicsLayer {
+        val p = progress.value
+        alpha = p
+        translationY = (1f - p) * slidePx
+        val scale = 0.975f + 0.025f * p
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
 

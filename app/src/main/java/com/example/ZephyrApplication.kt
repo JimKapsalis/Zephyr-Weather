@@ -14,12 +14,11 @@ class ZephyrApplication : Application() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE) {
             SatelliteTileLoader.clearMemoryCaches()
             clearSkyBitmapCache()
-        } else if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+        } else if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             SatelliteTileLoader.trimMemoryCaches()
-            clearSkyBitmapCache()
         }
     }
 

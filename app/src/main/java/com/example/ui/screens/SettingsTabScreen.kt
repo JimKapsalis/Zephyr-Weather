@@ -74,6 +74,7 @@ import com.example.ui.components.HomeScreenWidgetsGalleryCard
 import com.example.ui.theme.WeatherIcons
 import com.example.ui.theme.ZephyrGlassCard
 import com.example.ui.theme.ZephyrIconBadge
+import com.example.ui.theme.zephyrSmoothReveal
 
 @Composable
 fun SettingsTabScreen(
@@ -123,6 +124,7 @@ fun SettingsTabScreen(
     val isGreek = language == AppLanguage.GREEK
     val listState = rememberLazyListState()
     val latestOnScrollingChanged by rememberUpdatedState(onScrollingChanged)
+    val revealedSettingsKeys = remember { HashSet<Any>() }
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }
@@ -181,13 +183,27 @@ fun SettingsTabScreen(
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.padding(horizontal = 2.dp)
+                modifier = Modifier
+                    .padding(horizontal = 2.dp)
+                    .zephyrSmoothReveal(
+                        revealKey = "settings_intro",
+                        revealedKeys = revealedSettingsKeys,
+                        delayMillis = 0,
+                        slideDistanceDp = 10.dp
+                    )
             )
         }
 
         // Section 1: App Language / Γλώσσα
         item(key = "settings_language", contentType = "language") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.zephyrSmoothReveal(
+                    revealKey = "settings_language",
+                    revealedKeys = revealedSettingsKeys,
+                    delayMillis = 40
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 SettingSectionHeader(
                     icon = WeatherIcons.Public,
                     title = if (isGreek) "Γλώσσα Εφαρμογής / Language" else "App Language / Γλώσσα",
@@ -267,7 +283,14 @@ fun SettingsTabScreen(
 
         // Section 2: Automatic GPS Location
         item(key = "settings_gps", contentType = "gps") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.zephyrSmoothReveal(
+                    revealKey = "settings_gps",
+                    revealedKeys = revealedSettingsKeys,
+                    delayMillis = 80
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 SettingSectionHeader(
                     icon = WeatherIcons.MyLocation,
                     title = if (isGreek) "Αυτόματη Τοποθεσία GPS" else "Automatic GPS Location",
@@ -394,7 +417,14 @@ fun SettingsTabScreen(
 
         // Section 3: Measurement Units (°C / °F)
         item(key = "settings_units", contentType = "units") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.zephyrSmoothReveal(
+                    revealKey = "settings_units",
+                    revealedKeys = revealedSettingsKeys,
+                    delayMillis = 120
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 SettingSectionHeader(
                     icon = WeatherIcons.Speed,
                     title = if (isGreek) "Μονάδες Μέτρησης (°C / °F)" else "Measurement Units (°C / °F)",
@@ -490,6 +520,12 @@ fun SettingsTabScreen(
             ZephyrGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .zephyrSmoothReveal(
+                        revealKey = "settings_provider_${provider.id}",
+                        revealedKeys = revealedSettingsKeys,
+                        delayMillis = 20,
+                        slideDistanceDp = 12.dp
+                    )
                     .clip(RoundedCornerShape(24.dp))
                     .clickable { onSelectProvider(provider) }
                     .testTag("provider_card_${provider.id}"),
@@ -568,7 +604,14 @@ fun SettingsTabScreen(
 
         // Section 5: Auto-Refresh & Battery Optimization
         item(key = "settings_refresh", contentType = "refresh") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.zephyrSmoothReveal(
+                    revealKey = "settings_refresh",
+                    revealedKeys = revealedSettingsKeys,
+                    delayMillis = 20
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 SettingSectionHeader(
                     icon = WeatherIcons.Refresh,
                     title = if (isGreek) "Αυτόματη Ανανέωση & Βελτιστοποίηση Μπαταρίας" else "Auto-Refresh & Battery Optimization",
@@ -663,7 +706,14 @@ fun SettingsTabScreen(
 
         // Section 6: Meteorological Alerts (EMY & Rain)
         item(key = "settings_alerts", contentType = "alerts") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.zephyrSmoothReveal(
+                    revealKey = "settings_alerts",
+                    revealedKeys = revealedSettingsKeys,
+                    delayMillis = 20
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 SettingSectionHeader(
                     icon = WeatherIcons.NotificationsActive,
                     title = if (isGreek) "Ειδοποιήσεις ΕΜΥ & Βροχής" else "EMY & Rain Alerts",
@@ -783,7 +833,14 @@ fun SettingsTabScreen(
 
         // Section 6b: Home Screen Widgets Studio (4 Brand-New Liquid Glass Widgets)
         item(key = "settings_widget_studio", contentType = "widget_studio") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.zephyrSmoothReveal(
+                    revealKey = "settings_widget_studio",
+                    revealedKeys = revealedSettingsKeys,
+                    delayMillis = 20
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 SettingSectionHeader(
                     icon = WeatherIcons.AutoAwesome,
                     title = if (isGreek) "Widgets Αρχικής Οθόνης (4 Νέα)" else "Home Screen Widgets (4 New)",
@@ -813,7 +870,14 @@ fun SettingsTabScreen(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.zephyrSmoothReveal(
+                    revealKey = "settings_feedback",
+                    revealedKeys = revealedSettingsKeys,
+                    delayMillis = 20
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 SettingSectionHeader(
                     icon = WeatherIcons.Send,
                     title = if (isGreek) "Σχόλια & Υποστήριξη Εφαρμογής" else "App Feedback & Support",
@@ -1041,7 +1105,14 @@ fun SettingsTabScreen(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.zephyrSmoothReveal(
+                    revealKey = "settings_github_updater",
+                    revealedKeys = revealedSettingsKeys,
+                    delayMillis = 20
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 SettingSectionHeader(
                     icon = WeatherIcons.Refresh,
                     title = if (isGreek) "Ενημέρωση Εφαρμογής GitHub Releases" else "GitHub Releases App Updater",

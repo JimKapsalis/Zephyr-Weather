@@ -1582,5 +1582,34 @@ object WeatherIcons {
             }
         }.build()
     }
+    val ArrowForward: ImageVector by lazy {
+        buildMaterialIcon("ArrowForward") {
+            moveTo(12f, 4f)
+            lineTo(10.59f, 5.41f)
+            lineTo(16.17f, 11f)
+            horizontalLineTo(4f)
+            verticalLineTo(13f)
+            horizontalLineTo(16.17f)
+            lineTo(10.59f, 18.59f)
+            lineTo(12f, 20f)
+            lineTo(20f, 12f)
+            close()
+        }
+    }
+    val ArrowBack: ImageVector by lazy {
+        buildMaterialIcon("ArrowBack") {
+            moveTo(20f, 11f)
+            horizontalLineTo(7.83f)
+            lineTo(13.42f, 5.41f)
+            lineTo(12f, 4f)
+            lineTo(4f, 12f)
+            lineTo(12f, 20f)
+            lineTo(13.41f, 18.59f)
+            lineTo(7.83f, 13f)
+            horizontalLineTo(20f)
+            verticalLineTo(11f)
+            close()
+        }
+    }
 }
 

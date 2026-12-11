@@ -105,9 +105,19 @@ private fun rememberUnscaledSkyBitmap(resId: Int): ImageBitmap? {
         if (value == null) {
             val decoded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 UNSCALED_SKY_BITMAP_CACHE.get(resId) ?: runCatching {
+                    val boundsOpts = BitmapFactory.Options().apply {
+                        inJustDecodeBounds = true
+                        inScaled = false
+                    }
+                    BitmapFactory.decodeResource(appResources, resId, boundsOpts)
+                    var sample = 1
+                    val maxDim = maxOf(boundsOpts.outWidth, boundsOpts.outHeight)
+                    while (maxDim / (sample * 2) >= 1280) {
+                        sample *= 2
+                    }
                     val opts = BitmapFactory.Options().apply {
                         inScaled = false
-                        inSampleSize = 1
+                        inSampleSize = sample
                         inPreferredConfig = Bitmap.Config.RGB_565
                     }
                     BitmapFactory.decodeResource(appResources, resId, opts)?.asImageBitmap()
@@ -332,10 +342,12 @@ fun WeatherParticleSystem(
             cyclePhaseAnim.snapTo(0.25f)
             return@LaunchedEffect
         }
+        // Let resume window transition and GPU surface attach finish cleanly before starting particles
+        kotlinx.coroutines.delay(380L)
         val cycleDurationMs = when (visualSpec.particleEffect) {
-            SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> if (isCompactOverlay) 5500 else 4200
-            SkyParticleEffect.SNOW_STORM -> if (isCompactOverlay) 7000 else 5800
-            else -> if (isCompactOverlay) 12000 else 10000
+            SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> if (isCompactOverlay) 4800 else 3800
+            SkyParticleEffect.SNOW_STORM -> if (isCompactOverlay) 6200 else 5200
+            else -> if (isCompactOverlay) 10000 else 9000
         }
         var hasCompletedCycles = false
         snapshotFlow { pausedState.value }.collectLatest { isPaused ->
@@ -344,7 +356,7 @@ fun WeatherParticleSystem(
                 cyclePhaseAnim.animateTo(
                     targetValue = 1f,
                     animationSpec = repeatable(
-                        iterations = 3,
+                        iterations = 2,
                         animation = tween(durationMillis = cycleDurationMs, easing = LinearEasing),
                         repeatMode = RepeatMode.Restart
                     )
@@ -737,7 +749,6 @@ fun WeatherSkyBackdrop(
     val textureRes = when {
         isSunriseScene -> R.drawable.img_sky_sunrise_dawn
         isSunsetScene -> R.drawable.img_sunset_dusk
-        isNightScene && isStormyScene -> R.drawable.img_sky_rain_storm
         isNightScene -> R.drawable.img_night_moon
         isSnowScene -> R.drawable.img_sky_snow_winter
         isStormyScene -> R.drawable.img_sky_rain_storm
@@ -748,29 +759,29 @@ fun WeatherSkyBackdrop(
 
     // Photorealistic exposure + live dawn/dusk depth grading so white frosted glass stays crisp
     val topScrimAlpha = when {
-        isNightScene && isStormyScene -> 0.56f
-        isNightScene -> 0.20f
-        isSunriseScene -> 0.26f - clampedProgress * 0.06f
-        isSunsetScene -> 0.16f + clampedProgress * 0.14f
-        isStormyScene -> 0.30f
-        isSnowScene -> 0.34f
-        else -> 0.24f
+        isNightScene && (isStormyScene || isSnowScene) -> 0.66f
+        isNightScene -> 0.34f
+        isSunriseScene -> 0.32f - clampedProgress * 0.06f
+        isSunsetScene -> 0.24f + clampedProgress * 0.14f
+        isStormyScene -> 0.44f
+        isSnowScene -> 0.44f
+        else -> 0.38f
     }
     val midScrimAlpha = when {
-        isNightScene && isStormyScene -> 0.42f
-        isNightScene -> 0.08f
-        isSunriseScene -> 0.10f - clampedProgress * 0.03f
-        isSunsetScene -> 0.08f + clampedProgress * 0.08f
-        isStormyScene -> 0.18f
-        isSnowScene -> 0.24f
-        else -> 0.12f
+        isNightScene && (isStormyScene || isSnowScene) -> 0.56f
+        isNightScene -> 0.22f
+        isSunriseScene -> 0.20f - clampedProgress * 0.04f
+        isSunsetScene -> 0.18f + clampedProgress * 0.08f
+        isStormyScene -> 0.32f
+        isSnowScene -> 0.34f
+        else -> 0.28f
     }
     val bottomScrimAlpha = when {
-        isNightScene && isStormyScene -> 0.70f
-        isNightScene -> 0.46f
-        isSunriseScene -> 0.42f
-        isSunsetScene -> 0.44f + clampedProgress * 0.12f
-        else -> 0.56f
+        isNightScene && (isStormyScene || isSnowScene) -> 0.82f
+        isNightScene -> 0.62f
+        isSunriseScene -> 0.54f
+        isSunsetScene -> 0.56f + clampedProgress * 0.12f
+        else -> 0.68f
     }
 
     val baseSkyBrush = remember(topColor, midColor, bottomColor) {
@@ -781,7 +792,7 @@ fun WeatherSkyBackdrop(
             colorStops = arrayOf(
                 0.00f to Color(0xFF030B17).copy(alpha = topScrimAlpha),
                 0.28f to topColor.copy(alpha = midScrimAlpha),
-                0.68f to bottomColor.copy(alpha = (midScrimAlpha + 0.14f).coerceAtMost(0.54f)),
+                0.68f to bottomColor.copy(alpha = (midScrimAlpha + 0.18f).coerceAtMost(0.68f)),
                 1.00f to Color(0xFF020814).copy(alpha = bottomScrimAlpha)
             )
         )
@@ -801,7 +812,11 @@ fun WeatherSkyBackdrop(
                 label = "photorealistic_sky_crossfade"
             ) { activeSkyDrawable ->
                 val unscaledBitmap = rememberUnscaledSkyBitmap(activeSkyDrawable)
-                val photoAlpha = if (isNightScene && isStormyScene) 0.86f else 0.95f
+                val photoAlpha = when {
+                    isNightScene && (isStormyScene || isSnowScene) -> 0.56f
+                    isNightScene -> 0.88f
+                    else -> 0.84f
+                }
                 if (unscaledBitmap != null) {
                     Image(
                         bitmap = unscaledBitmap,
@@ -887,11 +902,7 @@ fun HeroWeatherSceneOverlay(
 ) {
     val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 10f)) }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .graphicsLayer()
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -899,7 +910,7 @@ fun HeroWeatherSceneOverlay(
 
             for (ring in 1..3) {
                 drawCircle(
-                    color = visualSpec.iconTint.copy(alpha = 0.12f / ring),
+                    color = visualSpec.iconTint.copy(alpha = 0.11f / ring),
                     radius = w * 0.14f * ring,
                     center = focal,
                     style = Stroke(
@@ -910,62 +921,47 @@ fun HeroWeatherSceneOverlay(
             }
 
             if (visualSpec.isNight || visualSpec.particleEffect == SkyParticleEffect.STARFIELD) {
-                // Nocturnal lunar glow + soft moonlit clouds inside Hero Card
+                // Zero-allocation translucent nocturnal glow (avoids per-frame Skia radialGradient shaders)
                 drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFFFEF9C3).copy(alpha = 0.22f),
-                            Color(0xFF38BDF8).copy(alpha = 0.12f),
-                            Color.Transparent
-                        ),
-                        center = focal,
-                        radius = w * 0.34f
-                    ),
+                    color = Color(0xFF38BDF8).copy(alpha = 0.08f),
                     center = focal,
-                    radius = w * 0.34f
+                    radius = w * 0.32f
                 )
-                drawRealisticVolumetricCloud(
-                    centerX = w * 0.72f,
-                    centerY = h * 0.28f,
-                    baseRadius = w * 0.13f,
-                    crestColor = Color(0xFFE0F2FE).copy(alpha = 0.24f),
-                    bodyColor = Color(0xFF475569).copy(alpha = 0.18f),
-                    shadowColor = Color(0xFF091326).copy(alpha = 0.26f),
-                    rimLightColor = Color(0xFFFEF9C3).copy(alpha = 0.24f)
+                drawCircle(
+                    color = Color(0xFFFEF9C3).copy(alpha = 0.11f),
+                    center = focal,
+                    radius = w * 0.18f
                 )
             }
 
             when (visualSpec.particleEffect) {
                 SkyParticleEffect.SUN_RAYS -> {
                     drawCircle(
-                        color = AmberSol.copy(alpha = 0.15f),
+                        color = AmberSol.copy(alpha = 0.13f),
                         center = focal,
-                        radius = w * 0.30f
+                        radius = w * 0.28f
                     )
                 }
 
                 SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> {
                     drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFFFB923C).copy(alpha = 0.26f),
-                                Color(0xFFE11D48).copy(alpha = 0.14f),
-                                Color.Transparent
-                            ),
-                            center = focal,
-                            radius = w * 0.36f
-                        ),
+                        color = Color(0xFFE11D48).copy(alpha = 0.10f),
                         center = focal,
-                        radius = w * 0.36f
+                        radius = w * 0.34f
+                    )
+                    drawCircle(
+                        color = Color(0xFFFB923C).copy(alpha = 0.14f),
+                        center = focal,
+                        radius = w * 0.20f
                     )
                 }
 
                 SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> {
-                    for (i in 0..7) {
-                        val rx = w * (0.52f + i * 0.06f)
+                    for (i in 0..6) {
+                        val rx = w * (0.54f + i * 0.06f)
                         val ry = h * (0.14f + (i % 3) * 0.20f)
                         drawLine(
-                            color = CyanGlow.copy(alpha = 0.32f),
+                            color = CyanGlow.copy(alpha = 0.30f),
                             start = Offset(rx, ry),
                             end = Offset(rx - 8f, ry + 24f),
                             strokeWidth = 1.6f,
@@ -1019,18 +1015,29 @@ fun WeatherConditionAnimation(
     modifier: Modifier = Modifier
 ) {
     val isResumed = rememberIsAppResumed()
-    val phaseAnim = remember { Animatable(0f) }
-    LaunchedEffect(visualSpec.particleEffect, isResumed) {
-        if (isResumed) {
-            while (isResumed) {
+    val pausedState = LocalWeatherAnimationsPaused.current
+    val phaseAnim = remember { Animatable(0.25f) }
+    LaunchedEffect(visualSpec.particleEffect, isResumed, pausedState) {
+        if (!isResumed) {
+            phaseAnim.snapTo(0.25f)
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.delay(350L)
+        var hasCompletedCycles = false
+        snapshotFlow { pausedState.value }.collectLatest { isPaused ->
+            if (!isPaused && !hasCompletedCycles) {
                 phaseAnim.snapTo(0f)
                 phaseAnim.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 9000, easing = LinearEasing)
+                    animationSpec = repeatable(
+                        iterations = 2,
+                        animation = tween(durationMillis = 7500, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
+                    )
                 )
+                hasCompletedCycles = true
+                phaseAnim.snapTo(0.25f)
             }
-        } else {
-            phaseAnim.snapTo(0.25f)
         }
     }
     val phaseState: State<Float> = phaseAnim.asState()
@@ -1386,17 +1393,14 @@ fun ProvideSharedWeatherIconAnimation(
             sharedPhaseAnim.snapTo(0.20f)
             return@LaunchedEffect
         }
+        kotlinx.coroutines.delay(320L)
         var hasCompletedCycles = false
         snapshotFlow { pausedState.value }.collectLatest { isPaused ->
             if (!isPaused && !hasCompletedCycles) {
                 sharedPhaseAnim.snapTo(0f)
                 sharedPhaseAnim.animateTo(
                     targetValue = 1f,
-                    animationSpec = repeatable(
-                        iterations = 2,
-                        animation = tween(durationMillis = 3200, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart
-                    )
+                    animationSpec = tween(durationMillis = 3200, easing = LinearEasing)
                 )
                 hasCompletedCycles = true
                 sharedPhaseAnim.snapTo(0.20f)
@@ -1842,18 +1846,24 @@ fun LiveWeatherRadarCanvas(
     modifier: Modifier = Modifier
 ) {
     val isResumed = rememberIsAppResumed()
-    val flowPhaseAnim = remember { Animatable(0f) }
-    LaunchedEffect(layerMode, satelliteOnlyMode, isResumed) {
-        if (isResumed && layerMode == RadarLayerMode.WIND && !satelliteOnlyMode) {
-            while (isResumed) {
-                flowPhaseAnim.snapTo(0f)
-                flowPhaseAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 3600, easing = LinearEasing)
-                )
-            }
-        } else {
+    val pausedState = LocalWeatherAnimationsPaused.current
+    val flowPhaseAnim = remember { Animatable(0.25f) }
+    LaunchedEffect(layerMode, satelliteOnlyMode, isResumed, pausedState) {
+        if (!isResumed || layerMode != RadarLayerMode.WIND || satelliteOnlyMode) {
             flowPhaseAnim.snapTo(0.25f)
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.delay(300L)
+        snapshotFlow { pausedState.value }.collectLatest { isPaused ->
+            if (!isPaused) {
+                while (true) {
+                    flowPhaseAnim.snapTo(0f)
+                    flowPhaseAnim.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 3600, easing = LinearEasing)
+                    )
+                }
+            }
         }
     }
     val flowPhaseState: State<Float> = flowPhaseAnim.asState()
@@ -2305,14 +2315,6 @@ fun InteractiveHourlyCurveChart(
             .pointerInput(items.size) {
                 detectTapGestures { offset ->
                     val fraction = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    val idx = (fraction * (items.size - 1)).roundToInt().coerceIn(0, items.size - 1)
-                    onSelectIndex(idx)
-                }
-            }
-            .pointerInput(items.size) {
-                detectHorizontalDragGestures { change, _ ->
-                    change.consume()
-                    val fraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                     val idx = (fraction * (items.size - 1)).roundToInt().coerceIn(0, items.size - 1)
                     onSelectIndex(idx)
                 }

@@ -14,13 +14,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -84,12 +88,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -117,6 +123,9 @@ import com.example.ui.WeatherNavTab
 import com.example.ui.WeatherViewModel
 import com.example.ui.components.LocalWeatherAnimationsPaused
 import com.example.ui.components.ProvideSharedWeatherIconAnimation
+import com.example.ui.components.SetupAboutAndCreatorCard
+import com.example.ui.components.SetupContinueArrowButton
+import com.example.ui.components.SetupStepProgressPills
 import com.example.ui.components.WeatherSkyBackdrop
 import kotlin.math.PI
 import kotlin.math.abs
@@ -132,6 +141,7 @@ import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.WeatherIcons
+import com.example.ui.theme.zephyrSmoothReveal
 import com.example.util.SevereWeatherNotifier
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
@@ -449,59 +459,44 @@ fun ZephyrWeatherApp(
     ) {
         val currentLoadingState = state.loadingState
         val activeBundle = state.primaryBundle ?: (currentLoadingState as? LoadingState.Success)?.bundle
-        val liveClock = activeBundle?.currentLocalTimeLabel?.takeIf { it.isNotBlank() } ?: "14:00"
+        val liveClock = com.example.ui.screens.rememberLiveGreeceClock(activeBundle?.timezoneId)
         val todayDaily = activeBundle?.daily?.firstOrNull()
-        val sunriseTime = todayDaily?.sunriseTime ?: "06:30"
+        val sunriseTime = todayDaily?.sunriseTime ?: "06:42"
         val sunsetTime = todayDaily?.sunsetTime ?: "19:30"
-        val activeDisplayClock = remember(activeBundle, state.selectedHourIndex, liveClock) {
-            val inspectedHour = activeBundle?.hourly?.getOrNull(state.selectedHourIndex)
-            if (state.selectedHourIndex > 0 && inspectedHour != null) inspectedHour.displayHour else liveClock
-        }
-        val visualSpec = remember(activeBundle, state.selectedHourIndex, liveClock, sunriseTime, sunsetTime, state.skyAtmospherePreset) {
+        val activeDisplayClock = liveClock
+        val visualSpec = remember(activeBundle?.current?.weatherCode, activeBundle?.current?.isDay, liveClock, sunriseTime, sunsetTime, state.skyAtmospherePreset) {
             if (activeBundle != null) {
-                val inspectedHour = activeBundle.hourly.getOrNull(state.selectedHourIndex)
-                if (state.selectedHourIndex > 0 && inspectedHour != null) {
-                    val isHourNight = com.example.ui.screens.resolveIsNightForClock(
-                        apiIsDay = inspectedHour.isDay,
-                        clockLabel = inspectedHour.displayHour,
-                        sunriseLabel = sunriseTime,
-                        sunsetLabel = sunsetTime
-                    )
-                    val isHourSunrise = WmoWeatherMapper.isSunriseClockTime(inspectedHour.displayHour, sunriseTime)
-                    val isHourSunset = WmoWeatherMapper.isSunsetClockTime(inspectedHour.displayHour, sunsetTime)
-                    state.skyAtmospherePreset.resolveVisualSpec(
-                        liveCode = inspectedHour.weatherCode,
-                        liveIsDay = !isHourNight,
-                        liveIsSunset = isHourSunset,
-                        liveIsSunrise = isHourSunrise
-                    )
-                } else {
-                    val isLiveNight = com.example.ui.screens.resolveIsNightForClock(
-                        apiIsDay = activeBundle.current.isDay,
-                        clockLabel = liveClock,
-                        sunriseLabel = sunriseTime,
-                        sunsetLabel = sunsetTime
-                    )
-                    val isLiveSunrise = WmoWeatherMapper.isSunriseClockTime(liveClock, sunriseTime)
-                    val isLiveSunset = WmoWeatherMapper.isSunsetClockTime(liveClock, sunsetTime)
-                    state.skyAtmospherePreset.resolveVisualSpec(
-                        liveCode = activeBundle.current.weatherCode,
-                        liveIsDay = !isLiveNight,
-                        liveIsSunset = isLiveSunset,
-                        liveIsSunrise = isLiveSunrise
-                    )
-                }
+                val isLiveNight = com.example.ui.screens.resolveIsNightForClock(
+                    apiIsDay = activeBundle.current.isDay,
+                    clockLabel = liveClock,
+                    sunriseLabel = sunriseTime,
+                    sunsetLabel = sunsetTime
+                )
+                val isLiveSunrise = WmoWeatherMapper.isSunriseClockTime(liveClock, sunriseTime)
+                val isLiveSunset = WmoWeatherMapper.isSunsetClockTime(liveClock, sunsetTime)
+                state.skyAtmospherePreset.resolveVisualSpec(
+                    liveCode = activeBundle.current.weatherCode,
+                    liveIsDay = !isLiveNight,
+                    liveIsSunset = isLiveSunset,
+                    liveIsSunrise = isLiveSunrise
+                )
             } else {
-                null
+                val isDefaultNight = WmoWeatherMapper.isNightHourLabel(liveClock)
+                state.skyAtmospherePreset.resolveVisualSpec(
+                    liveCode = 1,
+                    liveIsDay = !isDefaultNight,
+                    liveIsSunset = false,
+                    liveIsSunrise = false
+                )
             }
         }
-        val solarTransitionProgress = remember(visualSpec?.particleEffect, activeDisplayClock, sunriseTime, sunsetTime, state.skyAtmospherePreset) {
+        val solarTransitionProgress = remember(visualSpec.particleEffect, activeDisplayClock, sunriseTime, sunsetTime, state.skyAtmospherePreset) {
             when {
                 state.skyAtmospherePreset == SkyAtmospherePreset.SUNRISE_DAWN -> 0.55f
                 state.skyAtmospherePreset == SkyAtmospherePreset.SUNSET_TWILIGHT -> 0.55f
-                visualSpec?.particleEffect == SkyParticleEffect.SUNRISE_DAWN ->
+                visualSpec.particleEffect == SkyParticleEffect.SUNRISE_DAWN ->
                     WmoWeatherMapper.computeSolarEventProgress(activeDisplayClock, sunriseTime, 35, 50)
-                visualSpec?.particleEffect == SkyParticleEffect.SUNSET_DUSK ->
+                visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK ->
                     WmoWeatherMapper.computeSolarEventProgress(activeDisplayClock, sunsetTime, 50, 40)
                 else -> 0.5f
             }
@@ -522,21 +517,13 @@ fun ZephyrWeatherApp(
         val onTabScrollingChanged: (Boolean) -> Unit = remember {
             { scrolling -> animationsPausedState.value = scrolling }
         }
-        val rootBackdropBrush = remember(visualSpec?.gradientTop, visualSpec?.gradientMid, visualSpec?.gradientBottom) {
+        val rootBackdropBrush = remember(visualSpec.gradientTop, visualSpec.gradientMid, visualSpec.gradientBottom) {
             Brush.verticalGradient(
-                colors = if (visualSpec != null) {
-                    listOf(
-                        visualSpec.gradientTop,
-                        visualSpec.gradientMid,
-                        visualSpec.gradientBottom
-                    )
-                } else {
-                    listOf(
-                        Color(0xFF0A1628),
-                        Color(0xFF0D213D),
-                        Color(0xFF071120)
-                    )
-                }
+                colors = listOf(
+                    visualSpec.gradientTop,
+                    visualSpec.gradientMid,
+                    visualSpec.gradientBottom
+                )
             )
         }
         val logoBorderBrush = remember {
@@ -550,12 +537,14 @@ fun ZephyrWeatherApp(
         val topBarScrimBrush = remember {
             Brush.verticalGradient(
                 colors = listOf(
-                    Color(0xFF06101F).copy(alpha = 0.62f),
-                    Color(0xFF06101F).copy(alpha = 0.24f),
-                    Color.Transparent
+                    Color(0xFF040C1A).copy(alpha = 0.96f),
+                    Color(0xFF061224).copy(alpha = 0.82f),
+                    Color(0xFF061224).copy(alpha = 0.0f)
                 )
             )
         }
+        val isSetupScreenVisible = state.isLocationSetupOpen ||
+            (state.isInitialDbLoaded && state.primaryBundle == null && state.savedCities.isEmpty())
 
         CompositionLocalProvider(LocalWeatherAnimationsPaused provides animationsPausedState) {
         Box(
@@ -563,13 +552,11 @@ fun ZephyrWeatherApp(
                 .fillMaxSize()
                 .background(rootBackdropBrush)
         ) {
-            if (visualSpec != null) {
-                WeatherSkyBackdrop(
-                    visualSpec = visualSpec,
-                    solarTransitionProgress = solarTransitionProgress,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            WeatherSkyBackdrop(
+                visualSpec = visualSpec,
+                solarTransitionProgress = solarTransitionProgress,
+                modifier = Modifier.fillMaxSize()
+            )
 
             Scaffold(
                 containerColor = Color.Transparent,
@@ -581,7 +568,13 @@ fun ZephyrWeatherApp(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(18.dp))
-                                    .clickable { viewModel.openLocationSetup() }
+                                    .then(
+                                        if (!isSetupScreenVisible) {
+                                            Modifier.clickable { viewModel.openLocationSetup() }
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                                     .testTag("app_brand_logo_header")
                             ) {
                                 Surface(
@@ -640,25 +633,27 @@ fun ZephyrWeatherApp(
                             }
                         },
                         actions = {
-                            // Location Setup / Search Quick Button
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF082524).copy(alpha = 0.72f),
-                                border = BorderStroke(1.1.dp, EmeraldBreeze.copy(alpha = 0.65f)),
-                                modifier = Modifier
-                                    .padding(end = 6.dp)
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .clickable { viewModel.openLocationSetup() }
-                                    .testTag("top_bar_location_setup_button")
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = WeatherIcons.MyLocation,
-                                        contentDescription = "Setup Location",
-                                        tint = EmeraldBreeze,
-                                        modifier = Modifier.size(17.dp)
-                                    )
+                            // Location Setup / Search Quick Button (hidden while already in Setup)
+                            if (!isSetupScreenVisible) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFF082524).copy(alpha = 0.72f),
+                                    border = BorderStroke(1.1.dp, EmeraldBreeze.copy(alpha = 0.65f)),
+                                    modifier = Modifier
+                                        .padding(end = 6.dp)
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .clickable { viewModel.openLocationSetup() }
+                                        .testTag("top_bar_location_setup_button")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = WeatherIcons.MyLocation,
+                                            contentDescription = "Setup Location",
+                                            tint = EmeraldBreeze,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
                                 }
                             }
                             // Language Quick Toggle Pill (EN / ΕΛ)
@@ -711,8 +706,6 @@ fun ZephyrWeatherApp(
                     )
                 },
                 bottomBar = {
-                    val isSetupScreenVisible = state.isLocationSetupOpen ||
-                        (state.isInitialDbLoaded && state.primaryBundle == null && state.savedCities.isEmpty())
                     if (!isSetupScreenVisible) {
                         ZephyrBottomNavBar(
                             activeTab = state.activeTab,
@@ -726,6 +719,7 @@ fun ZephyrWeatherApp(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(top = innerPadding.calculateTopPadding())
+                        .clipToBounds()
                 ) {
                     if (state.isLocationSetupOpen) {
                         Box(
@@ -1216,16 +1210,27 @@ fun ZephyrBottomNavBar(
         )
     }
 
+    val bottomBarBackdropBrush = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color(0xFF030B17).copy(alpha = 0.78f),
+                Color(0xFF020813).copy(alpha = 0.94f)
+            )
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .background(bottomBarBackdropBrush)
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("weather_bottom_bar")
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = Color(0xFF061326).copy(alpha = 0.28f),
+            color = Color(0xFF061326).copy(alpha = 0.92f),
             border = barOuterBorder,
             shadowElevation = 0.dp,
             tonalElevation = 0.dp,
@@ -1386,20 +1391,73 @@ fun LocationSetupSearchingScreen(
         0.35f
     }
 
+    val revealedSetupKeys = remember { HashSet<Any>() }
+    var setupStep by remember { mutableIntStateOf(0) }
+
+    BackHandler(enabled = setupStep == 1) {
+        setupStep = 0
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp)
             .testTag("location_setup_screen"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (canDismiss) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
+        // Shared Top Bar: Back Arrow (on Step 2) + Step Indicator Dots + Optional Close Button
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (setupStep == 1) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { setupStep = 0 }
+                        .testTag("setup_back_arrow_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = WeatherIcons.ArrowBack,
+                            contentDescription = if (isGreek) "Πίσω" else "Back",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = if (isGreek) "Πληροφορίες" else "About",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = if (isGreek) "Βήμα 1 από 2" else "Step 1 of 2",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White.copy(alpha = 0.72f)
+                )
+            }
+
+            SetupStepProgressPills(
+                currentStep = setupStep,
+                totalSteps = 2
+            )
+
+            if (canDismiss) {
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = Color.White.copy(alpha = 0.12f),
@@ -1410,9 +1468,9 @@ fun LocationSetupSearchingScreen(
                         .testTag("setup_close_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = WeatherIcons.Close,
@@ -1428,12 +1486,93 @@ fun LocationSetupSearchingScreen(
                         )
                     }
                 }
+            } else {
+                Spacer(modifier = Modifier.width(68.dp))
             }
         }
 
+        AnimatedContent(
+            targetState = setupStep,
+            transitionSpec = {
+                if (targetState > initialState) {
+                    (slideInHorizontally(
+                        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                        initialOffsetX = { fullWidth -> fullWidth / 3 }
+                    ) + fadeIn(animationSpec = tween(260))) togetherWith
+                        (slideOutHorizontally(
+                            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                            targetOffsetX = { fullWidth -> -fullWidth / 3 }
+                        ) + fadeOut(animationSpec = tween(200)))
+                } else {
+                    (slideInHorizontally(
+                        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                        initialOffsetX = { fullWidth -> -fullWidth / 3 }
+                    ) + fadeIn(animationSpec = tween(260))) togetherWith
+                        (slideOutHorizontally(
+                            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                            targetOffsetX = { fullWidth -> fullWidth / 3 }
+                        ) + fadeOut(animationSpec = tween(200)))
+                }
+            },
+            label = "setupOnboardingStepTransition",
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) { currentStep ->
+            if (currentStep == 0) {
+                // STEP 1: About Zephyr Weather & Meet the Creator — tap the arrow button to go next
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 28.dp)
+                        .testTag("setup_step_about_page"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    SetupAboutAndCreatorCard(
+                        language = language,
+                        appVersionLabel = WeatherViewModel.CURRENT_APP_VERSION_TAG,
+                        modifier = Modifier.zephyrSmoothReveal(
+                            revealKey = "setup_about_creator_card",
+                            revealedKeys = revealedSetupKeys,
+                            delayMillis = 0,
+                            slideDistanceDp = 14.dp
+                        )
+                    )
+
+                    SetupContinueArrowButton(
+                        language = language,
+                        onContinue = { setupStep = 1 },
+                        modifier = Modifier.zephyrSmoothReveal(
+                            revealKey = "setup_next_arrow_cta",
+                            revealedKeys = revealedSetupKeys,
+                            delayMillis = 90,
+                            slideDistanceDp = 14.dp
+                        )
+                    )
+                }
+            } else {
+                // STEP 2: GPS Location Detection, Search, and Popular Destinations
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 28.dp)
+                        .testTag("setup_step_location_page"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
         // 1. Atmospheric Hero Onboarding Card
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .zephyrSmoothReveal(
+                    revealKey = "setup_hero_card",
+                    revealedKeys = revealedSetupKeys,
+                    delayMillis = 0,
+                    slideDistanceDp = 12.dp
+                ),
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(
                 containerColor = Color(0xFF0C1829).copy(alpha = 0.66f)
@@ -1632,7 +1771,14 @@ fun LocationSetupSearchingScreen(
 
         // 2. Search Any City, Town, or Village Card
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .zephyrSmoothReveal(
+                    revealKey = "setup_search_card",
+                    revealedKeys = revealedSetupKeys,
+                    delayMillis = 120,
+                    slideDistanceDp = 16.dp
+                ),
             shape = RoundedCornerShape(26.dp),
             colors = CardDefaults.cardColors(
                 containerColor = Color(0xFF10243E).copy(alpha = 0.48f)
@@ -1798,10 +1944,17 @@ fun LocationSetupSearchingScreen(
             }
         }
 
-        // 3. Popular Locations (Rich Interactive Cards with Weather Icons & Elevation)
+        // 4. Popular Locations (Rich Interactive Cards with Weather Icons & Elevation)
         if (suggestedCities.isNotEmpty()) {
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zephyrSmoothReveal(
+                        revealKey = "setup_popular_card",
+                        revealedKeys = revealedSetupKeys,
+                        delayMillis = 170,
+                        slideDistanceDp = 16.dp
+                    ),
                 shape = RoundedCornerShape(26.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = Color(0xFF0E2138).copy(alpha = 0.46f)
@@ -1917,6 +2070,9 @@ fun LocationSetupSearchingScreen(
                             }
                         }
                     }
+                }
+            }
+        }
                 }
             }
         }

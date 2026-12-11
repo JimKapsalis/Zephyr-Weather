@@ -132,6 +132,7 @@ import com.example.ui.theme.ZephyrGlassCard
 import com.example.ui.theme.ZephyrIconBadge
 import com.example.ui.theme.ZephyrTelemetryBar
 import com.example.ui.theme.ZephyrTrendSparkline
+import com.example.ui.theme.zephyrSmoothReveal
 import com.example.util.SevereWeatherAlertEvent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -351,6 +352,7 @@ fun ForecastTabScreen(
                 expandedDayIndex = if (isActivePage) expandedDayIndex else null,
                 units = units,
                 language = language,
+                skyAtmospherePreset = skyAtmospherePreset,
                 isRefreshing = isRefreshing,
                 isLocatingGps = isLocatingGps,
                 searchQuery = searchQuery,
@@ -388,6 +390,7 @@ private fun ForecastCityPageColumn(
     expandedDayIndex: Int?,
     units: WeatherUnits,
     language: AppLanguage,
+    skyAtmospherePreset: SkyAtmospherePreset,
     isRefreshing: Boolean,
     isLocatingGps: Boolean,
     searchQuery: String,
@@ -430,6 +433,7 @@ private fun ForecastCityPageColumn(
     val hourly24 = remember(bundle?.hourly) {
         bundle?.hourly?.take(24).orEmpty()
     }
+    val revealedItemKeys = remember(bundle?.cityId ?: selectedCityId) { HashSet<Any>() }
 
     LazyColumn(
         state = listState,
@@ -453,7 +457,14 @@ private fun ForecastCityPageColumn(
                     onSearchQueryChange = onSearchQueryChange,
                     onSelectCity = onSelectCity,
                     onAddAndSelectCity = onAddAndSelectCity,
-                    onRequestGpsLocation = onRequestGpsLocation
+                    onRequestGpsLocation = onRequestGpsLocation,
+                    modifier = Modifier.zephyrSmoothReveal(
+                        revealKey = "home_search_and_chips",
+                        revealedKeys = revealedItemKeys,
+                        delayMillis = 0,
+                        durationMillis = 220,
+                        slideDistanceDp = 10.dp
+                    )
                 )
             }
 
@@ -465,6 +476,11 @@ private fun ForecastCityPageColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                            .zephyrSmoothReveal(
+                                revealKey = "weather_loading_skeleton",
+                                revealedKeys = revealedItemKeys,
+                                delayMillis = 30
+                            )
                     )
                 }
                 return@LazyColumn
@@ -477,7 +493,7 @@ private fun ForecastCityPageColumn(
                     selectedProvider = selectedProvider,
                     units = units,
                     language = language,
-                    skyAtmospherePreset = SkyAtmospherePreset.LIVE_GPS,
+                    skyAtmospherePreset = skyAtmospherePreset,
                     animationTriggerKey = animationTriggerKey,
                     isRefreshing = isRefreshing,
                     onRefresh = onRefresh,
@@ -485,6 +501,13 @@ private fun ForecastCityPageColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .zephyrSmoothReveal(
+                            revealKey = "hero_${bundle.cityId}",
+                            revealedKeys = revealedItemKeys,
+                            delayMillis = 35,
+                            durationMillis = 280,
+                            slideDistanceDp = 16.dp
+                        )
                 )
             }
 
@@ -503,6 +526,13 @@ private fun ForecastCityPageColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                            .zephyrSmoothReveal(
+                                revealKey = "alerts_${bundle.cityId}",
+                                revealedKeys = revealedItemKeys,
+                                delayMillis = 55,
+                                durationMillis = 250,
+                                slideDistanceDp = 14.dp
+                            )
                     )
                 }
             }
@@ -528,6 +558,13 @@ private fun ForecastCityPageColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .zephyrSmoothReveal(
+                            revealKey = "ten_day_header_${bundle.cityId}",
+                            revealedKeys = revealedItemKeys,
+                            delayMillis = 70,
+                            durationMillis = 240,
+                            slideDistanceDp = 12.dp
+                        )
                         .testTag("ten_day_forecast_card")
                 ) {
                     Row(
@@ -590,6 +627,13 @@ private fun ForecastCityPageColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
+                        .zephyrSmoothReveal(
+                            revealKey = "ten_day_row_${bundle.cityId}_${idx}_${day.dateIso}",
+                            revealedKeys = revealedItemKeys,
+                            delayMillis = (idx * 18).coerceAtMost(72),
+                            durationMillis = 220,
+                            slideDistanceDp = 8.dp
+                        )
                 ) {
                     Column(
                         modifier = Modifier
@@ -630,6 +674,12 @@ private fun ForecastCityPageColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .zephyrSmoothReveal(
+                            revealKey = "hourly_curve_${bundle.cityId}",
+                            revealedKeys = revealedItemKeys,
+                            durationMillis = 260,
+                            slideDistanceDp = 16.dp
+                        )
                         .testTag("hourly_curve_card"),
                     cornerRadius = 28.dp
                 ) {
@@ -753,6 +803,12 @@ private fun ForecastCityPageColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .zephyrSmoothReveal(
+                            revealKey = "rain_expected_${bundle.cityId}",
+                            revealedKeys = revealedItemKeys,
+                            durationMillis = 260,
+                            slideDistanceDp = 16.dp
+                        )
                 )
             }
 
@@ -841,7 +897,13 @@ private fun ForecastCityPageColumn(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .zephyrSmoothReveal(
+                            revealKey = "bento_grid_${bundle.cityId}",
+                            revealedKeys = revealedItemKeys,
+                            durationMillis = 260,
+                            slideDistanceDp = 16.dp
+                        ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
@@ -954,6 +1016,12 @@ private fun ForecastCityPageColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .zephyrSmoothReveal(
+                            revealKey = "observatory_${bundle.cityId}",
+                            revealedKeys = revealedItemKeys,
+                            durationMillis = 260,
+                            slideDistanceDp = 16.dp
+                        )
                 )
             }
     }
@@ -961,8 +1029,8 @@ private fun ForecastCityPageColumn(
 
 private val TEN_DAY_SLICE_FILL = Brush.verticalGradient(
     colors = listOf(
-        GlassSurfaceTop.copy(alpha = 0.42f),
-        GlassSurfaceBottom.copy(alpha = 0.46f)
+        GlassSurfaceTop.copy(alpha = 0.72f),
+        GlassSurfaceBottom.copy(alpha = 0.78f)
     )
 )
 
@@ -1764,6 +1832,10 @@ fun CurrentWeatherHeroSection(
         borderWidth = 1.1.dp
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
+            com.example.ui.components.HeroWeatherSceneOverlay(
+                visualSpec = visualSpec,
+                modifier = Modifier.matchParentSize()
+            )
 
             Column(
                 modifier = Modifier
@@ -1879,11 +1951,11 @@ fun CurrentWeatherHeroSection(
                         val heroRainProb = remember(bundle) {
                             bundle?.let {
                                 val currentHourProb = it.hourly.firstOrNull()?.precipProbability ?: 0
-                                val peakProb = it.rainOutlook.peakPrecipProbability
-                                val directProb = if (it.current.weatherCode in 51..99 || it.current.precipitationMm > 0.05) {
-                                    maxOf(currentHourProb, peakProb, 65)
+                                val todayProb = it.daily.firstOrNull()?.maxPrecipProb ?: currentHourProb
+                                val directProb = if (it.current.weatherCode in 51..99 || it.current.precipitationMm >= 0.15) {
+                                    maxOf(currentHourProb, todayProb)
                                 } else {
-                                    maxOf(currentHourProb, peakProb, currentHourProb)
+                                    currentHourProb
                                 }
                                 directProb.coerceIn(0, 100)
                             } ?: 0

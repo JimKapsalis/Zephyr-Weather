@@ -60,6 +60,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 
 sealed class LoadingState {
     data object Loading : LoadingState()
@@ -159,9 +160,15 @@ class WeatherViewModel(
     private var autoRefreshJob: Job? = null
     private var gpsLocateJob: Job? = null
     private var activeWeatherLoadJob: Job? = null
+    private var backgroundCleanupJob: Job? = null
+    private var widgetUpdateJob: Job? = null
     private var isAppInForeground: Boolean = true
     @Volatile
     private var lastLiveFetchCompletedAtMs: Long = 0L
+    @Volatile
+    private var lastOtherCitiesRefreshAtMs: Long = 0L
+    @Volatile
+    private var lastWidgetUpdateSignature: String? = null
     private var hasAutoDetectedOnLoad: Boolean = false
     private var hasDispatchedInitialWeatherNotification: Boolean = false
     private val deferredServicesStarted = AtomicBoolean(false)
@@ -230,11 +237,11 @@ class WeatherViewModel(
                         )
                     }
 
-                    // Always refresh live weather from the network every time the app is opened,
-                    // after letting the opening frame render immediately from disk cache.
+                    // Refresh live weather after the opening frame and launch animation settle completely
                     activeWeatherLoadJob?.cancel()
                     activeWeatherLoadJob = viewModelScope.launch(Dispatchers.IO) {
-                        delay(220L)
+                        delay(450L)
+                        if (!isAppInForeground) return@launch
                         loadWeatherForCity(
                             city = primaryCity,
                             forceRefresh = true
@@ -378,6 +385,8 @@ class WeatherViewModel(
         deferredInitJob?.cancel()
         initialSeedJob?.cancel()
         activeWeatherLoadJob?.cancel()
+        backgroundCleanupJob?.cancel()
+        widgetUpdateJob?.cancel()
         autoRefreshJob?.cancel()
         gpsLocateJob?.cancel()
         searchJob?.cancel()
@@ -487,7 +496,20 @@ class WeatherViewModel(
         for (i in previous.indices) {
             val a = previous[i]
             val b = next[i]
-            if (a.copy(lastUpdatedEpochMs = 0L) != b.copy(lastUpdatedEpochMs = 0L)) {
+            if (a.id != b.id ||
+                a.name != b.name ||
+                a.regionName != b.regionName ||
+                a.countryName != b.countryName ||
+                a.isPinned != b.isPinned ||
+                a.isCurrentGps != b.isCurrentGps ||
+                a.sortOrder != b.sortOrder ||
+                a.cachedTempC.roundToInt() != b.cachedTempC.roundToInt() ||
+                a.cachedHighC.roundToInt() != b.cachedHighC.roundToInt() ||
+                a.cachedLowC.roundToInt() != b.cachedLowC.roundToInt() ||
+                a.cachedWeatherCode != b.cachedWeatherCode ||
+                a.cachedIsDay != b.cachedIsDay ||
+                a.cachedAqi != b.cachedAqi
+            ) {
                 return false
             }
         }
@@ -526,42 +548,77 @@ class WeatherViewModel(
         isAppInForeground = inForeground
         val currentState = _uiState.value
         if (!inForeground) {
-            // Immediately stop all foreground timers, GPS listeners, and search coroutines to guarantee zero keep-awake drain
+            // Immediately stop foreground timers, network refresh, GPS, and search coroutines.
+            // Dispatch memory trimming and JobScheduler IPC strictly off the main thread.
             autoRefreshJob?.cancel()
             autoRefreshJob = null
             searchJob?.cancel()
             searchJob = null
+            activeWeatherLoadJob?.cancel()
+            activeWeatherLoadJob = null
             if (currentState.isLocatingGps) {
                 gpsLocateJob?.cancel()
                 gpsLocateJob = null
                 _uiState.update { it.copy(isLocatingGps = false) }
             }
-            SatelliteTileLoader.trimMemoryCaches()
-            appContext?.let { ctx ->
-                WeatherBackgroundSyncScheduler.scheduleBackgroundSync(
-                    context = ctx,
-                    intervalMs = currentState.refreshInterval.intervalMs,
-                    forceReschedule = false
-                )
+            val intervalMs = currentState.refreshInterval.intervalMs
+            val ctx = appContext
+            backgroundCleanupJob?.cancel()
+            backgroundCleanupJob = viewModelScope.launch(Dispatchers.IO) {
+                SatelliteTileLoader.trimMemoryCaches()
+                if (ctx != null) {
+                    WeatherBackgroundSyncScheduler.scheduleBackgroundSync(
+                        context = ctx,
+                        intervalMs = intervalMs,
+                        forceReschedule = false
+                    )
+                }
             }
             return
         }
 
+        backgroundCleanupJob?.cancel()
+        backgroundCleanupJob = null
+
         if (wasBackground) {
             restartAutoRefreshLoop()
             if (currentState.isLocatingGps) return
+            val existingBundle = currentState.primaryBundle
+            val nowMs = System.currentTimeMillis()
+            val daySwitchedNow = hasActiveBundleDayRolledOver(existingBundle)
+            val sinceLastLiveMs = nowMs - lastLiveFetchCompletedAtMs
+            val bundleAgeMs = if (existingBundle != null && existingBundle.isLiveNetwork) {
+                nowMs - existingBundle.fetchedAtEpochMs
+            } else {
+                Long.MAX_VALUE
+            }
+            // Fast path: if current live data is fresh (< 3 minutes old) and the calendar day has not changed,
+            // do ZERO disk JSON decoding, ZERO network fetches, and ZERO UI recompositions on resume!
+            if (existingBundle != null &&
+                existingBundle.isLiveNetwork &&
+                !daySwitchedNow &&
+                sinceLastLiveMs < RESUME_REFRESH_MIN_GAP_MS &&
+                bundleAgeMs < RESUME_REFRESH_MIN_GAP_MS
+            ) {
+                return
+            }
+
             activeWeatherLoadJob?.cancel()
             activeWeatherLoadJob = viewModelScope.launch(Dispatchers.IO) {
+                // Wait for the Activity resume transition and initial touch/scroll gesture to settle cleanly
+                delay(650L)
+                if (!isAppInForeground) return@launch
+
                 val activeCity = _uiState.value.savedCities.find { it.id == _uiState.value.selectedCityId }
                     ?: _uiState.value.savedCities.firstOrNull()
                     ?: return@launch
                 val currentBundle = _uiState.value.primaryBundle
                 val provider = _uiState.value.selectedProvider
 
-                // First check if background JobService already saved a fresher full bundle to disk while closed
+                // Check if background JobService saved a fresher full bundle while closed
                 val diskBundle = repository.loadCachedBundleFromDisk(activeCity, provider)
                 val appliedBundle = if (diskBundle != null &&
-                    (currentBundle == null || diskBundle.fetchedAtEpochMs > currentBundle.fetchedAtEpochMs + 5_000L)
+                    (currentBundle == null || diskBundle.fetchedAtEpochMs > currentBundle.fetchedAtEpochMs + 30_000L)
                 ) {
                     val alerts = withContext(Dispatchers.Default) {
                         val st = _uiState.value
@@ -588,11 +645,15 @@ class WeatherViewModel(
                 }
 
                 val daySwitched = hasActiveBundleDayRolledOver(appliedBundle)
-                val sinceLastLiveFetchMs = System.currentTimeMillis() - lastLiveFetchCompletedAtMs
-                // Always fetch fresh live weather every time the user opens/resumes the app
-                // (with a 10s guard to avoid duplicate calls during system permission dialogs).
-                if (appliedBundle == null || !appliedBundle.isLiveNetwork || daySwitched || sinceLastLiveFetchMs >= 10_000L) {
-                    delay(180L)
+                val refreshedGapMs = System.currentTimeMillis() - lastLiveFetchCompletedAtMs
+                val appliedAgeMs = if (appliedBundle != null && appliedBundle.isLiveNetwork) {
+                    System.currentTimeMillis() - appliedBundle.fetchedAtEpochMs
+                } else {
+                    Long.MAX_VALUE
+                }
+                if (appliedBundle == null || !appliedBundle.isLiveNetwork || daySwitched ||
+                    (refreshedGapMs >= RESUME_REFRESH_MIN_GAP_MS && appliedAgeMs >= RESUME_REFRESH_MIN_GAP_MS)
+                ) {
                     if (!isAppInForeground) return@launch
                     loadWeatherForCity(activeCity, forceRefresh = true, showRefreshConfirmation = false)
                     refreshOtherSavedCitiesSilently(activeCity.id)
@@ -602,15 +663,22 @@ class WeatherViewModel(
     }
 
     private suspend fun refreshOtherSavedCitiesSilently(activeCityId: Long) {
+        val nowMs = System.currentTimeMillis()
+        if (lastOtherCitiesRefreshAtMs > 0L && (nowMs - lastOtherCitiesRefreshAtMs) < OTHER_CITIES_REFRESH_THROTTLE_MS) {
+            return
+        }
+        lastOtherCitiesRefreshAtMs = nowMs
         val provider = _uiState.value.selectedProvider
         val others = _uiState.value.savedCities.filter { it.id != activeCityId }
         for (otherCity in others) {
+            if (!isAppInForeground) break
+            delay(450L)
             if (!isAppInForeground) break
             runCatching {
                 repository.fetchWeatherForCity(
                     city = otherCity,
                     provider = provider,
-                    forceRefresh = true,
+                    forceRefresh = false,
                     lightweightBackgroundMode = true
                 )
             }
@@ -864,7 +932,9 @@ class WeatherViewModel(
         }
 
         if (appContext != null) {
-            viewModelScope.launch(Dispatchers.IO) {
+            val widgetSig = "${bundle.cityId}_${bundle.current.tempC.roundToInt()}_${bundle.current.weatherCode}_${bundle.current.isDay}_${currentState.units.useFahrenheit}_${currentState.language.code}_${primaryAlert?.id}"
+            widgetUpdateJob?.cancel()
+            widgetUpdateJob = viewModelScope.launch(Dispatchers.IO) {
                 val alertsEnabled = currentState.emyAlertsEnabled || currentState.rainAlertsEnabled
                 if (notificationAlert != null && alertsEnabled && notificationAlert.isSevereOrRainActive) {
                     hasDispatchedInitialWeatherNotification = true
@@ -874,16 +944,18 @@ class WeatherViewModel(
                         forceDispatch = false
                     )
                 }
-                // Stagger widget RemoteViews IPC well past opening animations
-                // so cold start and initial scrolling stay completely lag-free.
-                delay(1_200L)
-                ZephyrWidgetManager.updateAllWidgetsFromBundle(
-                    context = appContext,
-                    bundle = bundle,
-                    units = currentState.units,
-                    language = currentState.language,
-                    alert = primaryAlert
-                )
+                if (widgetSig != lastWidgetUpdateSignature) {
+                    // Stagger widget RemoteViews IPC well past opening/resume animations
+                    delay(1_200L)
+                    lastWidgetUpdateSignature = widgetSig
+                    ZephyrWidgetManager.updateAllWidgetsFromBundle(
+                        context = appContext,
+                        bundle = bundle,
+                        units = currentState.units,
+                        language = currentState.language,
+                        alert = primaryAlert
+                    )
+                }
             }
         }
     }
@@ -2322,6 +2394,8 @@ class WeatherViewModel(
         const val CURRENT_APP_VERSION_LABEL = "v1.4.8 (Build 23)"
         const val CURRENT_APK_FILENAME = "ZephyrWeather.1.4.8.apk"
         private const val GITHUB_SYNC_THROTTLE_MS = 12L * 60L * 60L * 1000L
+        private const val RESUME_REFRESH_MIN_GAP_MS = 3L * 60L * 1000L
+        private const val OTHER_CITIES_REFRESH_THROTTLE_MS = 15L * 60L * 1000L
         private val STRICT_SEMVER_TAG_REGEX = Regex("""^v\d+\.\d+\.\d+$""")
 
         fun extractSemanticVersionToken(raw: String): String? {
