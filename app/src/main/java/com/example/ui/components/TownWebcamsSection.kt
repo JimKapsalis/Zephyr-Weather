@@ -610,16 +610,29 @@ internal fun TownWebcamFullscreenDialog(
     } else {
         camera.fullImageUrl
     }
-    var fullBitmap by remember(activeUrl) {
+    var fullBitmap by remember(camera.id, showDaylight) {
         mutableStateOf<ImageBitmap?>(WebcamImageLoader.getCached(activeUrl))
     }
-    var isLoading by remember(activeUrl) { mutableStateOf(fullBitmap == null) }
+    var isLoading by remember(camera.id, showDaylight) { mutableStateOf(fullBitmap == null) }
     var reloadNonce by remember { mutableStateOf(0) }
+    val isResumed = rememberIsAppResumed()
 
     LaunchedEffect(activeUrl, reloadNonce) {
-        isLoading = true
-        fullBitmap = WebcamImageLoader.loadSnapshot(activeUrl, forceRefresh = reloadNonce > 0)
+        val hadExistingFrame = fullBitmap != null
+        if (!hadExistingFrame) isLoading = true
+        val fresh = WebcamImageLoader.loadSnapshot(activeUrl, forceRefresh = reloadNonce > 0 || hadExistingFrame)
+        if (fresh != null) {
+            fullBitmap = fresh
+        }
         isLoading = false
+    }
+
+    LaunchedEffect(camera.id, showDaylight, isResumed) {
+        if (!isResumed) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(60_000L)
+            reloadNonce += 1
+        }
     }
 
     Dialog(

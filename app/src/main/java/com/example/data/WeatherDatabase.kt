@@ -381,7 +381,7 @@ class WeatherPreferences(context: Context) {
     }.getOrDefault(0)
 
     fun saveLastSeenAppVersionCode(versionCode: Int) {
-        prefs.edit { putInt(KEY_LAST_SEEN_VERSION_CODE, versionCode) }
+        prefs.edit(commit = true) { putInt(KEY_LAST_SEEN_VERSION_CODE, versionCode) }
     }
 
     companion object {

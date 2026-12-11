@@ -1394,8 +1394,10 @@ class WeatherRepository(
         provider: com.example.model.WeatherProvider,
         openWeatherMapResponse: com.example.network.OpenWeatherMapCurrentResponse? = null
     ): CityWeatherBundle {
-        val currentDto = response.current!!
-        val dailyDto = response.daily!!
+        val currentDto = response.current
+            ?: throw IllegalStateException("Open-Meteo response missing current block")
+        val dailyDto = response.daily
+            ?: throw IllegalStateException("Open-Meteo response missing daily block")
         val hourlyDto = response.hourly
         val minutely15Dto = response.minutely15 ?: secondaryResponse?.minutely15 ?: tertiaryResponse?.minutely15
         val secondaryCurrent = secondaryResponse?.current
@@ -1655,7 +1657,7 @@ class WeatherRepository(
             0.0
         }
         val fusedCurrentPrecipMm = when {
-            hasStationRainConfirmation -> maxOf(blendedLivePrecipMm, owmRain!!).coerceAtLeast(0.0)
+            hasStationRainConfirmation -> maxOf(blendedLivePrecipMm, owmRain ?: 0.0).coerceAtLeast(0.0)
             useEnsembleBlend && currentModelCodes.size >= 2 && activeMeasurableModels == 0 -> 0.0
             else -> maxOf(blendedLivePrecipMm, trustedNowcastPrecipMm).coerceAtLeast(0.0)
         }

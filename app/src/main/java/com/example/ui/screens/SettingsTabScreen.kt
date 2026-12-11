@@ -106,7 +106,7 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.5.0 (Build 24)",
+    appVersionLabel: String = "v1.5.0 (Build 25)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
     latestReleaseTag: String = "v1.5.0",
@@ -1092,18 +1092,18 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.5.0 Build 24)
+        // Section 8: GitHub Releases App Updater (v1.5.0 Build 25)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## 🌤️ Zephyr Weather v1.5.0 (Build 24) — Επίσημη Έκδοση\n" +
-                        "• Ζωντανές Κάμερες Πόλης (Windy Webcams API v3): Δείτε ζωντανές εικόνες ουρανού γύρω από την πόλη σας με πλήρη προβολή και timelapse.\n" +
+                    "## 🌤️ Zephyr Weather v1.5.0 (Build 25) — Επίσημη Έκδοση\n" +
+                        "• Νέα Καρτέλα «Κάμερες» & Liquid Glass Μπάρα 5 Καρτελών: Ζωντανός χάρτης καμερών Windy για κάθε πόλη (Πόλη/Περιοχή/Χώρα, πλήρης οθόνη & HD στιγμιότυπα).\n" +
                         "• Αυτόματος Έλεγχος Ενημερώσεων στο Παρασκήνιο & Παράθυρο Αλλαγών: Ελέγχει κάθε 6 ώρες για νέα APK και εμφανίζει τις αλλαγές σε κάθε ενημέρωση.\n" +
                         "• Οδηγός Αρχικής Εγκατάστασης 2 Βημάτων, Ενιαία Δεδομένα Πόλης & Ομαλές GPU Fade-In Κάρτες."
                 } else {
-                    "## 🌤️ Zephyr Weather v1.5.0 (Build 24) — Official Release\n" +
-                        "• Live Town Cameras (Windy Webcams API v3): View nearby live sky snapshots, distance badges, daylight mode, and fullscreen timelapse links.\n" +
+                    "## 🌤️ Zephyr Weather v1.5.0 (Build 25) — Official Release\n" +
+                        "• Dedicated Live Cameras Tab & 5-Tab Liquid Glass Dock: Always-working interactive Windy Live Webcams Map (Town/Region/Country zoom, fullscreen & HD snapshots).\n" +
                         "• Background Auto-Updater & Post-Update Changelog: Checks GitHub Releases every 6h in the background and shows What's New after every update.\n" +
                         "• Guided 2-Step First Setup, Unified Cross-Device Town Forecasts & Zero-Lag Reveal Choreography."
                 }

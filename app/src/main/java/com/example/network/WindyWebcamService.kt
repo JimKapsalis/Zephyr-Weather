@@ -18,7 +18,8 @@ interface WindyWebcamApiService {
         @Header("x-windy-api-key") apiKey: String,
         @Query("nearby") nearby: String,
         @Query("include") include: String = "images,location,player,urls",
-        @Query("limit") limit: Int = 12,
+        @Query("limit") limit: Int = 50,
+        @Query("offset") offset: Int = 0,
         @Query("lang") lang: String = "en"
     ): WindyWebcamsResponse
 }

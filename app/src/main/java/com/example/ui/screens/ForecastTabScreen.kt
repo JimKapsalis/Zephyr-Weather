@@ -240,9 +240,19 @@ fun ForecastTabScreen(
     val latestSelectedId by rememberUpdatedState(selectedCityId)
     val latestOnSelectCity by rememberUpdatedState(onSelectCity)
 
-    var isPagerScrolling by remember { mutableStateOf(false) }
-    var isListScrolling by remember { mutableStateOf(false) }
-    val onListScrollingChanged: (Boolean) -> Unit = remember { { scrolling -> isListScrolling = scrolling } }
+    // Track pager & list scrolling outside Compose state so starting/stopping a scroll triggers ZERO recompositions
+    val scrollFlags = remember { BooleanArray(2) } // [0] = pager, [1] = list
+    val notifyScrollState: () -> Unit = remember {
+        { latestOnScrollingChanged(scrollFlags[0] || scrollFlags[1]) }
+    }
+    val onListScrollingChanged: (Boolean) -> Unit = remember {
+        { scrolling ->
+            if (scrollFlags[1] != scrolling) {
+                scrollFlags[1] = scrolling
+                notifyScrollState()
+            }
+        }
+    }
 
     val selectedCityIndex = remember(savedCities, selectedCityId) {
         savedCities.indexOfFirst { it.id == selectedCityId }.coerceAtLeast(0)
@@ -252,10 +262,6 @@ fun ForecastTabScreen(
         initialPage = selectedCityIndex.coerceIn(0, (savedCities.size - 1).coerceAtLeast(0)),
         pageCount = { savedCities.size.coerceAtLeast(1) }
     )
-
-    LaunchedEffect(isPagerScrolling, isListScrolling) {
-        latestOnScrollingChanged(isPagerScrolling || isListScrolling)
-    }
 
     // Sync external selectedCityId changes (e.g. clicking a chip or Cities tab) -> HorizontalPager
     LaunchedEffect(selectedCityIndex, savedCities.size) {
@@ -271,13 +277,19 @@ fun ForecastTabScreen(
     // Sync user horizontal swipe -> selectedCityId in ViewModel without mid-swipe bounce
     LaunchedEffect(cityPagerState, hasMultipleCities) {
         if (!hasMultipleCities) {
-            isPagerScrolling = false
+            if (scrollFlags[0]) {
+                scrollFlags[0] = false
+                notifyScrollState()
+            }
             return@LaunchedEffect
         }
         snapshotFlow { Pair(cityPagerState.settledPage, cityPagerState.isScrollInProgress) }
             .distinctUntilChanged()
             .collect { (settled, scrolling) ->
-                isPagerScrolling = scrolling
+                if (scrollFlags[0] != scrolling) {
+                    scrollFlags[0] = scrolling
+                    notifyScrollState()
+                }
                 if (!scrolling) {
                     val targetCity = latestCities.getOrNull(settled)
                     if (targetCity != null && targetCity.id != latestSelectedId) {
@@ -288,7 +300,11 @@ fun ForecastTabScreen(
     }
 
     DisposableEffect(Unit) {
-        onDispose { latestOnScrollingChanged(false) }
+        onDispose {
+            scrollFlags[0] = false
+            scrollFlags[1] = false
+            latestOnScrollingChanged(false)
+        }
     }
 
     PullToRefreshBox(
@@ -823,28 +839,6 @@ private fun ForecastCityPageColumn(
                 )
             }
 
-            // 3c. Live Town Cameras (Windy Webcams API v3)
-            item(key = "town_webcams_section", contentType = "town_webcams") {
-                TownWebcamsDashboardSection(
-                    cityName = bundle.cityName,
-                    latitude = bundle.latitude,
-                    longitude = bundle.longitude,
-                    webcamsState = webcamsState,
-                    language = language,
-                    onRefreshWebcams = onRefreshWebcams,
-                    onOpenCamerasTab = onOpenCamerasTab,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                        .zephyrSmoothReveal(
-                            revealKey = "town_webcams_${bundle.cityId}",
-                            revealedKeys = revealedItemKeys,
-                            durationMillis = 260,
-                            slideDistanceDp = 16.dp
-                        )
-                )
-            }
-
             // 4. Clean Frosted-Glass Environmental Bento Grid with Live Trend Curves (Wind, Humidity, UV, Pressure)
             item(key = "environmental_bento_grid", contentType = "environmental_bento") {
                 val windProgress = (bundle.current.windSpeedKmh / 65.0).toFloat().coerceIn(0.05f, 0.97f)
@@ -1367,12 +1361,11 @@ fun SwipeableCityHeroPager(
             .testTag("hero_city_pager")
     ) { page ->
         val pageCity = savedCities.getOrNull(page)
-        val isCurrentSelected = pageCity == null || pageCity.id == bundle.cityId || page == selectedIndex
-        val pageBundle = if (isCurrentSelected) {
+        val pageBundle = if (pageCity == null || pageCity.id == bundle.cityId || page == selectedIndex) {
             bundle
         } else {
             bundle.copy(
-                cityId = pageCity!!.id,
+                cityId = pageCity.id,
                 cityName = pageCity.name,
                 regionName = pageCity.regionName,
                 countryName = pageCity.countryName,

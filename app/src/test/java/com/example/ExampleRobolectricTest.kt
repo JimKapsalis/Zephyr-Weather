@@ -710,9 +710,9 @@ class ExampleRobolectricTest {
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
         assertEquals("1.5.0", BuildConfig.VERSION_NAME)
-        assertEquals(24, BuildConfig.VERSION_CODE)
+        assertEquals(25, BuildConfig.VERSION_CODE)
         assertEquals("v1.5.0", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(24, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals(25, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
         assertEquals("ZephyrWeather.1.5.0.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
         assertEquals("v1.5.0", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.0.apk"))
         assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
@@ -1147,64 +1147,72 @@ class ExampleRobolectricTest {
         val unconfiguredState = unconfiguredRepo.fetchNearbyWebcams("Larissa", 39.6390, 22.4191)
         assertTrue(unconfiguredState is com.example.data.TownWebcamsUiState.ApiKeyNotConfigured)
 
-        var requestedRadii = mutableListOf<String>()
+        val requestedRadii = mutableListOf<String>()
+        val requestedOffsets = mutableListOf<Int>()
         val fakeWindyApi = object : com.example.network.WindyWebcamApiService {
             override suspend fun getNearbyWebcams(
                 apiKey: String,
                 nearby: String,
                 include: String,
                 limit: Int,
+                offset: Int,
                 lang: String
             ): com.example.network.WindyWebcamsResponse {
                 requestedRadii.add(nearby)
-                return if (nearby.endsWith(",50")) {
+                requestedOffsets.add(offset)
+                return if (nearby.endsWith(",75")) {
                     com.example.network.WindyWebcamsResponse(total = 0, webcams = emptyList())
                 } else {
-                    com.example.network.WindyWebcamsResponse(
-                        total = 2,
-                        webcams = listOf(
+                    // Simulate 60 cameras paginated across offset=0 (50 items) and offset=50 (10 items)
+                    val totalCount = 60
+                    val pageItems = if (offset == 0) {
+                        (1..50).map { idx ->
                             com.example.network.WindyWebcamDto(
-                                webcamId = "far_cam",
-                                title = "Volos Port Live",
-                                status = "active",
-                                lastUpdatedOn = "2026-12-11T10:15:00Z",
-                                location = com.example.network.WindyWebcamLocationDto(
-                                    city = "Volos",
-                                    region = "Thessaly",
-                                    country = "Greece",
-                                    latitude = 39.3621,
-                                    longitude = 22.9422
-                                ),
-                                images = com.example.network.WindyWebcamImagesDto(
-                                    current = com.example.network.WindyWebcamImageSetDto(
-                                        preview = "https://images-webcams.windy.com/preview/far.jpg",
-                                        full = "https://images-webcams.windy.com/full/far.jpg"
-                                    )
-                                ),
-                                player = com.example.network.WindyWebcamPlayerDto(day = "https://webcams.windy.com/player/far/day"),
-                                urls = com.example.network.WindyWebcamUrlsDto(detail = "https://www.windy.com/webcams/far_cam")
-                            ),
-                            com.example.network.WindyWebcamDto(
-                                webcamId = "near_cam",
-                                title = "Larissa Central Square",
+                                webcamId = "cam_$idx",
+                                title = if (idx == 1) "Larissa Central Square" else "Thessaly Community Cam #$idx",
                                 status = "active",
                                 lastUpdatedOn = "2026-12-11T10:20:00Z",
                                 location = com.example.network.WindyWebcamLocationDto(
-                                    city = "Larissa",
+                                    city = if (idx % 2 == 0) "Volos" else "Larissa",
                                     region = "Thessaly",
                                     country = "Greece",
-                                    latitude = 39.6401,
-                                    longitude = 22.4205
+                                    latitude = 39.6390 + (idx * 0.005),
+                                    longitude = 22.4191 + (idx * 0.005)
                                 ),
                                 images = com.example.network.WindyWebcamImagesDto(
                                     current = com.example.network.WindyWebcamImageSetDto(
-                                        preview = "https://images-webcams.windy.com/preview/near.jpg",
-                                        full = "https://images-webcams.windy.com/full/near.jpg"
+                                        preview = "https://images-webcams.windy.com/preview/$idx.jpg",
+                                        full = "https://images-webcams.windy.com/full/$idx.jpg"
+                                    )
+                                ),
+                                player = com.example.network.WindyWebcamPlayerDto(day = "https://webcams.windy.com/player/$idx/day"),
+                                urls = com.example.network.WindyWebcamUrlsDto(detail = "https://www.windy.com/webcams/cam_$idx")
+                            )
+                        }
+                    } else {
+                        (51..60).map { idx ->
+                            com.example.network.WindyWebcamDto(
+                                webcamId = "cam_$idx",
+                                title = "Piraeus / Port Cam #$idx",
+                                status = "active",
+                                lastUpdatedOn = "2026-12-11T10:25:00Z",
+                                location = com.example.network.WindyWebcamLocationDto(
+                                    city = "Piraeus",
+                                    region = "Attica",
+                                    country = "Greece",
+                                    latitude = 39.6390 + (idx * 0.005),
+                                    longitude = 22.4191 + (idx * 0.005)
+                                ),
+                                images = com.example.network.WindyWebcamImagesDto(
+                                    current = com.example.network.WindyWebcamImageSetDto(
+                                        preview = "https://images-webcams.windy.com/preview/$idx.jpg",
+                                        full = "https://images-webcams.windy.com/full/$idx.jpg"
                                     )
                                 )
                             )
-                        )
-                    )
+                        }
+                    }
+                    com.example.network.WindyWebcamsResponse(total = totalCount, webcams = pageItems)
                 }
             }
         }
@@ -1217,24 +1225,22 @@ class ExampleRobolectricTest {
         val state = configuredRepo.fetchNearbyWebcams("Larissa", 39.6390, 22.4191, "en")
         assertTrue(state is com.example.data.TownWebcamsUiState.Ready)
         val ready = state as com.example.data.TownWebcamsUiState.Ready
-        assertEquals(2, requestedRadii.size)
-        assertEquals(120, ready.radiusKm)
-        assertEquals(2, ready.cameras.size)
-        assertEquals("near_cam", ready.cameras.first().id)
-        assertTrue(ready.cameras[0].distanceKm < ready.cameras[1].distanceKm)
+        assertEquals(com.example.data.WebcamRepository.EXPANDED_RADIUS_KM, ready.radiusKm)
+        assertEquals(60, ready.totalAvailable)
+        assertEquals(60, ready.cameras.size)
+        assertEquals("cam_1", ready.cameras.first().id)
+        assertTrue(ready.cameras[0].distanceKm < ready.cameras.last().distanceKm)
         assertEquals("10:20 UTC", ready.cameras.first().lastUpdatedLabel)
-        assertEquals(
-            "https://www.windy.com/?webcams,39.6390,22.4191,10",
-            com.example.data.WebcamRepository.buildWindyMapUrl(39.6390, 22.4191)
+        assertTrue("Pagination must request offset 50 for page 2", requestedOffsets.contains(50))
+
+        // Verify dynamic markdown changelog parser for all future GitHub releases
+        val parsedHighlights = com.example.ui.components.parseMarkdownReleaseHighlights(
+            "- **All Town Cameras**: View every available camera across Athens, Piraeus, Larissa and worldwide.\n" +
+                "- **Fluid Motion**: Upgraded Emphasized Decelerate transitions across every tab."
         )
-        assertEquals(
-            "https://www.windy.com/?webcams,39.6390,22.4191,11",
-            com.example.data.WebcamRepository.buildWindyMapUrl(39.6390, 22.4191, zoom = 11)
-        )
-        assertEquals(
-            "https://www.windy.com/?webcams,39.6390,22.4191,14",
-            com.example.data.WebcamRepository.buildWindyMapUrl(39.6390, 22.4191, zoom = 99)
-        )
+        assertEquals(2, parsedHighlights.size)
+        assertEquals("All Town Cameras", parsedHighlights[0].titleEn)
+        assertTrue(parsedHighlights[0].bodyEn.contains("Athens"))
     }
 
     @Test

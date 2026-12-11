@@ -20,11 +20,13 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -559,6 +561,7 @@ fun ZephyrWeatherApp(
             WeatherSkyBackdrop(
                 visualSpec = visualSpec,
                 solarTransitionProgress = solarTransitionProgress,
+                showLiveParticles = state.activeTab == WeatherNavTab.FORECAST && !isSetupScreenVisible,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -755,10 +758,23 @@ fun ZephyrWeatherApp(
                         }
                     } else {
                         ProvideSharedWeatherIconAnimation(enabled = state.activeTab == WeatherNavTab.FORECAST) {
-                        Crossfade(
+                        val tabEasing = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
+                        AnimatedContent(
                             targetState = state.activeTab,
-                            animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
-                            label = "mainTabCrossfade"
+                            transitionSpec = {
+                                val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                                (fadeIn(animationSpec = tween(durationMillis = 220, easing = tabEasing)) +
+                                    slideInHorizontally(
+                                        animationSpec = tween(durationMillis = 240, easing = tabEasing),
+                                        initialOffsetX = { fullWidth -> direction * (fullWidth / 18) }
+                                    ) +
+                                    scaleIn(
+                                        initialScale = 0.988f,
+                                        animationSpec = tween(durationMillis = 240, easing = tabEasing)
+                                    )) togetherWith
+                                    fadeOut(animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing))
+                            },
+                            label = "mainTabFluidTransition"
                         ) { targetTab ->
                         when (targetTab) {
                             WeatherNavTab.FORECAST -> {
@@ -960,8 +976,19 @@ fun ZephyrWeatherApp(
                                     units = state.units,
                                     language = state.language,
                                     webcamsState = state.townWebcamsState,
+                                    cameraSearchRadiusKm = state.cameraSearchRadiusKm,
+                                    cameraExploreCityName = state.cameraExploreCityName,
+                                    cameraSearchQuery = state.cameraSearchQuery,
+                                    cameraSearchResults = state.cameraSearchResults,
+                                    isSearchingCameraPlaces = state.isSearchingCameraPlaces,
                                     onSelectCity = { viewModel.selectCity(it, switchToForecastTab = false) },
-                                    onRefreshWebcams = { viewModel.refreshTownWebcams() },
+                                    onSelectCameraExploreLocation = { name, lat, lon ->
+                                        viewModel.selectCameraExploreLocation(name, lat, lon)
+                                    },
+                                    onSelectCameraRadius = { viewModel.selectCameraSearchRadius(it) },
+                                    onCameraSearchQueryChange = { viewModel.updateCameraSearchQuery(it) },
+                                    onRefreshWebcams = { viewModel.refreshTownWebcams(silent = false) },
+                                    onAutoRefreshWebcams = { viewModel.refreshTownWebcams(silent = true) },
                                     onScrollingChanged = onTabScrollingChanged
                                 )
                             }
@@ -1044,7 +1071,19 @@ fun ZephyrWeatherApp(
                         com.example.ui.components.WhatsNewChangelogDialog(
                             language = state.language,
                             versionLabel = state.appVersionLabel,
+                            remoteReleaseNotes = state.installedVersionReleaseNotes,
                             onDismiss = { viewModel.dismissWhatsNewDialog() }
+                        )
+                    } else if (state.showUpcomingReleaseChangelogDialog && state.isNewGitHubReleaseAvailable) {
+                        com.example.ui.components.WhatsNewChangelogDialog(
+                            language = state.language,
+                            versionLabel = state.latestReleaseTag,
+                            remoteReleaseNotes = state.latestReleaseNotes,
+                            isUpcomingUpdatePreview = true,
+                            onDownloadUpdate = {
+                                viewModel.openGitHubReleaseDownload(context, directApk = true)
+                            },
+                            onDismiss = { viewModel.dismissUpcomingReleaseChangelogDialog() }
                         )
                     }
 
@@ -1073,7 +1112,7 @@ fun ZephyrWeatherApp(
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.weight(1f),
@@ -1088,13 +1127,31 @@ fun ZephyrWeatherApp(
                                         )
                                         Text(
                                             text = if (state.language == AppLanguage.GREEK) {
-                                                "🚀 Νέα ενημέρωση διαθέσιμη (${state.latestReleaseTag})! Πατήστε για άμεση λήψη APK"
+                                                "🚀 Νέα ενημέρωση (${state.latestReleaseTag})!"
                                             } else {
-                                                "🚀 New Update Available (${state.latestReleaseTag})! Tap to download latest APK"
+                                                "🚀 New Update (${state.latestReleaseTag})!"
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            color = Color.White,
+                                            maxLines = 2
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = Color.White.copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, CyanGlow.copy(alpha = 0.55f)),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .clickable { viewModel.openUpcomingReleaseChangelogDialog() }
+                                            .testTag("banner_view_changelog_button")
+                                    ) {
+                                        Text(
+                                            text = if (state.language == AppLanguage.GREEK) "ΑΛΛΑΓΕΣ" else "NOTES",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = CyanGlow,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                                         )
                                     }
                                     Surface(
@@ -1107,7 +1164,7 @@ fun ZephyrWeatherApp(
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color(0xFF6EE7B7),
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                         )
                                     }
                                 }
@@ -1230,24 +1287,24 @@ fun ZephyrBottomNavBar(
     // Luminous chromatic crystal glass outer rim
     val barOuterBorder = remember {
         BorderStroke(
-            width = 1.15.dp,
+            width = 1.25.dp,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    AmberSol.copy(alpha = 0.52f),
-                    CyanGlow.copy(alpha = 0.52f),
-                    VioletStorm.copy(alpha = 0.48f),
-                    EmeraldBreeze.copy(alpha = 0.52f)
+                    AmberSol.copy(alpha = 0.60f),
+                    CyanGlow.copy(alpha = 0.60f),
+                    VioletStorm.copy(alpha = 0.54f),
+                    EmeraldBreeze.copy(alpha = 0.60f)
                 )
             )
         )
     }
-    // Layered vertical Liquid Glass sheen + soft inner depth
+    // Layered vertical Liquid Glass sheen + crisp deep obsidian frost (zero bleed-through)
     val barGlassSheen = remember {
         Brush.verticalGradient(
             colors = listOf(
                 Color.White.copy(alpha = 0.14f),
-                Color(0xFF0D2342).copy(alpha = 0.42f),
-                Color(0xFF040D1B).copy(alpha = 0.55f)
+                Color(0xFF0B1F3B).copy(alpha = 0.72f),
+                Color(0xFF040D1B).copy(alpha = 0.86f)
             )
         )
     }
@@ -1255,9 +1312,9 @@ fun ZephyrBottomNavBar(
         Brush.horizontalGradient(
             colors = listOf(
                 Color.Transparent,
-                Color.White.copy(alpha = 0.42f),
-                CyanGlow.copy(alpha = 0.52f),
-                Color.White.copy(alpha = 0.38f),
+                Color.White.copy(alpha = 0.50f),
+                CyanGlow.copy(alpha = 0.62f),
+                Color.White.copy(alpha = 0.44f),
                 Color.Transparent
             )
         )
@@ -1266,8 +1323,8 @@ fun ZephyrBottomNavBar(
         Brush.verticalGradient(
             colors = listOf(
                 Color.Transparent,
-                Color(0xFF030B17).copy(alpha = 0.68f),
-                Color(0xFF020813).copy(alpha = 0.92f)
+                Color(0xFF030B17).copy(alpha = 0.82f),
+                Color(0xFF020813).copy(alpha = 0.96f)
             )
         )
     }
@@ -1282,9 +1339,9 @@ fun ZephyrBottomNavBar(
     ) {
         Surface(
             shape = RoundedCornerShape(32.dp),
-            color = Color(0xFF06152B).copy(alpha = 0.88f),
+            color = Color(0xFF06152B).copy(alpha = 0.95f),
             border = barOuterBorder,
-            shadowElevation = 12.dp,
+            shadowElevation = 14.dp,
             tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {

@@ -352,6 +352,12 @@ object SevereWeatherNotifier {
             return false
         }
 
+        val now = System.currentTimeMillis()
+        val prefs = runCatching {
+            context.getSharedPreferences(PREFS_ALERT_COOLDOWN, Context.MODE_PRIVATE)
+        }.getOrNull()
+        val canonicalSig = "${alert.cityName}_${alert.type.name}"
+
         if (!forceDispatch) {
             // Only send automatic notifications for genuinely important weather:
             // CRITICAL (Thunderstorms), WARNING (Heavy Downpours >= 4.5mm/h or Gale Winds >= 50km/h),
@@ -363,24 +369,12 @@ object SevereWeatherNotifier {
                 return false
             }
 
-            val now = System.currentTimeMillis()
-            val prefs = runCatching {
-                context.getSharedPreferences(PREFS_ALERT_COOLDOWN, Context.MODE_PRIVATE)
-            }.getOrNull()
             val savedSig = prefs?.getString(KEY_LAST_ALERT_SIG, null) ?: lastDispatchedSignature
             val savedTime = prefs?.getLong(KEY_LAST_ALERT_TIME, 0L) ?: lastDispatchedEpochMs
-            val canonicalSig = "${alert.cityName}_${alert.type.name}"
 
             // Never spam: enforce a strict 6-hour cooldown for the same city & alert type
             if (canonicalSig == savedSig && (now - savedTime) < AUTOMATIC_ALERT_COOLDOWN_MS) {
                 return false
-            }
-
-            lastDispatchedSignature = canonicalSig
-            lastDispatchedEpochMs = now
-            prefs?.edit {
-                putString(KEY_LAST_ALERT_SIG, canonicalSig)
-                putLong(KEY_LAST_ALERT_TIME, now)
             }
         }
 
@@ -424,7 +418,7 @@ object SevereWeatherNotifier {
             .setContentIntent(contentIntent)
             .build()
 
-        return runCatching {
+        val dispatched = runCatching {
             val notifId = if (forceDispatch) NOTIFICATION_ID_TEST else NOTIFICATION_ID_SEVERE
             val sysManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             if (sysManager != null) {
@@ -443,6 +437,16 @@ object SevereWeatherNotifier {
                 false
             }
         }.getOrDefault(false)
+
+        if (dispatched && !forceDispatch) {
+            lastDispatchedSignature = canonicalSig
+            lastDispatchedEpochMs = now
+            prefs?.edit {
+                putString(KEY_LAST_ALERT_SIG, canonicalSig)
+                putLong(KEY_LAST_ALERT_TIME, now)
+            }
+        }
+        return dispatched
     }
 
     /**
@@ -472,7 +476,6 @@ object SevereWeatherNotifier {
                 return false
             }
         }
-        prefs?.edit { putString(KEY_LAST_NOTIFIED_UPDATE_TAG, remoteVersionTag) }
 
         val isGreek = language == AppLanguage.GREEK
         val title = if (isGreek) {
@@ -492,7 +495,10 @@ object SevereWeatherNotifier {
                 ?: "Version $remoteVersionTag is now available on GitHub Releases! Tap to download and install the latest APK."
         }
 
-        val downloadIntent = Intent(Intent.ACTION_VIEW, downloadUrl.toUri()).apply {
+        val safeDownloadUrl = downloadUrl.trim().ifBlank {
+            "https://github.com/JimKapsalis/Zephyr-Weather/releases/latest"
+        }
+        val downloadIntent = Intent(Intent.ACTION_VIEW, safeDownloadUrl.toUri()).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -518,7 +524,7 @@ object SevereWeatherNotifier {
             .addAction(R.drawable.ic_widget_partly_sunny, actionLabel, downloadPendingIntent)
             .build()
 
-        return runCatching {
+        val dispatched = runCatching {
             val sysManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             if (sysManager != null) {
                 sysManager.notify(NOTIFICATION_ID_APP_UPDATE, notification)
@@ -536,6 +542,11 @@ object SevereWeatherNotifier {
                 false
             }
         }.getOrDefault(false)
+
+        if (dispatched) {
+            prefs?.edit { putString(KEY_LAST_NOTIFIED_UPDATE_TAG, remoteVersionTag) }
+        }
+        return dispatched
     }
 
     /**

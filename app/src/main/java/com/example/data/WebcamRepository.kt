@@ -40,6 +40,7 @@ sealed class TownWebcamsUiState {
         val latitude: Double,
         val longitude: Double,
         val radiusKm: Int,
+        val totalAvailable: Int,
         val cameras: List<TownWebcam>,
         val fetchedAtMs: Long
     ) : TownWebcamsUiState()
@@ -65,7 +66,8 @@ sealed class TownWebcamsUiState {
 }
 
 /**
- * Fetches real nearby live town webcams via Windy Webcams API v3.
+ * Fetches ALL real nearby live town & community webcams via Windy Webcams API v3.
+ * Supports selectable radius up to 250 km and multi-page pagination (50 per page, up to 250 cameras).
  * Automatically respects the 10-minute free-tier token expiration by caching for 7 minutes max.
  */
 class WebcamRepository(
@@ -75,6 +77,11 @@ class WebcamRepository(
     private data class CachedWebcamBatch(
         val state: TownWebcamsUiState.Ready,
         val fetchedAtMs: Long
+    )
+
+    private data class PaginatedWindyResult(
+        val totalAvailable: Int,
+        val rawDtos: List<WindyWebcamDto>
     )
 
     private val memoryCache = ConcurrentHashMap<String, CachedWebcamBatch>()
@@ -91,6 +98,7 @@ class WebcamRepository(
         latitude: Double,
         longitude: Double,
         languageCode: String = "en",
+        requestedRadiusKm: Int = DEFAULT_RADIUS_KM,
         forceRefresh: Boolean = false
     ): TownWebcamsUiState = withContext(Dispatchers.IO) {
         if (!isApiKeyConfigured()) {
@@ -101,7 +109,8 @@ class WebcamRepository(
             )
         }
 
-        val cacheKey = buildCacheKey(latitude, longitude, languageCode)
+        val clampedRadiusKm = requestedRadiusKm.coerceIn(10, MAX_RADIUS_KM)
+        val cacheKey = buildCacheKey(latitude, longitude, languageCode, clampedRadiusKm)
         if (!forceRefresh) {
             val cached = memoryCache[cacheKey]
             if (cached != null && System.currentTimeMillis() - cached.fetchedAtMs <= CACHE_TTL_MS) {
@@ -113,21 +122,31 @@ class WebcamRepository(
         val lang = if (languageCode.equals("el", ignoreCase = true)) "el" else "en"
 
         runCatching {
-            // Query local 50 km town radius first; expand to 120 km if no nearby cameras are indexed
-            var searchRadiusKm = PRIMARY_RADIUS_KM
-            var rawList = queryWindyRadius(apiKey, latitude, longitude, searchRadiusKm, lang)
-            if (rawList.isEmpty()) {
+            // Query requested radius first; automatically expand up to 250 km if no cameras exist closer
+            var searchRadiusKm = clampedRadiusKm
+            var pageResult = queryAllWindyPagesInRadius(apiKey, latitude, longitude, searchRadiusKm, lang)
+            if (pageResult.rawDtos.isEmpty() && searchRadiusKm < EXPANDED_RADIUS_KM) {
                 searchRadiusKm = EXPANDED_RADIUS_KM
-                rawList = queryWindyRadius(apiKey, latitude, longitude, searchRadiusKm, lang)
+                pageResult = queryAllWindyPagesInRadius(apiKey, latitude, longitude, searchRadiusKm, lang)
+            }
+            if (pageResult.rawDtos.isEmpty() && searchRadiusKm < MAX_RADIUS_KM) {
+                searchRadiusKm = MAX_RADIUS_KM
+                pageResult = queryAllWindyPagesInRadius(apiKey, latitude, longitude, searchRadiusKm, lang)
             }
 
-            val mapped = rawList
-                .mapNotNull { dto -> mapDtoToWebcam(dto, latitude, longitude) }
+            val dedupedById = LinkedHashMap<String, TownWebcam>(pageResult.rawDtos.size)
+            for (dto in pageResult.rawDtos) {
+                val mappedCam = mapDtoToWebcam(dto, latitude, longitude) ?: continue
+                if (!dedupedById.containsKey(mappedCam.id)) {
+                    dedupedById[mappedCam.id] = mappedCam
+                }
+            }
+
+            val mapped = dedupedById.values
                 .sortedWith(
                     compareByDescending<TownWebcam> { it.isActive }
                         .thenBy { it.distanceKm }
                 )
-                .take(10)
 
             if (mapped.isEmpty()) {
                 TownWebcamsUiState.Empty(
@@ -142,6 +161,7 @@ class WebcamRepository(
                     latitude = latitude,
                     longitude = longitude,
                     radiusKm = searchRadiusKm,
+                    totalAvailable = maxOf(pageResult.totalAvailable, mapped.size),
                     cameras = mapped,
                     fetchedAtMs = now
                 )
@@ -158,22 +178,45 @@ class WebcamRepository(
         }
     }
 
-    private suspend fun queryWindyRadius(
+    private suspend fun queryAllWindyPagesInRadius(
         apiKey: String,
         lat: Double,
         lon: Double,
         radiusKm: Int,
         lang: String
-    ): List<WindyWebcamDto> {
+    ): PaginatedWindyResult {
         val nearbyParam = String.format(Locale.US, "%.4f,%.4f,%d", lat, lon, radiusKm)
-        val response = apiService.getNearbyWebcams(
-            apiKey = apiKey,
-            nearby = nearbyParam,
-            include = "images,location,player,urls",
-            limit = 12,
-            lang = lang
+        val collected = mutableListOf<WindyWebcamDto>()
+        var offset = 0
+        var reportedTotal = 0
+
+        for (pageIndex in 0 until MAX_PAGES_PER_QUERY) {
+            val response = apiService.getNearbyWebcams(
+                apiKey = apiKey,
+                nearby = nearbyParam,
+                include = "images,location,player,urls",
+                limit = PAGE_SIZE,
+                offset = offset,
+                lang = lang
+            )
+            val batch = response.webcams ?: response.result?.webcams ?: emptyList()
+            val responseTotal = response.total ?: response.result?.total ?: batch.size
+            if (pageIndex == 0) {
+                reportedTotal = responseTotal
+            }
+            if (batch.isEmpty()) break
+            collected.addAll(batch)
+            offset += batch.size
+
+            // Stop once we have retrieved all available webcams in this radius or hit our safe memory cap
+            if (batch.size < PAGE_SIZE || collected.size >= reportedTotal || collected.size >= MAX_CAMERAS_PER_QUERY) {
+                break
+            }
+        }
+        return PaginatedWindyResult(
+            totalAvailable = maxOf(reportedTotal, collected.size),
+            rawDtos = collected
         )
-        return response.webcams ?: response.result?.webcams ?: emptyList()
     }
 
     internal fun mapDtoToWebcam(
@@ -220,19 +263,29 @@ class WebcamRepository(
     }
 
     companion object {
-        private const val PRIMARY_RADIUS_KM = 50
-        private const val EXPANDED_RADIUS_KM = 120
-        private const val CACHE_TTL_MS = 7 * 60 * 1000L
+        const val TOWN_RADIUS_KM = 25
+        const val DEFAULT_RADIUS_KM = 75
+        const val EXPANDED_RADIUS_KM = 150
+        const val MAX_RADIUS_KM = 250
+        private const val PAGE_SIZE = 50
+        private const val MAX_PAGES_PER_QUERY = 5
+        private const val MAX_CAMERAS_PER_QUERY = 250
+        private const val CACHE_TTL_MS = 60 * 1000L
 
         fun buildWindyMapUrl(latitude: Double, longitude: Double, zoom: Int = 10): String {
             val safeZoom = zoom.coerceIn(5, 14)
             return String.format(Locale.US, "https://www.windy.com/?webcams,%.4f,%.4f,%d", latitude, longitude, safeZoom)
         }
 
-        fun buildCacheKey(latitude: Double, longitude: Double, languageCode: String): String {
+        fun buildCacheKey(
+            latitude: Double,
+            longitude: Double,
+            languageCode: String,
+            radiusKm: Int = DEFAULT_RADIUS_KM
+        ): String {
             val snappedLat = (latitude * 50.0).roundToInt() / 50.0
             val snappedLon = (longitude * 50.0).roundToInt() / 50.0
-            return String.format(Locale.US, "%.2f_%.2f_%s", snappedLat, snappedLon, languageCode.lowercase(Locale.US))
+            return String.format(Locale.US, "%.2f_%.2f_%s_%d", snappedLat, snappedLon, languageCode.lowercase(Locale.US), radiusKm)
         }
 
         fun haversineDistanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

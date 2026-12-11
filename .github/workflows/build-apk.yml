@@ -82,6 +82,19 @@ jobs:
             echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
           fi
 
+      - name: Inject Optional API Secrets (.env)
+        env:
+          WINDY_WEBCAMS_API_KEY: ${{ secrets.WINDY_WEBCAMS_API_KEY }}
+          OPENWEATHERMAP_API_KEY: ${{ secrets.OPENWEATHERMAP_API_KEY }}
+        run: |
+          : > .env
+          if [[ -n "$WINDY_WEBCAMS_API_KEY" ]]; then
+            echo "WINDY_WEBCAMS_API_KEY=${WINDY_WEBCAMS_API_KEY}" >> .env
+          fi
+          if [[ -n "$OPENWEATHERMAP_API_KEY" ]]; then
+            echo "OPENWEATHERMAP_API_KEY=${OPENWEATHERMAP_API_KEY}" >> .env
+          fi
+
       - name: Build Minified ARM-Only Release APK (${{ steps.version.outputs.tag_name }} • Build ${{ steps.version.outputs.version_code }})
         run: gradle :app:assembleRelease
 

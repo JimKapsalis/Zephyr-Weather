@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.example.network.NetworkModule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.CacheControl
 import okhttp3.Request
 
 /**
@@ -20,11 +21,11 @@ object WebcamImageLoader {
         val fetchedAtMs: Long
     )
 
-    // Windy free-tier snapshot tokens expire after 10 minutes; refresh after 7 minutes
-    private const val SNAPSHOT_TTL_MS = 7 * 60 * 1000L
-    private const val MAX_DECODED_WIDTH_PX = 960
+    // Auto-refresh live cameras every 60 seconds; expire cached frame just before next tick
+    private const val SNAPSHOT_TTL_MS = 55 * 1000L
+    private const val MAX_DECODED_WIDTH_PX = 800
 
-    private val cache = object : LruCache<String, CachedSnapshot>(14) {}
+    private val cache = object : LruCache<String, CachedSnapshot>(48) {}
 
     fun clearCache() {
         cache.evictAll()
@@ -50,10 +51,13 @@ object WebcamImageLoader {
             getCached(url)?.let { return@withContext it }
         }
         runCatching {
-            val request = Request.Builder()
+            val requestBuilder = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.4.8")
-                .build()
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.0")
+            if (forceRefresh) {
+                requestBuilder.cacheControl(CacheControl.FORCE_NETWORK)
+            }
+            val request = requestBuilder.build()
             NetworkModule.sharedOkHttpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
                 val bytes = response.body?.bytes() ?: return@use null

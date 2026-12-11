@@ -132,7 +132,16 @@ data class WeatherUiState(
     val backgroundUpdateCheckEnabled: Boolean = true,
     val lastBackgroundUpdateCheckEpochMs: Long = 0L,
     val showWhatsNewDialog: Boolean = false,
-    val townWebcamsState: com.example.data.TownWebcamsUiState = com.example.data.TownWebcamsUiState.Idle
+    val showUpcomingReleaseChangelogDialog: Boolean = false,
+    val installedVersionReleaseNotes: String? = null,
+    val townWebcamsState: com.example.data.TownWebcamsUiState = com.example.data.TownWebcamsUiState.Idle,
+    val cameraSearchRadiusKm: Int = com.example.data.WebcamRepository.DEFAULT_RADIUS_KM,
+    val cameraExploreCityName: String? = null,
+    val cameraExploreLat: Double? = null,
+    val cameraExploreLon: Double? = null,
+    val cameraSearchQuery: String = "",
+    val cameraSearchResults: List<SavedCityEntity> = emptyList(),
+    val isSearchingCameraPlaces: Boolean = false
 )
 
 class WeatherViewModel(
@@ -164,6 +173,7 @@ class WeatherViewModel(
     private var initialSeedJob: Job? = null
     private var deferredInitJob: Job? = null
     private var searchJob: Job? = null
+    private var cameraSearchJob: Job? = null
     private var autoRefreshJob: Job? = null
     private var gpsLocateJob: Job? = null
     private var activeWeatherLoadJob: Job? = null
@@ -199,20 +209,16 @@ class WeatherViewModel(
                 val loadedBgUpdateEnabled = preferences?.loadBackgroundUpdateCheckEnabled() ?: true
                 val loadedLastBgUpdateMs = preferences?.loadLastBackgroundUpdateCheckEpochMs() ?: 0L
                 val cachedUpdate = preferences?.loadCachedGitHubUpdateInfo()
-                val cachedHasNewer = cachedUpdate != null &&
-                    isRemoteVersionNewer(cachedUpdate.versionTag, CURRENT_APP_VERSION_TAG)
-                val cachedTag = if (cachedHasNewer) cachedUpdate!!.versionTag else CURRENT_APP_VERSION_TAG
-                val cachedDownloadUrl = if (cachedHasNewer) {
-                    cachedUpdate!!.downloadUrl
-                } else {
-                    "https://github.com/$loadedRepoSlug/releases/latest/download/$CURRENT_APK_FILENAME"
+                val newerUpdate = cachedUpdate?.takeIf {
+                    isRemoteVersionNewer(it.versionTag, CURRENT_APP_VERSION_TAG)
                 }
-                val cachedPageUrl = if (cachedHasNewer && cachedUpdate!!.pageUrl.isNotBlank()) {
-                    cachedUpdate.pageUrl
-                } else {
-                    "https://github.com/$loadedRepoSlug/releases/latest"
-                }
-                val cachedNotes = if (cachedHasNewer) cachedUpdate?.releaseNotes else null
+                val cachedHasNewer = newerUpdate != null
+                val cachedTag = newerUpdate?.versionTag ?: CURRENT_APP_VERSION_TAG
+                val cachedDownloadUrl = newerUpdate?.downloadUrl
+                    ?: "https://github.com/$loadedRepoSlug/releases/latest/download/$CURRENT_APK_FILENAME"
+                val cachedPageUrl = newerUpdate?.pageUrl?.takeIf { it.isNotBlank() }
+                    ?: "https://github.com/$loadedRepoSlug/releases/latest"
+                val cachedNotes = newerUpdate?.releaseNotes
                 val cachedDownloads = cachedUpdate?.totalDownloads?.takeIf { it > 0 } ?: 4991
                 val cachedStatus = if (cachedHasNewer) {
                     if (loadedLanguage == AppLanguage.GREEK) {
@@ -223,10 +229,20 @@ class WeatherViewModel(
                 } else null
 
                 val initialCities = repository.ensureDefaultCitiesSeeded(preferences)
+                val lastSeenBuild = preferences?.loadLastSeenAppVersionCode() ?: 0
+                val shouldShowWhatsNewForThisBuild = preferences != null && lastSeenBuild < CURRENT_APP_BUILD_NUMBER
+                if (shouldShowWhatsNewForThisBuild) {
+                    // Mark this version as seen immediately so it shows strictly once per update
+                    // and never re-appears on future daily app opens (even if dismissed via Home/Recents)
+                    preferences?.saveLastSeenAppVersionCode(CURRENT_APP_BUILD_NUMBER)
+                }
+                val matchingInstalledNotes = cachedUpdate
+                    ?.takeIf { it.versionTag.equals(CURRENT_APP_VERSION_TAG, ignoreCase = true) }
+                    ?.releaseNotes
+                    ?.takeIf { it.isNotBlank() }
                 if (initialCities.isNotEmpty()) {
                     preferences?.markInitialGpsSetupCompleted()
-                    val lastSeenBuild = preferences?.loadLastSeenAppVersionCode() ?: CURRENT_APP_BUILD_NUMBER
-                    val shouldShowWhatsNew = preferences != null && lastSeenBuild < CURRENT_APP_BUILD_NUMBER
+                    val shouldShowWhatsNew = shouldShowWhatsNewForThisBuild
                     val preferredId = preferences?.loadSelectedCityId() ?: -1L
                     val primaryCity = initialCities.find { it.id == preferredId }
                         ?: initialCities.first()
@@ -272,6 +288,7 @@ class WeatherViewModel(
                             backgroundUpdateCheckEnabled = loadedBgUpdateEnabled,
                             lastBackgroundUpdateCheckEpochMs = loadedLastBgUpdateMs,
                             showWhatsNewDialog = shouldShowWhatsNew,
+                            installedVersionReleaseNotes = matchingInstalledNotes,
                             activeSevereAlert = initialAlerts.firstOrNull() ?: it.activeSevereAlert,
                             activeSevereAlerts = if (initialAlerts.isNotEmpty()) initialAlerts else it.activeSevereAlerts,
                             isInitialDbLoaded = true,
@@ -293,8 +310,7 @@ class WeatherViewModel(
                     }
                 } else {
                     preferences?.saveSelectedCityId(-1L)
-                    // Brand-new install: record current build so they complete 2-step setup cleanly and see What's New on their next update
-                    preferences?.saveLastSeenAppVersionCode(CURRENT_APP_BUILD_NUMBER)
+                    // Queue What's New so brand-new/reinstalled users also see this version's changelog right after finishing setup
                     _uiState.update {
                         it.copy(
                             savedCities = emptyList(),
@@ -317,7 +333,8 @@ class WeatherViewModel(
                             totalApkDownloads = cachedDownloads,
                             backgroundUpdateCheckEnabled = loadedBgUpdateEnabled,
                             lastBackgroundUpdateCheckEpochMs = loadedLastBgUpdateMs,
-                            showWhatsNewDialog = false,
+                            showWhatsNewDialog = shouldShowWhatsNewForThisBuild,
+                            installedVersionReleaseNotes = matchingInstalledNotes,
                             isInitialDbLoaded = true
                         )
                     }
@@ -821,16 +838,30 @@ class WeatherViewModel(
 
     fun selectTab(tab: WeatherNavTab) {
         _uiState.update { it.copy(activeTab = tab) }
-        if (tab == WeatherNavTab.CAMERAS && _uiState.value.townWebcamsState is com.example.data.TownWebcamsUiState.Idle) {
-            val activeCity = _uiState.value.savedCities.find { it.id == _uiState.value.selectedCityId }
-                ?: _uiState.value.savedCities.firstOrNull()
-            if (activeCity != null) {
-                loadWebcamsForCity(
-                    cityName = activeCity.name,
-                    latitude = activeCity.latitude,
-                    longitude = activeCity.longitude,
-                    forceRefresh = false
-                )
+        if (tab == WeatherNavTab.CAMERAS) {
+            val state = _uiState.value
+            val camState = state.townWebcamsState
+            val isStaleReady = camState is com.example.data.TownWebcamsUiState.Ready &&
+                (System.currentTimeMillis() - camState.fetchedAtMs) >= 60_000L
+            val needsLoad = camState is com.example.data.TownWebcamsUiState.Idle ||
+                camState is com.example.data.TownWebcamsUiState.Error ||
+                isStaleReady
+            if (needsLoad) {
+                val activeCity = state.savedCities.find { it.id == state.selectedCityId }
+                    ?: state.savedCities.firstOrNull()
+                val targetName = state.cameraExploreCityName ?: state.primaryBundle?.cityName ?: activeCity?.name
+                val targetLat = state.cameraExploreLat ?: state.primaryBundle?.latitude ?: activeCity?.latitude
+                val targetLon = state.cameraExploreLon ?: state.primaryBundle?.longitude ?: activeCity?.longitude
+                if (targetName != null && targetLat != null && targetLon != null) {
+                    loadWebcamsForCity(
+                        cityName = targetName,
+                        latitude = targetLat,
+                        longitude = targetLon,
+                        requestedRadiusKm = state.cameraSearchRadiusKm,
+                        forceRefresh = isStaleReady,
+                        silentRefresh = isStaleReady
+                    )
+                }
             }
         }
     }
@@ -842,6 +873,10 @@ class WeatherViewModel(
                 val cached = prefs.loadCachedGitHubUpdateInfo() ?: return@launch
                 val lastChecked = maxOf(cached.checkedAtEpochMs, prefs.loadLastBackgroundUpdateCheckEpochMs())
                 val hasNewer = isRemoteVersionNewer(cached.versionTag, CURRENT_APP_VERSION_TAG)
+                val matchingCurrentNotes = cached
+                    .takeIf { it.versionTag.equals(CURRENT_APP_VERSION_TAG, ignoreCase = true) }
+                    ?.releaseNotes
+                    ?.takeIf { it.isNotBlank() }
                 val currentLang = _uiState.value.language
                 _uiState.update { state ->
                     val statusMsg = if (hasNewer) {
@@ -856,6 +891,7 @@ class WeatherViewModel(
                         latestReleaseDownloadUrl = if (hasNewer) cached.downloadUrl else state.latestReleaseDownloadUrl,
                         latestReleasePageUrl = if (hasNewer && cached.pageUrl.isNotBlank()) cached.pageUrl else state.latestReleasePageUrl,
                         latestReleaseNotes = if (hasNewer) (cached.releaseNotes ?: state.latestReleaseNotes) else state.latestReleaseNotes,
+                        installedVersionReleaseNotes = matchingCurrentNotes ?: state.installedVersionReleaseNotes,
                         isNewGitHubReleaseAvailable = hasNewer || state.isNewGitHubReleaseAvailable,
                         totalApkDownloads = maxOf(state.totalApkDownloads, cached.totalDownloads),
                         lastBackgroundUpdateCheckEpochMs = maxOf(state.lastBackgroundUpdateCheckEpochMs, lastChecked),
@@ -960,7 +996,12 @@ class WeatherViewModel(
                     isLocatingGps = false,
                     activeTab = if (switchToForecastTab) WeatherNavTab.FORECAST else it.activeTab,
                     isRefreshing = false,
-                    dismissedAlertIds = emptySet()
+                    dismissedAlertIds = emptySet(),
+                    cameraExploreCityName = null,
+                    cameraExploreLat = null,
+                    cameraExploreLon = null,
+                    cameraSearchQuery = "",
+                    cameraSearchResults = emptyList()
                 )
             }
             val nowMs = System.currentTimeMillis()
@@ -968,6 +1009,15 @@ class WeatherViewModel(
                 diskBundle.isLiveNetwork &&
                 !hasActiveBundleDayRolledOver(diskBundle) &&
                 (nowMs - diskBundle.fetchedAtEpochMs) < 30_000L
+            if (isDiskVeryRecent || _uiState.value.activeTab == WeatherNavTab.CAMERAS) {
+                loadWebcamsForCity(
+                    cityName = city.name,
+                    latitude = city.latitude,
+                    longitude = city.longitude,
+                    requestedRadiusKm = _uiState.value.cameraSearchRadiusKm,
+                    forceRefresh = false
+                )
+            }
             if (!isDiskVeryRecent) {
                 delay(150L)
                 loadWeatherForCity(city, forceRefresh = true)
@@ -1050,13 +1100,15 @@ class WeatherViewModel(
             )
         }
 
-        // Load nearby live town webcams asynchronously for the active city
-        loadWebcamsForCity(
-            cityName = bundle.cityName,
-            latitude = bundle.latitude,
-            longitude = bundle.longitude,
-            forceRefresh = showRefreshConfirmation
-        )
+        // Load nearby live town webcams asynchronously for the active city unless user is exploring another town
+        if (_uiState.value.cameraExploreCityName == null) {
+            loadWebcamsForCity(
+                cityName = bundle.cityName,
+                latitude = bundle.latitude,
+                longitude = bundle.longitude,
+                forceRefresh = showRefreshConfirmation
+            )
+        }
 
         if (appContext != null) {
             val widgetSig = "${bundle.cityId}_${bundle.current.tempC.roundToInt()}_${bundle.current.weatherCode}_${bundle.current.isDay}_${currentState.units.useFahrenheit}_${currentState.language.code}_${primaryAlert?.id}"
@@ -1693,7 +1745,7 @@ class WeatherViewModel(
                     remotePageUrl = resolvedInfo.pageUrl
                     remoteNotes = resolvedInfo.releaseNotes
                     resolvedTotalDownloads = resolvedInfo.totalDownloads
-                    hasNewerRelease = isRemoteVersionNewer(remoteTag!!, CURRENT_APP_VERSION_TAG)
+                    hasNewerRelease = isRemoteVersionNewer(resolvedInfo.versionTag, CURRENT_APP_VERSION_TAG)
                     val checkedAt = System.currentTimeMillis()
                     preferences?.saveLastGitHubSyncEpochMs(checkedAt)
                     preferences?.saveCachedGitHubUpdateInfo(
@@ -1732,10 +1784,11 @@ class WeatherViewModel(
             }
 
             val currentLang = _uiState.value.language
-            val isRemoteSameOrNewer = remoteTag != null && (
-                hasNewerRelease || remoteTag.equals(CURRENT_APP_VERSION_TAG, ignoreCase = true)
+            val fetchedRemoteTag = remoteTag
+            val isRemoteSameOrNewer = fetchedRemoteTag != null && (
+                hasNewerRelease || fetchedRemoteTag.equals(CURRENT_APP_VERSION_TAG, ignoreCase = true)
             )
-            val resolvedTag = if (isRemoteSameOrNewer) remoteTag!! else CURRENT_APP_VERSION_TAG
+            val resolvedTag = if (isRemoteSameOrNewer && fetchedRemoteTag != null) fetchedRemoteTag else CURRENT_APP_VERSION_TAG
             val doneStatus = if (hasNewerRelease) {
                 if (currentLang == AppLanguage.GREEK) {
                     "🚀 Νέα έκδοση διαθέσιμη στο GitHub Releases: $resolvedTag ($resolvedTotalDownloads λήψεις)! Πατήστε «Λήψη Τελευταίου APK»."
@@ -1807,12 +1860,25 @@ class WeatherViewModel(
     }
 
     fun openWhatsNewDialog() {
-        _uiState.update { it.copy(showWhatsNewDialog = true) }
+        _uiState.update {
+            it.copy(
+                showWhatsNewDialog = true,
+                showUpcomingReleaseChangelogDialog = false
+            )
+        }
     }
 
     fun dismissWhatsNewDialog() {
         preferences?.saveLastSeenAppVersionCode(CURRENT_APP_BUILD_NUMBER)
         _uiState.update { it.copy(showWhatsNewDialog = false) }
+    }
+
+    fun openUpcomingReleaseChangelogDialog() {
+        _uiState.update { it.copy(showUpcomingReleaseChangelogDialog = true) }
+    }
+
+    fun dismissUpcomingReleaseChangelogDialog() {
+        _uiState.update { it.copy(showUpcomingReleaseChangelogDialog = false) }
     }
 
     fun togglePinCity(city: SavedCityEntity) {
@@ -2566,13 +2632,84 @@ class WeatherViewModel(
         loadWeatherForCity(gpsCity, forceRefresh = true, showRefreshConfirmation = false)
     }
 
-    fun refreshTownWebcams() {
-        val bundle = _uiState.value.primaryBundle ?: return
+    fun refreshTownWebcams(silent: Boolean = false) {
+        val state = _uiState.value
+        val activeCity = state.savedCities.find { it.id == state.selectedCityId }
+            ?: state.savedCities.firstOrNull()
+        val targetName = state.cameraExploreCityName ?: state.primaryBundle?.cityName ?: activeCity?.name ?: return
+        val targetLat = state.cameraExploreLat ?: state.primaryBundle?.latitude ?: activeCity?.latitude ?: return
+        val targetLon = state.cameraExploreLon ?: state.primaryBundle?.longitude ?: activeCity?.longitude ?: return
         loadWebcamsForCity(
-            cityName = bundle.cityName,
-            latitude = bundle.latitude,
-            longitude = bundle.longitude,
-            forceRefresh = true
+            cityName = targetName,
+            latitude = targetLat,
+            longitude = targetLon,
+            requestedRadiusKm = state.cameraSearchRadiusKm,
+            forceRefresh = true,
+            silentRefresh = silent
+        )
+    }
+
+    fun selectCameraSearchRadius(radiusKm: Int) {
+        val clamped = radiusKm.coerceIn(
+            com.example.data.WebcamRepository.TOWN_RADIUS_KM,
+            com.example.data.WebcamRepository.MAX_RADIUS_KM
+        )
+        _uiState.update { it.copy(cameraSearchRadiusKm = clamped) }
+        val state = _uiState.value
+        val targetName = state.cameraExploreCityName
+            ?: state.primaryBundle?.cityName
+            ?: state.savedCities.find { it.id == state.selectedCityId }?.name
+            ?: return
+        val targetLat = state.cameraExploreLat
+            ?: state.primaryBundle?.latitude
+            ?: state.savedCities.find { it.id == state.selectedCityId }?.latitude
+            ?: return
+        val targetLon = state.cameraExploreLon
+            ?: state.primaryBundle?.longitude
+            ?: state.savedCities.find { it.id == state.selectedCityId }?.longitude
+            ?: return
+        loadWebcamsForCity(
+            cityName = targetName,
+            latitude = targetLat,
+            longitude = targetLon,
+            requestedRadiusKm = clamped,
+            forceRefresh = false
+        )
+    }
+
+    fun updateCameraSearchQuery(query: String) {
+        _uiState.update { it.copy(cameraSearchQuery = query) }
+        cameraSearchJob?.cancel()
+        if (query.trim().length < 2) {
+            _uiState.update { it.copy(cameraSearchResults = emptyList(), isSearchingCameraPlaces = false) }
+            return
+        }
+        cameraSearchJob = viewModelScope.launch {
+            _uiState.update { it.copy(isSearchingCameraPlaces = true) }
+            delay(250L)
+            val results = runCatching { repository.searchGlobalCities(query) }.getOrDefault(emptyList())
+            _uiState.update { it.copy(cameraSearchResults = results, isSearchingCameraPlaces = false) }
+        }
+    }
+
+    fun selectCameraExploreLocation(cityName: String, latitude: Double, longitude: Double) {
+        val cleanName = WeatherRepository.sanitizeCityDisplayName(cityName).ifBlank { cityName }
+        _uiState.update {
+            it.copy(
+                cameraExploreCityName = cleanName,
+                cameraExploreLat = latitude,
+                cameraExploreLon = longitude,
+                cameraSearchQuery = "",
+                cameraSearchResults = emptyList(),
+                isSearchingCameraPlaces = false
+            )
+        }
+        loadWebcamsForCity(
+            cityName = cleanName,
+            latitude = latitude,
+            longitude = longitude,
+            requestedRadiusKm = _uiState.value.cameraSearchRadiusKm,
+            forceRefresh = false
         )
     }
 
@@ -2580,7 +2717,9 @@ class WeatherViewModel(
         cityName: String,
         latitude: Double,
         longitude: Double,
-        forceRefresh: Boolean = false
+        requestedRadiusKm: Int = _uiState.value.cameraSearchRadiusKm,
+        forceRefresh: Boolean = false,
+        silentRefresh: Boolean = false
     ) {
         val langCode = _uiState.value.language.code
         webcamLoadJob?.cancel()
@@ -2597,7 +2736,8 @@ class WeatherViewModel(
                 }
                 return@launch
             }
-            if (forceRefresh || _uiState.value.townWebcamsState !is com.example.data.TownWebcamsUiState.Ready) {
+            val keepExistingReady = silentRefresh && _uiState.value.townWebcamsState is com.example.data.TownWebcamsUiState.Ready
+            if (!keepExistingReady) {
                 _uiState.update {
                     it.copy(townWebcamsState = com.example.data.TownWebcamsUiState.Loading(cityName))
                 }
@@ -2607,11 +2747,15 @@ class WeatherViewModel(
                 latitude = latitude,
                 longitude = longitude,
                 languageCode = langCode,
+                requestedRadiusKm = requestedRadiusKm,
                 forceRefresh = forceRefresh
             )
             _uiState.update { state ->
-                val activeCityName = state.primaryBundle?.cityName
-                if (activeCityName != null && !activeCityName.equals(cityName, ignoreCase = true)) {
+                val expectedTargetName = state.cameraExploreCityName ?: state.primaryBundle?.cityName
+                if (expectedTargetName != null && !expectedTargetName.equals(cityName, ignoreCase = true)) {
+                    state
+                } else if (keepExistingReady && result !is com.example.data.TownWebcamsUiState.Ready) {
+                    // During silent 1-minute auto-refreshes, keep existing cameras visible if a transient network glitch occurs
                     state
                 } else {
                     state.copy(townWebcamsState = result)
@@ -2622,10 +2766,14 @@ class WeatherViewModel(
 
     companion object {
         const val FEEDBACK_RECIPIENT_EMAIL = ""
-        const val CURRENT_APP_VERSION_TAG = "v1.5.0"
-        const val CURRENT_APP_BUILD_NUMBER = 24
-        const val CURRENT_APP_VERSION_LABEL = "v1.5.0 (Build 24)"
-        const val CURRENT_APK_FILENAME = "ZephyrWeather.1.5.0.apk"
+        val CURRENT_APP_VERSION_TAG: String
+            get() = "v${com.example.BuildConfig.VERSION_NAME}"
+        val CURRENT_APP_BUILD_NUMBER: Int
+            get() = com.example.BuildConfig.VERSION_CODE
+        val CURRENT_APP_VERSION_LABEL: String
+            get() = "v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE})"
+        val CURRENT_APK_FILENAME: String
+            get() = "ZephyrWeather.${com.example.BuildConfig.VERSION_NAME}.apk"
         private const val GITHUB_SYNC_THROTTLE_MS = 12L * 60L * 60L * 1000L
         private const val RESUME_REFRESH_MIN_GAP_MS = 3L * 60L * 1000L
         private const val OTHER_CITIES_REFRESH_THROTTLE_MS = 15L * 60L * 1000L

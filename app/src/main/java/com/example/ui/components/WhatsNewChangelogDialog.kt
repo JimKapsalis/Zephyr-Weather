@@ -49,7 +49,7 @@ import com.example.ui.theme.AmberSol
 import com.example.ui.theme.WeatherIcons
 
 @Immutable
-private data class ChangelogHighlight(
+internal data class ChangelogHighlight(
     val icon: ImageVector,
     val accent: Color,
     val titleEn: String,
@@ -59,25 +59,29 @@ private data class ChangelogHighlight(
 )
 
 /**
- * Liquid Glass "What's New" Changelog dialog automatically presented once whenever an existing
- * user updates Zephyr Weather to a newer version, and also accessible anytime from Settings.
+ * Liquid Glass "What's New" Changelog dialog automatically presented once whenever ANY user
+ * updates Zephyr Weather to a newer version/build, also accessible anytime from Settings,
+ * and reusable to preview incoming GitHub Release changelogs before downloading an update.
  */
 @Composable
 fun WhatsNewChangelogDialog(
     language: AppLanguage,
     versionLabel: String = WeatherViewModel.CURRENT_APP_VERSION_LABEL,
+    remoteReleaseNotes: String? = null,
+    isUpcomingUpdatePreview: Boolean = false,
+    onDownloadUpdate: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val isGreek = language == AppLanguage.GREEK
-    val highlights = remember {
+    val defaultHighlights = remember {
         listOf(
             ChangelogHighlight(
                 icon = WeatherIcons.Videocam,
                 accent = CyanGlow,
                 titleEn = "Dedicated Live Cameras Tab & 5-Tab Glass Dock",
                 titleEl = "Νέα Καρτέλα Ζωντανών Καμερών & Glass Dock",
-                bodyEn = "Explore live interactive sky cameras around any town in the new Cameras tab (Town/Region/Country zoom & fullscreen) inside a redesigned Liquid Glass navigation bar.",
-                bodyEl = "Εξερευνήστε ζωντανές κάμερες ουρανού σε κάθε πόλη από τη νέα καρτέλα Κάμερες (ζουμ Πόλη/Περιοχή/Χώρα & πλήρης οθόνη) με ανανεωμένη Liquid Glass μπάρα πλοήγησης."
+                bodyEn = "Browse ALL available live cameras for Athens, Piraeus, Larissa & every town worldwide (25/75/250 km + community filters) inside the redesigned 5-tab Liquid Glass dock.",
+                bodyEl = "Δείτε ΟΛΕΣ τις διαθέσιμες ζωντανές κάμερες για Αθήνα, Πειραιά, Λάρισα & κάθε πόλη παγκοσμίως (25/75/250 km & φίλτρα δήμων) στη νέα Liquid Glass μπάρα."
             ),
             ChangelogHighlight(
                 icon = WeatherIcons.Refresh,
@@ -98,12 +102,23 @@ fun WhatsNewChangelogDialog(
             ChangelogHighlight(
                 icon = WeatherIcons.AutoAwesome,
                 accent = CyanZephyr,
-                titleEn = "Guided 2-Step Setup & What's New",
-                titleEl = "Οδηγός 2 Βημάτων & Ιστορικό Αλλαγών",
-                bodyEn = "Fresh welcome card introducing Zephyr Weather & creator Jim Kapsalis, plus automatic What's New notes after every update.",
-                bodyEl = "Ανανεωμένη αρχική παρουσίαση του Zephyr Weather & του δημιουργού Jim Kapsalis, και αυτόματη προβολή αλλαγών μετά από κάθε ενημέρωση."
+                titleEn = "Guided 2-Step Setup & Auto Changelog",
+                titleEl = "Οδηγός 2 Βημάτων & Αυτόματο Ιστορικό Αλλαγών",
+                bodyEn = "Fresh welcome card introducing Zephyr Weather & creator Jim Kapsalis, plus automatic What's New notes every time you update.",
+                bodyEl = "Ανανεωμένη αρχική παρουσίαση του Zephyr Weather & του δημιουργού Jim Kapsalis, και αυτόματη προβολή αλλαγών σε κάθε ενημέρωση."
             )
         )
+    }
+
+    val parsedRemoteHighlights = remember(remoteReleaseNotes) {
+        parseMarkdownReleaseHighlights(remoteReleaseNotes)
+    }
+    val highlights = remember(parsedRemoteHighlights, defaultHighlights, isUpcomingUpdatePreview) {
+        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.0"))) {
+            parsedRemoteHighlights
+        } else {
+            defaultHighlights
+        }
     }
 
     Dialog(
@@ -174,7 +189,12 @@ fun WhatsNewChangelogDialog(
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = if (isGreek) "ΝΕΑ ΕΚΔΟΣΗ • $versionLabel" else "UPDATED • $versionLabel",
+                                    text = when {
+                                        isUpcomingUpdatePreview && isGreek -> "ΔΙΑΘΕΣΙΜΗ ΕΝΗΜΕΡΩΣΗ • $versionLabel"
+                                        isUpcomingUpdatePreview -> "UPDATE READY • $versionLabel"
+                                        isGreek -> "ΝΕΑ ΕΚΔΟΣΗ • $versionLabel"
+                                        else -> "UPDATED • $versionLabel"
+                                    },
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = EmeraldBreeze
@@ -207,10 +227,15 @@ fun WhatsNewChangelogDialog(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (isGreek) {
-                            "Ευχαριστούμε για την ενημέρωση! Δείτε τι καινούργιο φέρνει η έκδοση $versionLabel:"
-                        } else {
-                            "Thanks for updating! Here is everything new in $versionLabel:"
+                        text = when {
+                            isUpcomingUpdatePreview && isGreek ->
+                                "Δείτε τις αλλαγές που φέρνει η νέα έκδοση $versionLabel πριν την ενημέρωση:"
+                            isUpcomingUpdatePreview ->
+                                "Preview everything included in the new $versionLabel release before updating:"
+                            isGreek ->
+                                "Ευχαριστούμε για την ενημέρωση! Δείτε τι καινούργιο φέρνει η έκδοση $versionLabel:"
+                            else ->
+                                "Thanks for updating! Here is everything new in $versionLabel:"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.78f)
@@ -276,32 +301,103 @@ fun WhatsNewChangelogDialog(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    Button(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(22.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = EmeraldBreeze,
-                            contentColor = Color(0xFF04141F)
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .testTag("whats_new_dismiss_button")
-                    ) {
-                        Text(
-                            text = if (isGreek) "Συνέχεια στην Πρόγνωση" else "Continue to Forecast",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = WeatherIcons.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    if (isUpcomingUpdatePreview && onDownloadUpdate != null) {
+                        Button(
+                            onClick = {
+                                onDismiss()
+                                onDownloadUpdate()
+                            },
+                            shape = RoundedCornerShape(22.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = EmeraldBreeze,
+                                contentColor = Color(0xFF04141F)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("whats_new_download_update_button")
+                        ) {
+                            Text(
+                                text = if (isGreek) "Λήψη Ενημέρωσης ($versionLabel)" else "Download Update ($versionLabel)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = WeatherIcons.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(22.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = EmeraldBreeze,
+                                contentColor = Color(0xFF04141F)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("whats_new_dismiss_button")
+                        ) {
+                            Text(
+                                text = if (isGreek) "Συνέχεια στην Πρόγνωση" else "Continue to Forecast",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = WeatherIcons.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
         }
     }
 }
+
+internal fun parseMarkdownReleaseHighlights(markdown: String?): List<ChangelogHighlight> {
+    if (markdown.isNullOrBlank()) return emptyList()
+    val accents = listOf(CyanGlow, EmeraldBreeze, AmberSol, CyanZephyr)
+    val icons = listOf(WeatherIcons.AutoAwesome, WeatherIcons.Refresh, WeatherIcons.WbSunny, WeatherIcons.Videocam)
+    val result = mutableListOf<ChangelogHighlight>()
+    markdown.lineSequence()
+        .map { it.trim() }
+        .filter { line ->
+            line.startsWith("- ") || line.startsWith("• ") || line.startsWith("* ")
+        }
+        .forEach { rawBullet ->
+            val cleaned = rawBullet
+                .removePrefix("- ")
+                .removePrefix("• ")
+                .removePrefix("* ")
+                .replace("**", "")
+                .replace("`", "")
+                .trim()
+            if (cleaned.length < 8) return@forEach
+            val colonIdx = cleaned.indexOf(':')
+            val (title, body) = if (colonIdx in 3..64) {
+                cleaned.substring(0, colonIdx).trim() to cleaned.substring(colonIdx + 1).trim()
+            } else {
+                cleaned.take(44) to cleaned
+            }
+            if (body.isNotBlank()) {
+                val idx = result.size
+                result += ChangelogHighlight(
+                    icon = icons[idx % icons.size],
+                    accent = accents[idx % accents.size],
+                    titleEn = title,
+                    titleEl = title,
+                    bodyEn = body,
+                    bodyEl = body
+                )
+            }
+        }
+    return result.take(6)
+}
+

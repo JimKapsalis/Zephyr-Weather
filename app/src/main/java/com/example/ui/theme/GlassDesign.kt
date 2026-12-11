@@ -341,12 +341,15 @@ fun ZephyrTrendSparkline(
     }
 }
 
+private val ZephyrEmphasizedDecelerateEasing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+
 /**
  * Hardware-accelerated, zero-recomposition entrance reveal that smoothly fades and glides cards
- * in from invisible (`alpha = 0f`) into sharp focus strictly inside the GPU `graphicsLayer` draw pass.
+ * in with a flagship Emphasized Decelerate curve strictly inside the GPU `graphicsLayer` draw pass.
  *
- * Once an item's [revealKey] finishes appearing, it is recorded in [revealedKeys] so scrolling
- * back up or returning to the app never causes re-blinking or extra animations.
+ * Alpha leads slightly ahead of the subtle vertical glide & scale settle for crisp 120Hz responsiveness,
+ * and once an item's [revealKey] begins settling, it is recorded in [revealedKeys] so fast scrolling
+ * back and forth never causes re-blinking or stuck invisible cards.
  */
 @Composable
 fun Modifier.zephyrSmoothReveal(
@@ -354,38 +357,58 @@ fun Modifier.zephyrSmoothReveal(
     revealedKeys: MutableSet<Any>? = null,
     delayMillis: Int = 0,
     durationMillis: Int = 260,
-    slideDistanceDp: Dp = 16.dp
+    slideDistanceDp: Dp = 12.dp
 ): Modifier {
-    val alreadyRevealed = remember(revealKey, revealedKeys) {
-        revealedKeys?.contains(revealKey) == true
+    val pausedState = com.example.ui.components.LocalWeatherAnimationsPaused.current
+    val skipReveal = remember(revealKey, revealedKeys) {
+        val isAlreadyDone = revealedKeys?.contains(revealKey) == true
+        if (isAlreadyDone) {
+            true
+        } else {
+            val isCurrentlyScrolling = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+                pausedState.value
+            }
+            if (isCurrentlyScrolling) {
+                revealedKeys?.add(revealKey)
+                true
+            } else {
+                false
+            }
+        }
     }
-    if (alreadyRevealed) return this
+    if (skipReveal) return this
 
     val progress = remember(revealKey) { Animatable(0f) }
     val slidePx = with(LocalDensity.current) { slideDistanceDp.toPx() }
 
     LaunchedEffect(revealKey) {
-        if (delayMillis > 0) {
-            delay(delayMillis.toLong())
-        }
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(
-                durationMillis = durationMillis,
-                easing = FastOutSlowInEasing
+        try {
+            if (delayMillis > 0) {
+                delay(delayMillis.coerceAtMost(90).toLong())
+            }
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = durationMillis.coerceIn(160, 280),
+                    easing = ZephyrEmphasizedDecelerateEasing
+                )
             )
-        )
-        revealedKeys?.add(revealKey)
+        } finally {
+            revealedKeys?.add(revealKey)
+        }
     }
 
     return this.graphicsLayer {
         val p = progress.value
-        alpha = p
-        translationY = (1f - p) * slidePx
-        val scale = 0.975f + 0.025f * p
-        scaleX = scale
-        scaleY = scale
+        if (p < 0.999f) {
+            alpha = (p / 0.72f).coerceIn(0f, 1f)
+            translationY = (1f - p) * slidePx
+            val scale = 0.988f + 0.012f * p
+            scaleX = scale
+            scaleY = scale
+        }
     }
 }
+
 
 

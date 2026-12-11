@@ -1,13 +1,14 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.repeatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -324,6 +325,34 @@ fun rememberIsAppResumed(): Boolean {
     return isResumed
 }
 
+/**
+ * Smoothly advances an [Animatable] continuously from its current phase to `1f` and wraps seamlessly
+ * back to `0f` without freezing after N cycles or jumping back to `0f` when resuming from a scroll pause.
+ */
+private suspend fun Animatable<Float, AnimationVector1D>.runContinuousLinearCycle(
+    cycleDurationMs: Int
+) {
+    val startPhase = value.coerceIn(0f, 1f)
+    val remaining = (1f - startPhase).coerceIn(0f, 1f)
+    if (remaining > 0.002f) {
+        val firstDuration = (remaining * cycleDurationMs).toInt().coerceAtLeast(16)
+        animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = firstDuration, easing = LinearEasing)
+        )
+    }
+    while (currentCoroutineContext().isActive) {
+        snapTo(0f)
+        animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = cycleDurationMs, easing = LinearEasing)
+        )
+    }
+}
+
+private const val SCROLL_RESUME_HYSTERESIS_MS = 240L
+private const val BACKGROUND_PARTICLE_FRAME_STEP_NS = 32_000_000L // ~30fps for full-screen sky particles (50% less GPU churn)
+
 @Composable
 fun WeatherParticleSystem(
     visualSpec: WeatherVisualSpec,
@@ -336,37 +365,46 @@ fun WeatherParticleSystem(
 
     val isResumed = rememberIsAppResumed()
     val pausedState = LocalWeatherAnimationsPaused.current
-    val cyclePhaseAnim = remember { Animatable(0f) }
+    val cyclePhaseState = remember { mutableStateOf(0f) }
     LaunchedEffect(visualSpec.particleEffect, isCompactOverlay, isResumed, pausedState) {
-        if (!isResumed) {
-            cyclePhaseAnim.snapTo(0.25f)
-            return@LaunchedEffect
-        }
-        // Let resume window transition and GPU surface attach finish cleanly before starting particles
-        kotlinx.coroutines.delay(380L)
+        if (!isResumed) return@LaunchedEffect
         val cycleDurationMs = when (visualSpec.particleEffect) {
-            SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> if (isCompactOverlay) 4800 else 3800
-            SkyParticleEffect.SNOW_STORM -> if (isCompactOverlay) 6200 else 5200
-            else -> if (isCompactOverlay) 10000 else 9000
+            SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> if (isCompactOverlay) 3600L else 2800L
+            SkyParticleEffect.SNOW -> if (isCompactOverlay) 6800L else 5800L
+            SkyParticleEffect.SNOW_STORM -> if (isCompactOverlay) 4800L else 3800L
+            SkyParticleEffect.FOG, SkyParticleEffect.CLOUDS -> if (isCompactOverlay) 12000L else 11000L
+            else -> if (isCompactOverlay) 9500L else 8500L
         }
-        var hasCompletedCycles = false
+        val cycleDurationNs = cycleDurationMs * 1_000_000.0
+        var wasPaused = false
         snapshotFlow { pausedState.value }.collectLatest { isPaused ->
-            if (!isPaused && !hasCompletedCycles) {
-                cyclePhaseAnim.snapTo(0f)
-                cyclePhaseAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = repeatable(
-                        iterations = 2,
-                        animation = tween(durationMillis = cycleDurationMs, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart
-                    )
-                )
-                hasCompletedCycles = true
-                cyclePhaseAnim.snapTo(0.25f)
+            if (isPaused) {
+                wasPaused = true
+                return@collectLatest
+            }
+            if (wasPaused) {
+                // Keep GPU 100% free across consecutive scroll swipes before waking sky particles
+                kotlinx.coroutines.delay(SCROLL_RESUME_HYSTERESIS_MS)
+                wasPaused = false
+            }
+            var lastTickNs = 0L
+            var accumPhase = cyclePhaseState.value.toDouble()
+            while (currentCoroutineContext().isActive) {
+                androidx.compose.runtime.withFrameNanos { frameNs ->
+                    if (lastTickNs == 0L) {
+                        lastTickNs = frameNs
+                    } else {
+                        val deltaNs = frameNs - lastTickNs
+                        if (deltaNs >= BACKGROUND_PARTICLE_FRAME_STEP_NS) {
+                            accumPhase = (accumPhase + deltaNs / cycleDurationNs) % 1.0
+                            cyclePhaseState.value = accumPhase.toFloat()
+                            lastTickNs = frameNs
+                        }
+                    }
+                }
             }
         }
     }
-    val cyclePhaseState: State<Float> = cyclePhaseAnim.asState()
 
     Canvas(
         modifier = modifier
@@ -436,51 +474,58 @@ fun WeatherParticleSystem(
             }
 
             SkyParticleEffect.CLOUDS -> {
-                // Let the real DSLR cloud photography shine cleanly; add only subtle live atmospheric light shimmer
+                // Lightweight, low-overdraw live atmospheric light & cloud shimmer
                 val isNightClouds = visualSpec.isNight
-                val shimmerPulse = 0.88f + 0.12f * sin(phase * twoPi)
+                val shimmerPulse = 0.85f + 0.15f * sin(phase * twoPi)
                 if (isNightClouds) {
-                    // Faint twinkling stars peeking above the nocturnal cloud deck
                     for (s in 0 until 14) {
                         val sx = ((s * 67 + 17) % 100) / 100f * w
-                        val sy = ((s * 37 + 9) % 100) / 100f * (h * 0.34f)
-                        val twinkle = 0.35f + 0.65f * sin(phase * twoPi * (1 + (s % 2)) + s)
+                        val sy = ((s * 37 + 9) % 100) / 100f * (h * 0.36f)
+                        val twinkle = 0.30f + 0.70f * abs(sin(phase * twoPi * (1 + (s % 2)) + s))
                         drawCircle(
-                            color = Color(0xFFF8FAFC).copy(alpha = 0.14f + 0.28f * twinkle),
-                            radius = if (s % 4 == 0) 1.6f else 1.05f,
+                            color = Color(0xFFF8FAFC).copy(alpha = 0.18f + 0.40f * twinkle),
+                            radius = if (s % 4 == 0) 2.0f else 1.25f,
                             center = Offset(sx, sy)
                         )
                     }
                 } else {
-                    // Ultra-subtle warm solar diffusion drift across the upper cloud canopy
-                    val driftX = w * (0.72f + 0.05f * sin(phase * twoPi))
+                    val driftX = w * (0.72f + 0.08f * sin(phase * twoPi))
                     val driftY = h * 0.13f
                     drawCircle(
-                        color = Color(0xFFFFFBEB).copy(alpha = 0.06f * shimmerPulse),
+                        color = Color(0xFFFFFBEB).copy(alpha = 0.11f * shimmerPulse),
                         center = Offset(driftX, driftY),
-                        radius = w * 0.42f
+                        radius = w * 0.24f
+                    )
+                }
+                val wispColor = if (isNightClouds) Color(0xFF94A3B8) else Color(0xFFF8FAFC)
+                for (c in 0 until 2) {
+                    val progress = ((c * 0.48f) + phase * (0.75f + c * 0.25f)) % 1f
+                    val cx = -w * 0.18f + progress * (w * 1.36f)
+                    val cy = h * (0.14f + c * 0.16f) + sin(phase * twoPi + c) * (h * 0.012f)
+                    drawLine(
+                        color = wispColor.copy(alpha = if (isNightClouds) 0.07f else 0.095f),
+                        start = Offset(cx - w * 0.20f, cy),
+                        end = Offset(cx + w * 0.20f, cy),
+                        strokeWidth = h * 0.045f,
+                        cap = StrokeCap.Round
                     )
                 }
             }
 
             SkyParticleEffect.FOG -> {
-                // Soft translucent drifting atmospheric mist layers (no hard-edged boxes or cartoon clouds)
-                val mistCount = if (isCompactOverlay) 3 else 5
+                // Low-overdraw drifting horizontal mist ribbons
+                val mistCount = if (isCompactOverlay) 2 else 3
                 for (m in 0 until mistCount) {
                     val dir = if (m % 2 == 0) 1f else -1f
                     val swayX = dir * sin(phase * twoPi + m * 1.3f) * (w * 0.12f)
-                    val cx = w * (0.18f + (m * 0.19f) % 0.72f) + swayX
-                    val cy = h * (0.22f + m * 0.16f)
-                    val radius = w * (0.48f + (m % 2) * 0.16f)
-                    drawCircle(
-                        color = Color(0xFFE2E8F0).copy(alpha = 0.065f),
-                        center = Offset(cx, cy),
-                        radius = radius
-                    )
-                    drawCircle(
-                        color = Color(0xFFF8FAFC).copy(alpha = 0.05f),
-                        center = Offset(cx + w * 0.06f, cy - h * 0.02f),
-                        radius = radius * 0.62f
+                    val cx = w * (0.28f + m * 0.22f) + swayX
+                    val cy = h * (0.24f + m * 0.20f)
+                    drawLine(
+                        color = Color(0xFFE2E8F0).copy(alpha = 0.085f),
+                        start = Offset(cx - w * 0.26f, cy),
+                        end = Offset(cx + w * 0.26f, cy),
+                        strokeWidth = h * 0.055f,
+                        cap = StrokeCap.Round
                     )
                 }
             }
@@ -572,23 +617,18 @@ fun WeatherParticleSystem(
             }
 
             SkyParticleEffect.SUNRISE_DAWN -> {
-                // Soft rising golden-apricot dawn shimmer & floating sunlit morning dust motes
+                // Compact low-overdraw rising dawn shimmer + sunlit dust motes
                 val dawnPulse = 0.90f + 0.10f * sin(phase * twoPi)
                 val horizonFocal = Offset(w * 0.64f, h * 0.52f)
                 drawCircle(
-                    color = Color(0xFFFDE68A).copy(alpha = 0.085f * dawnPulse),
+                    color = Color(0xFFFDE68A).copy(alpha = 0.09f * dawnPulse),
                     center = horizonFocal,
-                    radius = w * 0.48f
-                )
-                drawCircle(
-                    color = Color(0xFFFDBA74).copy(alpha = 0.06f * dawnPulse),
-                    center = horizonFocal,
-                    radius = w * 0.72f
+                    radius = w * 0.26f
                 )
                 particles.forEach { p ->
                     val floatY = ((p.baseY - phase * 0.22f + 1f) % 1f) * (h * 0.76f)
                     val floatX = p.baseX * w + sin(phase * twoPi + p.phaseOffset) * (p.driftAmplitude * 0.65f)
-                    val shimmer = 0.45f + 0.55f * sin(phase * twoPi + p.phaseOffset)
+                    val shimmer = 0.45f + 0.55f * abs(sin(phase * twoPi + p.phaseOffset))
                     drawCircle(
                         color = Color(0xFFFEF3C7).copy(alpha = p.baseAlpha * 0.62f * shimmer),
                         radius = p.radiusFactor * 0.62f,
@@ -598,12 +638,12 @@ fun WeatherParticleSystem(
             }
 
             SkyParticleEffect.SUNSET_DUSK -> {
-                // Emerging twilight stars in the upper indigo sky + soft warm horizon shimmer over real sunset photo
+                // Emerging twilight stars + compact warm horizon shimmer
                 particles.forEach { p ->
                     if (p.id >= 6) {
-                        val twinkle = 0.5f + 0.5f * sin(phase * twoPi + p.phaseOffset)
+                        val twinkle = 0.5f + 0.5f * abs(sin(phase * twoPi + p.phaseOffset))
                         drawCircle(
-                            color = Color(0xFFFFF7ED).copy(alpha = (p.baseAlpha * 0.52f) * (0.45f + 0.55f * twinkle)),
+                            color = Color(0xFFFFF7ED).copy(alpha = (p.baseAlpha * 0.54f) * (0.45f + 0.55f * twinkle)),
                             radius = p.radiusFactor * 0.68f,
                             center = Offset(p.baseX * w, (p.baseY * 0.34f) * h)
                         )
@@ -611,34 +651,45 @@ fun WeatherParticleSystem(
                 }
                 val glowPulse = 0.90f + 0.10f * sin(phase * twoPi)
                 drawCircle(
-                    color = Color(0xFFFB923C).copy(alpha = 0.075f * glowPulse),
+                    color = Color(0xFFFB923C).copy(alpha = 0.09f * glowPulse),
                     center = Offset(w * 0.72f, h * 0.49f),
-                    radius = w * 0.46f
+                    radius = w * 0.26f
                 )
             }
 
             SkyParticleEffect.SUN_RAYS -> {
-                // Subtle soft optical solar bloom in upper right + faint floating sunlit motes over real blue sky
-                val pulse = 0.92f + 0.08f * sin(phase * twoPi)
-                val sunGlowCenter = Offset(w * 0.84f, h * 0.10f)
+                // Compact low-overdraw solar bloom + crisp sweeping sunbeams + sunlit motes
+                val pulse = 0.88f + 0.12f * sin(phase * twoPi)
+                val sunGlowCenter = Offset(w * 0.84f, h * 0.11f)
                 drawCircle(
-                    color = Color(0xFFFEF9C3).copy(alpha = 0.09f * pulse),
+                    color = Color(0xFFFEF9C3).copy(alpha = 0.15f * pulse),
                     center = sunGlowCenter,
-                    radius = w * 0.44f
+                    radius = w * 0.24f
                 )
-                drawCircle(
-                    color = Color(0xFFFFFBEB).copy(alpha = 0.12f * pulse),
-                    center = sunGlowCenter,
-                    radius = w * 0.22f
-                )
+                for (ray in 0 until 4) {
+                    val baseAngleRad = (2.10f + ray * 0.25f + 0.06f * sin(phase * twoPi + ray)).toDouble()
+                    val rayLen = w * (0.48f + (ray % 2) * 0.14f)
+                    val endPt = Offset(
+                        sunGlowCenter.x + (cos(baseAngleRad) * rayLen).toFloat(),
+                        sunGlowCenter.y + (sin(baseAngleRad) * rayLen).toFloat()
+                    )
+                    val rayAlpha = 0.055f + 0.035f * abs(sin(phase * twoPi + ray * 0.9f))
+                    drawLine(
+                        color = Color(0xFFFEF9C3).copy(alpha = rayAlpha),
+                        start = sunGlowCenter,
+                        end = endPt,
+                        strokeWidth = w * 0.032f,
+                        cap = StrokeCap.Round
+                    )
+                }
 
                 particles.forEach { p ->
-                    val floatY = ((p.baseY - phase * 0.24f + 1f) % 1f) * (h * 0.72f)
-                    val floatX = p.baseX * w + sin(phase * twoPi + p.phaseOffset) * (p.driftAmplitude * 0.7f)
-                    val shimmer = 0.5f + 0.5f * sin(phase * twoPi + p.phaseOffset)
+                    val floatY = ((p.baseY - phase * 0.28f + 1f) % 1f) * (h * 0.74f)
+                    val floatX = p.baseX * w + sin(phase * twoPi + p.phaseOffset) * (p.driftAmplitude * 0.85f)
+                    val shimmer = 0.42f + 0.58f * abs(sin(phase * twoPi + p.phaseOffset))
                     drawCircle(
-                        color = Color(0xFFFEF9C3).copy(alpha = p.baseAlpha * 0.58f * shimmer),
-                        radius = p.radiusFactor * 0.65f,
+                        color = Color(0xFFFEF9C3).copy(alpha = (p.baseAlpha * 0.72f * shimmer).coerceAtMost(0.75f)),
+                        radius = p.radiusFactor * 0.75f,
                         center = Offset(floatX, floatY)
                     )
                 }
@@ -719,6 +770,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRealisticVolume
 fun WeatherSkyBackdrop(
     visualSpec: WeatherVisualSpec,
     solarTransitionProgress: Float = 0.5f,
+    showLiveParticles: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val topColor by animateColorAsState(
@@ -881,8 +933,8 @@ fun WeatherSkyBackdrop(
             )
         }
 
-        // 4. Only run full-screen live particles during active rain/storm/snowfall so clear/cloudy/sunset/night skies scroll at 0 background GPU churn
-        if (isStormyScene || isSnowScene) {
+        // 4. Continuous live atmospheric particle layer on Forecast tab (0 GPU overhead on Cameras/Radar/Cities/Settings)
+        if (showLiveParticles) {
             WeatherParticleSystem(
                 visualSpec = visualSpec,
                 isCompactOverlay = false,
@@ -893,7 +945,8 @@ fun WeatherSkyBackdrop(
 }
 
 /**
- * Weather scene overlay rendered inside the Hero Weather Card with subtle animated weather particles.
+ * Weather scene overlay rendered inside the Hero Weather Card with subtle continuous animated weather cues
+ * synchronized to [LocalSharedWeatherIconPhase] (zero recompositions, zero per-frame allocations).
  */
 @Composable
 fun HeroWeatherSceneOverlay(
@@ -901,17 +954,22 @@ fun HeroWeatherSceneOverlay(
     modifier: Modifier = Modifier
 ) {
     val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 10f)) }
+    val sharedPhase = LocalSharedWeatherIconPhase.current
+    val twoPi = (2.0 * PI).toFloat()
 
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
+            val phase = sharedPhase?.value ?: 0.25f
+            val breathe = sin(phase * twoPi)
             val focal = Offset(w * 0.84f, h * 0.32f)
 
             for (ring in 1..3) {
+                val ringScale = 1f + 0.035f * sin(phase * twoPi + ring * 0.9f)
                 drawCircle(
-                    color = visualSpec.iconTint.copy(alpha = 0.11f / ring),
-                    radius = w * 0.14f * ring,
+                    color = visualSpec.iconTint.copy(alpha = (0.12f / ring) * (0.85f + 0.15f * breathe)),
+                    radius = w * 0.14f * ring * ringScale,
                     center = focal,
                     style = Stroke(
                         width = 1.4.dp.toPx(),
@@ -921,53 +979,95 @@ fun HeroWeatherSceneOverlay(
             }
 
             if (visualSpec.isNight || visualSpec.particleEffect == SkyParticleEffect.STARFIELD) {
-                // Zero-allocation translucent nocturnal glow (avoids per-frame Skia radialGradient shaders)
+                val pulse = 0.88f + 0.12f * breathe
                 drawCircle(
-                    color = Color(0xFF38BDF8).copy(alpha = 0.08f),
+                    color = Color(0xFF38BDF8).copy(alpha = 0.09f * pulse),
                     center = focal,
                     radius = w * 0.32f
                 )
                 drawCircle(
-                    color = Color(0xFFFEF9C3).copy(alpha = 0.11f),
+                    color = Color(0xFFFEF9C3).copy(alpha = 0.13f * pulse),
                     center = focal,
                     radius = w * 0.18f
                 )
+                for (s in 0..5) {
+                    val twinkle = 0.35f + 0.65f * abs(sin(phase * twoPi * 2f + s * 1.1f))
+                    val sx = w * (0.56f + (s * 0.075f) % 0.40f)
+                    val sy = h * (0.12f + (s % 3) * 0.19f)
+                    drawCircle(
+                        color = Color(0xFFFEF9C3).copy(alpha = 0.55f * twinkle),
+                        radius = if (s % 2 == 0) 2.2f else 1.5f,
+                        center = Offset(sx, sy)
+                    )
+                }
             }
 
             when (visualSpec.particleEffect) {
                 SkyParticleEffect.SUN_RAYS -> {
+                    val pulse = 0.88f + 0.12f * breathe
                     drawCircle(
-                        color = AmberSol.copy(alpha = 0.13f),
+                        color = AmberSol.copy(alpha = 0.16f * pulse),
                         center = focal,
-                        radius = w * 0.28f
+                        radius = w * 0.28f * pulse
                     )
                 }
 
                 SkyParticleEffect.SUNRISE_DAWN, SkyParticleEffect.SUNSET_DUSK -> {
+                    val pulse = 0.88f + 0.12f * breathe
                     drawCircle(
-                        color = Color(0xFFE11D48).copy(alpha = 0.10f),
+                        color = Color(0xFFE11D48).copy(alpha = 0.11f * pulse),
                         center = focal,
                         radius = w * 0.34f
                     )
                     drawCircle(
-                        color = Color(0xFFFB923C).copy(alpha = 0.14f),
+                        color = Color(0xFFFB923C).copy(alpha = 0.16f * pulse),
                         center = focal,
-                        radius = w * 0.20f
+                        radius = w * 0.21f * pulse
                     )
                 }
 
                 SkyParticleEffect.RAIN, SkyParticleEffect.THUNDER -> {
-                    for (i in 0..6) {
-                        val rx = w * (0.54f + i * 0.06f)
-                        val ry = h * (0.14f + (i % 3) * 0.20f)
+                    if (visualSpec.particleEffect == SkyParticleEffect.THUNDER &&
+                        (phase in 0.14f..0.20f || phase in 0.62f..0.66f)
+                    ) {
+                        drawRect(color = Color(0xFFE0F2FE).copy(alpha = 0.12f))
+                    }
+                    for (i in 0..8) {
+                        val dropProgress = (phase * 2.2f + i * 0.137f) % 1f
+                        val rx = w * (0.48f + i * 0.058f) - dropProgress * 18f
+                        val ry = h * (0.04f + dropProgress * 0.82f)
+                        val alpha = (1f - abs(dropProgress - 0.5f) * 1.5f).coerceIn(0.14f, 0.44f)
                         drawLine(
-                            color = CyanGlow.copy(alpha = 0.30f),
+                            color = CyanGlow.copy(alpha = alpha),
                             start = Offset(rx, ry),
-                            end = Offset(rx - 8f, ry + 24f),
+                            end = Offset(rx - 7f, ry + 22f),
                             strokeWidth = 1.6f,
                             cap = StrokeCap.Round
                         )
                     }
+                }
+
+                SkyParticleEffect.SNOW, SkyParticleEffect.SNOW_STORM -> {
+                    for (i in 0..8) {
+                        val flakeProgress = (phase * 1.2f + i * 0.12f) % 1f
+                        val fx = w * (0.50f + i * 0.055f) + sin(flakeProgress * twoPi + i) * 10f
+                        val fy = h * (0.06f + flakeProgress * 0.84f)
+                        val alpha = (1f - abs(flakeProgress - 0.5f) * 1.5f).coerceIn(0.18f, 0.65f)
+                        drawCircle(
+                            color = Color.White.copy(alpha = alpha),
+                            radius = 2.4f + (i % 3) * 0.9f,
+                            center = Offset(fx, fy)
+                        )
+                    }
+                }
+
+                SkyParticleEffect.CLOUDS, SkyParticleEffect.FOG -> {
+                    val drift = sin(phase * twoPi) * (w * 0.06f)
+                    drawCircle(
+                        color = Color(0xFFE2E8F0).copy(alpha = 0.09f),
+                        center = Offset(focal.x + drift, focal.y + h * 0.12f),
+                        radius = w * 0.26f
+                    )
                 }
 
                 else -> {}
@@ -1014,33 +1114,31 @@ fun WeatherConditionAnimation(
     visualSpec: WeatherVisualSpec,
     modifier: Modifier = Modifier
 ) {
-    val isResumed = rememberIsAppResumed()
-    val pausedState = LocalWeatherAnimationsPaused.current
-    val phaseAnim = remember { Animatable(0.25f) }
-    LaunchedEffect(visualSpec.particleEffect, isResumed, pausedState) {
-        if (!isResumed) {
-            phaseAnim.snapTo(0.25f)
-            return@LaunchedEffect
-        }
-        kotlinx.coroutines.delay(350L)
-        var hasCompletedCycles = false
-        snapshotFlow { pausedState.value }.collectLatest { isPaused ->
-            if (!isPaused && !hasCompletedCycles) {
-                phaseAnim.snapTo(0f)
-                phaseAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = repeatable(
-                        iterations = 2,
-                        animation = tween(durationMillis = 7500, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart
-                    )
-                )
-                hasCompletedCycles = true
-                phaseAnim.snapTo(0.25f)
+    // Reuse shared phase ticker when available so Forecast LazyColumn adds ZERO duplicate animation loops
+    val sharedPhase = LocalSharedWeatherIconPhase.current
+    val phaseState: State<Float> = if (sharedPhase != null) {
+        sharedPhase
+    } else {
+        val isResumed = rememberIsAppResumed()
+        val pausedState = LocalWeatherAnimationsPaused.current
+        val phaseAnim = remember { Animatable(0f) }
+        LaunchedEffect(visualSpec.particleEffect, isResumed, pausedState) {
+            if (!isResumed) return@LaunchedEffect
+            var wasPaused = false
+            snapshotFlow { pausedState.value }.collectLatest { isPaused ->
+                if (isPaused) {
+                    wasPaused = true
+                    return@collectLatest
+                }
+                if (wasPaused) {
+                    kotlinx.coroutines.delay(SCROLL_RESUME_HYSTERESIS_MS)
+                    wasPaused = false
+                }
+                phaseAnim.runContinuousLinearCycle(cycleDurationMs = 5400)
             }
         }
+        phaseAnim.asState()
     }
-    val phaseState: State<Float> = phaseAnim.asState()
 
     val boltPath = remember { Path() }
 
@@ -1389,22 +1487,18 @@ fun ProvideSharedWeatherIconAnimation(
     val pausedState = LocalWeatherAnimationsPaused.current
     val sharedPhaseAnim = remember { Animatable(0f) }
     LaunchedEffect(isResumed, enabled, pausedState) {
-        if (!isResumed || !enabled) {
-            sharedPhaseAnim.snapTo(0.20f)
-            return@LaunchedEffect
-        }
-        kotlinx.coroutines.delay(320L)
-        var hasCompletedCycles = false
+        if (!isResumed || !enabled) return@LaunchedEffect
+        var wasPaused = false
         snapshotFlow { pausedState.value }.collectLatest { isPaused ->
-            if (!isPaused && !hasCompletedCycles) {
-                sharedPhaseAnim.snapTo(0f)
-                sharedPhaseAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 3200, easing = LinearEasing)
-                )
-                hasCompletedCycles = true
-                sharedPhaseAnim.snapTo(0.20f)
+            if (isPaused) {
+                wasPaused = true
+                return@collectLatest
             }
+            if (wasPaused) {
+                kotlinx.coroutines.delay(SCROLL_RESUME_HYSTERESIS_MS)
+                wasPaused = false
+            }
+            sharedPhaseAnim.runContinuousLinearCycle(cycleDurationMs = 4600)
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(
@@ -1449,21 +1543,14 @@ fun AnimatedWeatherStatusIcon(
         sharedPhase
     } else {
         val isResumed = rememberIsAppResumed()
-        val localPhaseAnim = remember { Animatable(0.20f) }
-        LaunchedEffect(isResumed) {
-            if (isResumed) {
-                localPhaseAnim.snapTo(0f)
-                localPhaseAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = repeatable(
-                        iterations = 2,
-                        animation = tween(durationMillis = 3200, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart
-                    )
-                )
-                localPhaseAnim.snapTo(0.20f)
-            } else {
-                localPhaseAnim.snapTo(0.20f)
+        val pausedState = LocalWeatherAnimationsPaused.current
+        val localPhaseAnim = remember { Animatable(0f) }
+        LaunchedEffect(isResumed, pausedState) {
+            if (!isResumed) return@LaunchedEffect
+            snapshotFlow { pausedState.value }.collectLatest { isPaused ->
+                if (!isPaused) {
+                    localPhaseAnim.runContinuousLinearCycle(cycleDurationMs = 4200)
+                }
             }
         }
         localPhaseAnim.asState()
@@ -1691,19 +1778,14 @@ fun LottieStyleWeatherHeroBadge(
         sharedPhase
     } else {
         val isResumed = rememberIsAppResumed()
-        val localOrbitPhase = remember { Animatable(0.125f) }
-        LaunchedEffect(isResumed) {
-            if (isResumed) {
-                localOrbitPhase.snapTo(0f)
-                localOrbitPhase.animateTo(
-                    targetValue = 1f,
-                    animationSpec = repeatable(
-                        iterations = 2,
-                        animation = tween(durationMillis = 4800, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart
-                    )
-                )
-                localOrbitPhase.snapTo(0.125f)
+        val pausedState = LocalWeatherAnimationsPaused.current
+        val localOrbitPhase = remember { Animatable(0f) }
+        LaunchedEffect(isResumed, pausedState) {
+            if (!isResumed) return@LaunchedEffect
+            snapshotFlow { pausedState.value }.collectLatest { isPaused ->
+                if (!isPaused) {
+                    localOrbitPhase.runContinuousLinearCycle(cycleDurationMs = 4800)
+                }
             }
         }
         localOrbitPhase.asState()
@@ -1847,22 +1929,12 @@ fun LiveWeatherRadarCanvas(
 ) {
     val isResumed = rememberIsAppResumed()
     val pausedState = LocalWeatherAnimationsPaused.current
-    val flowPhaseAnim = remember { Animatable(0.25f) }
+    val flowPhaseAnim = remember { Animatable(0f) }
     LaunchedEffect(layerMode, satelliteOnlyMode, isResumed, pausedState) {
-        if (!isResumed || layerMode != RadarLayerMode.WIND || satelliteOnlyMode) {
-            flowPhaseAnim.snapTo(0.25f)
-            return@LaunchedEffect
-        }
-        kotlinx.coroutines.delay(300L)
+        if (!isResumed || layerMode != RadarLayerMode.WIND || satelliteOnlyMode) return@LaunchedEffect
         snapshotFlow { pausedState.value }.collectLatest { isPaused ->
             if (!isPaused) {
-                while (true) {
-                    flowPhaseAnim.snapTo(0f)
-                    flowPhaseAnim.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(durationMillis = 3600, easing = LinearEasing)
-                    )
-                }
+                flowPhaseAnim.runContinuousLinearCycle(cycleDurationMs = 3400)
             }
         }
     }
