@@ -11,5 +11,6 @@
 local.properties
 .kotlin
 .build-outputs
+.env
 
 

@@ -127,7 +127,7 @@ fun SetupContinueArrowButton(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isGreek) "Συνέχεια στη Ρύθμιση Τοποθεσίας" else "Continue to Location Setup",
+                    text = if (isGreek) "Επιλέξτε την Τοποθεσία σας" else "Set Up Your Location",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
@@ -136,9 +136,9 @@ fun SetupContinueArrowButton(
                 )
                 Text(
                     text = if (isGreek) {
-                        "Επιλέξτε GPS ή την πόλη σας στο επόμενο βήμα"
+                        "Με GPS ή αναζήτηση σε όλο τον κόσμο"
                     } else {
-                        "Choose GPS or your city in the next step"
+                        "Use GPS or search any city worldwide"
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = CyanGlow.copy(alpha = 0.92f),
@@ -180,7 +180,7 @@ fun SetupContinueArrowButton(
 @Composable
 fun SetupAboutAndCreatorCard(
     language: AppLanguage,
-    appVersionLabel: String = "v1.5.0",
+    appVersionLabel: String = "v1.5.1",
     modifier: Modifier = Modifier
 ) {
     val isGreek = language == AppLanguage.GREEK
@@ -232,7 +232,7 @@ fun SetupAboutAndCreatorCard(
                     .padding(horizontal = 18.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Header Pill Row: About the App + Version / Open-Source Badge
+                // Header Pill Row: Meet Zephyr + Version / Open-Source Badge
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -255,7 +255,7 @@ fun SetupAboutAndCreatorCard(
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = if (isGreek) "ΣΧΕΤΙΚΑ ΜΕ ΤΟ ZEPHYR" else "ABOUT ZEPHYR WEATHER",
+                                text = if (isGreek) "ΓΝΩΡΙΣΤΕ ΤΟ ZEPHYR" else "MEET ZEPHYR WEATHER",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = CyanGlow,
@@ -270,7 +270,7 @@ fun SetupAboutAndCreatorCard(
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
                     ) {
                         Text(
-                            text = "$appVersionLabel • MIT",
+                            text = "$appVersionLabel • Open Source",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = Color.White.copy(alpha = 0.86f),
@@ -304,7 +304,7 @@ fun SetupAboutAndCreatorCard(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isGreek) "Καλώς ήρθατε στο" else "Welcome to",
+                            text = if (isGreek) "Ο καιρός, όπως πρέπει." else "Weather, done right.",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = CyanGlow
@@ -320,9 +320,9 @@ fun SetupAboutAndCreatorCard(
 
                 Text(
                     text = if (isGreek) {
-                        "Το Zephyr Weather συνδυάζει ζωντανές προγνώσεις πολλαπλών μοντέλων, διαδραστικό ραντάρ, ειδοποιήσεις ΕΜΥ & βροχής και weather-reactive widgets σε μια ελαφριά, εξαιρετικά ομαλή εφαρμογή."
+                        "Ακριβείς προγνώσεις σε πραγματικό χρόνο, ζωντανές κάμερες από πόλεις σε όλο τον κόσμο, διαδραστικό ραντάρ βροχής & ανέμου και άμεσες ειδοποιήσεις—γρήγορο, καθαρό και χωρίς καμία διαφήμιση."
                     } else {
-                        "Zephyr Weather brings together unified live forecasts, interactive radar layers, EMY & rain alerts, and weather-reactive Liquid Glass widgets inside a fast, lightweight open-source app."
+                        "Real-time forecasts, live sky cameras from towns around the world, interactive rain & wind radar, and instant storm alerts—built to feel effortless, fast, and completely ad-free."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.82f),
@@ -339,16 +339,16 @@ fun SetupAboutAndCreatorCard(
                             icon = WeatherIcons.PartlySunny,
                             iconTint = Color.Unspecified,
                             accentColor = CyanZephyr,
-                            title = if (isGreek) "Ζωντανή Ακρίβεια" else "Live Precision",
-                            subtitle = if (isGreek) "Ίδια δεδομένα πόλης & υψομέτρου" else "Unified town & altitude forecasts",
+                            title = if (isGreek) "Ακριβείς Προγνώσεις" else "Hyper-Local Forecasts",
+                            subtitle = if (isGreek) "Ωριαία & 10ήμερη για κάθε πόλη ή χωριό" else "Hourly & 10-day outlook for any place",
                             modifier = Modifier.weight(1f)
                         )
                         SetupFeatureTile(
-                            icon = WeatherIcons.NavRadarActive,
-                            iconTint = Color.Unspecified,
+                            icon = WeatherIcons.Videocam,
+                            iconTint = EmeraldBreeze,
                             accentColor = EmeraldBreeze,
-                            title = if (isGreek) "Ζωντανό Ραντάρ" else "Live Radar",
-                            subtitle = if (isGreek) "Βροχή, άνεμος & νέφωση" else "Rain, wind & cloud layers",
+                            title = if (isGreek) "Ζωντανές Κάμερες" else "Live World Cameras",
+                            subtitle = if (isGreek) "Εικόνα ουρανού με ανανέωση κάθε λεπτό" else "Real-time sky views updated every min",
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -357,19 +357,19 @@ fun SetupAboutAndCreatorCard(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         SetupFeatureTile(
-                            icon = WeatherIcons.NotificationsActive,
-                            iconTint = CoralWarmth,
-                            accentColor = CoralWarmth,
-                            title = if (isGreek) "Ειδοποιήσεις ΕΜΥ" else "Storm Alerts",
-                            subtitle = if (isGreek) "Άμεση προειδοποίηση καταιγίδας" else "EMY & rain onset warnings",
+                            icon = WeatherIcons.NavRadarActive,
+                            iconTint = Color.Unspecified,
+                            accentColor = AmberSol,
+                            title = if (isGreek) "Ζωντανό Ραντάρ" else "Interactive Radar",
+                            subtitle = if (isGreek) "Βροχή, άνεμος & νέφωση ζωντανά" else "Live precipitation, wind & clouds",
                             modifier = Modifier.weight(1f)
                         )
                         SetupFeatureTile(
-                            icon = WeatherIcons.AutoAwesome,
-                            iconTint = AmberSol,
-                            accentColor = AmberSol,
-                            title = if (isGreek) "4 Glass Widgets" else "4 Glass Widgets",
-                            subtitle = if (isGreek) "Αλλάζουν με τον ουρανό" else "Reactive home screen cards",
+                            icon = WeatherIcons.NotificationsActive,
+                            iconTint = CoralWarmth,
+                            accentColor = CoralWarmth,
+                            title = if (isGreek) "Ειδοποιήσεις & Widgets" else "Alerts & Widgets",
+                            subtitle = if (isGreek) "Προειδοποιήσεις & ζωντανά widgets" else "Storm warnings & sky-aware widgets",
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -433,7 +433,7 @@ fun SetupAboutAndCreatorCard(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (isGreek) "ΔΗΜΙΟΥΡΓΟΣ" else "MEET THE CREATOR",
+                                    text = if (isGreek) "ΔΗΜΙΟΥΡΓΟΣ" else "CRAFTED BY",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = EmeraldBreeze,
@@ -447,9 +447,9 @@ fun SetupAboutAndCreatorCard(
                                 )
                                 Text(
                                     text = if (isGreek) {
-                                        "Ανεξάρτητος Android Developer • Ελλάδα"
+                                        "Δημιουργός & Android Developer • Ελλάδα"
                                     } else {
-                                        "Independent Android Developer • Greece"
+                                        "Creator & Android Developer • Greece"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color.White.copy(alpha = 0.74f),
@@ -461,9 +461,9 @@ fun SetupAboutAndCreatorCard(
 
                         Text(
                             text = if (isGreek) {
-                                "«Γεια σας, είμαι ο Jim! Έφτιαξα το Zephyr Weather από την αρχή στην Ελλάδα με στόχο να προσφέρω ακριβή, αξιόπιστο και πανέμορφο καιρό για κάθε πόλη, νησί και χωριό — χωρίς περιττό βάρος και εντελώς ανοιχτού κώδικα.»"
+                                "«Έφτιαξα το Zephyr Weather για να είναι η εφαρμογή καιρού που πάντα ήθελα—αληθινή ακρίβεια, ζωντανές κάμερες, ομαλές κινήσεις και καμία διαφήμιση. Κάθε λεπτομέρεια έχει φτιαχτεί με μεράκι στην Ελλάδα και μοιράζεται ανοιχτά με όλους.»"
                             } else {
-                                "\"Hi, I'm Jim! I built Zephyr Weather from the ground up in Greece to deliver accurate, smooth, and beautiful forecasts for every city, island, and mountain village — lightweight, honest, and open-source.\""
+                                "\"I built Zephyr Weather to be the weather app I always wanted—honest forecasts, live cameras, smooth animations, and zero ads or bloat. Every detail is made with care in Greece and shared openly with everyone.\""
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.86f),
@@ -479,7 +479,7 @@ fun SetupAboutAndCreatorCard(
                                 accent = CyanGlow
                             )
                             CreatorMetaChip(
-                                text = if (isGreek) "Ανοιχτός Κώδικας (MIT)" else "Open-Source (MIT)",
+                                text = if (isGreek) "Χωρίς Διαφημίσεις • MIT" else "100% Free & Ad-Free • MIT",
                                 accent = EmeraldBreeze
                             )
                         }

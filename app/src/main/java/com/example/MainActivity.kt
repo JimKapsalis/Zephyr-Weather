@@ -1612,7 +1612,7 @@ fun LocationSetupSearchingScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = if (isGreek) "Πληροφορίες" else "About",
+                            text = if (isGreek) "Εισαγωγή" else "Intro",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -1864,9 +1864,9 @@ fun LocationSetupSearchingScreen(
 
                     Text(
                         text = if (isGreek) {
-                            if (isLocatingGps) "Εντοπισμός Τοποθεσίας GPS…" else "Καλώς ήρθατε στο Zephyr Weather"
+                            if (isLocatingGps) "Εντοπισμός Τοποθεσίας…" else "Πού θέλετε να δείτε τον καιρό;"
                         } else {
-                            if (isLocatingGps) "Locating via GPS…" else "Welcome to Zephyr Weather"
+                            if (isLocatingGps) "Finding Your Location…" else "Where Should We Check First?"
                         },
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
@@ -1876,15 +1876,15 @@ fun LocationSetupSearchingScreen(
                     Text(
                         text = if (isGreek) {
                             if (isLocatingGps) {
-                                "Λήψη συντεταγμένων GPS & υψομέτρου σε εξέλιξη… Ή αναζητήστε την πόλη ή το χωριό σας παρακάτω."
+                                "Λήψη σήματος GPS και υψομέτρου… Μπορείτε επίσης να αναζητήσετε πόλη παρακάτω."
                             } else {
-                                "Εντοπίστε αυτόματα την τοποθεσία σας με GPS ή αναζητήστε οποιαδήποτε πόλη, κωμόπολη ή χωριό σε όλο τον κόσμο."
+                                "Εντοπίστε αυτόματα το σημείο σας με GPS για άμεσο τοπικό καιρό ή αναζητήστε οποιαδήποτε πόλη ή χωριό στον κόσμο."
                             }
                         } else {
                             if (isLocatingGps) {
-                                "Acquiring your live GPS coordinates & altitude… Or search for any city or village below."
+                                "Locking onto your GPS signal and local elevation… You can also search for a city below."
                             } else {
-                                "Detect your current coordinates via GPS or search for any city, town, or mountain village worldwide."
+                                "Pinpoint your exact spot with GPS for instant local weather, or search any city, town, or village worldwide."
                             }
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -1922,9 +1922,9 @@ fun LocationSetupSearchingScreen(
                         Column(horizontalAlignment = Alignment.Start) {
                             Text(
                                 text = if (isGreek) {
-                                    if (isLocatingGps) "Αναζήτηση Σήματος GPS…" else "Αυτόματος Εντοπισμός Τοποθεσίας (GPS)"
+                                    if (isLocatingGps) "Εντοπισμός GPS…" else "Χρήση Τρέχουσας Τοποθεσίας"
                                 } else {
-                                    if (isLocatingGps) "Scanning GPS Satellites…" else "Auto-Detect My Location (GPS)"
+                                    if (isLocatingGps) "Locating via GPS…" else "Use My Current Location"
                                 },
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
@@ -1932,9 +1932,9 @@ fun LocationSetupSearchingScreen(
                             )
                             Text(
                                 text = if (isGreek) {
-                                    "Ακριβείς συντεταγμένες, υψόμετρο & τοπικός σταθμός"
+                                    "Άμεση τοπική πρόγνωση, υψόμετρο & κοντινές κάμερες"
                                 } else {
-                                    "Exact coordinates, elevation & local weather station"
+                                    "Instant local forecast, elevation & nearby cameras"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = EmeraldBreeze

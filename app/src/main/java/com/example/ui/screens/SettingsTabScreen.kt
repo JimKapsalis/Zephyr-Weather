@@ -106,10 +106,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.5.0 (Build 25)",
+    appVersionLabel: String = "v1.5.1 (Build 26)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.5.0",
+    latestReleaseTag: String = "v1.5.1",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
@@ -1092,20 +1092,20 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.5.0 Build 25)
+        // Section 8: GitHub Releases App Updater (v1.5.1 Build 26)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## 🌤️ Zephyr Weather v1.5.0 (Build 25) — Επίσημη Έκδοση\n" +
-                        "• Νέα Καρτέλα «Κάμερες» & Liquid Glass Μπάρα 5 Καρτελών: Ζωντανός χάρτης καμερών Windy για κάθε πόλη (Πόλη/Περιοχή/Χώρα, πλήρης οθόνη & HD στιγμιότυπα).\n" +
-                        "• Αυτόματος Έλεγχος Ενημερώσεων στο Παρασκήνιο & Παράθυρο Αλλαγών: Ελέγχει κάθε 6 ώρες για νέα APK και εμφανίζει τις αλλαγές σε κάθε ενημέρωση.\n" +
-                        "• Οδηγός Αρχικής Εγκατάστασης 2 Βημάτων, Ενιαία Δεδομένα Πόλης & Ομαλές GPU Fade-In Κάρτες."
+                    "## 🌤️ Zephyr Weather v1.5.1 (Build 26) — Επίσημη Έκδοση\n" +
+                        "• Ζωντανές Κάμερες Παγκοσμίως με Ανανέωση Κάθε Λεπτό: Διόρθωση ενσωμάτωσης κλειδιού Windy Webcams στα GitHub Release APK & αυτόματη ενημέρωση κάθε 60 δευτερόλεπτα.\n" +
+                        "• Ομαλότερη Κύλιση & Συνεχόμενα Weather Animations: Εξάλειψη κολλημάτων κατά το scroll σε όλες τις καρτέλες και πιο ζωντανά εφέ καιρού.\n" +
+                        "• Ένα Παράθυρο Αλλαγών ανά Έκδοση: Το What's New εμφανίζεται αυστηρά μία φορά μετά από κάθε νέα ενημέρωση."
                 } else {
-                    "## 🌤️ Zephyr Weather v1.5.0 (Build 25) — Official Release\n" +
-                        "• Dedicated Live Cameras Tab & 5-Tab Liquid Glass Dock: Always-working interactive Windy Live Webcams Map (Town/Region/Country zoom, fullscreen & HD snapshots).\n" +
-                        "• Background Auto-Updater & Post-Update Changelog: Checks GitHub Releases every 6h in the background and shows What's New after every update.\n" +
-                        "• Guided 2-Step First Setup, Unified Cross-Device Town Forecasts & Zero-Lag Reveal Choreography."
+                    "## 🌤️ Zephyr Weather v1.5.1 (Build 26) — Official Release\n" +
+                        "• Worldwide Live Cameras with 1-Minute Auto-Refresh: Hardened Windy Webcams API secret injection for GitHub Release APKs & automatic 60-second live updates.\n" +
+                        "• Silky-Smooth Scrolling & Continuous Weather Animations: Eliminated scroll frame jank across all 5 tabs and upgraded continuous weather animations.\n" +
+                        "• Once-Per-Update Changelog: What's New dialog now appears strictly once after each app upgrade."
                 }
             }
 

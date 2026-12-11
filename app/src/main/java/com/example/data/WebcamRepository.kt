@@ -87,7 +87,7 @@ class WebcamRepository(
     private val memoryCache = ConcurrentHashMap<String, CachedWebcamBatch>()
 
     fun isApiKeyConfigured(): Boolean {
-        val key = apiKeyProvider().trim()
+        val key = sanitizeApiKey(apiKeyProvider())
         return key.isNotEmpty() &&
             !key.equals("placeholder", ignoreCase = true) &&
             !key.startsWith("WINDY_WEBCAMS_API_KEY", ignoreCase = true)
@@ -118,7 +118,7 @@ class WebcamRepository(
             }
         }
 
-        val apiKey = apiKeyProvider().trim()
+        val apiKey = sanitizeApiKey(apiKeyProvider())
         val lang = if (languageCode.equals("el", ignoreCase = true)) "el" else "en"
 
         runCatching {
@@ -297,6 +297,19 @@ class WebcamRepository(
                 sin(dLon / 2.0) * sin(dLon / 2.0)
             val c = 2.0 * atan2(sqrt(a), sqrt(1.0 - a))
             return r * c
+        }
+
+        fun sanitizeApiKey(rawKey: String): String {
+            var cleaned = rawKey.trim()
+            if (cleaned.startsWith("WINDY_WEBCAMS_API_KEY=", ignoreCase = true)) {
+                cleaned = cleaned.substringAfter('=').trim()
+            }
+            if ((cleaned.startsWith("\"") && cleaned.endsWith("\"")) ||
+                (cleaned.startsWith("'") && cleaned.endsWith("'"))
+            ) {
+                cleaned = cleaned.substring(1, cleaned.length - 1).trim()
+            }
+            return cleaned
         }
 
         private fun extractShortTimeLabel(isoTimestamp: String): String {

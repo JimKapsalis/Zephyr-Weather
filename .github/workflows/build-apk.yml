@@ -52,6 +52,25 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Inject API Secrets (.env)
+        env:
+          WINDY_WEBCAMS_API_KEY: ${{ secrets.WINDY_WEBCAMS_API_KEY || vars.WINDY_WEBCAMS_API_KEY || secrets.WINDY_API_KEY || vars.WINDY_API_KEY }}
+          OPENWEATHERMAP_API_KEY: ${{ secrets.OPENWEATHERMAP_API_KEY || vars.OPENWEATHERMAP_API_KEY }}
+        run: |
+          : > .env
+          CLEAN_WINDY_KEY=$(printf '%s' "$WINDY_WEBCAMS_API_KEY" | tr -d '\r\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^WINDY_WEBCAMS_API_KEY=//; s/^["'"'"']//; s/["'"'"']$//')
+          CLEAN_OWM_KEY=$(printf '%s' "$OPENWEATHERMAP_API_KEY" | tr -d '\r\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^OPENWEATHERMAP_API_KEY=//; s/^["'"'"']//; s/["'"'"']$//')
+          if [[ -n "$CLEAN_WINDY_KEY" ]]; then
+            printf 'WINDY_WEBCAMS_API_KEY=%s\n' "$CLEAN_WINDY_KEY" >> .env
+            echo "WINDY_WEBCAMS_API_KEY: configured for release build (length=${#CLEAN_WINDY_KEY})."
+          else
+            echo "::warning::WINDY_WEBCAMS_API_KEY was NOT found in GitHub Repository Secrets or Variables (checked WINDY_WEBCAMS_API_KEY and WINDY_API_KEY). Live Webcams will require this key."
+          fi
+          if [[ -n "$CLEAN_OWM_KEY" ]]; then
+            printf 'OPENWEATHERMAP_API_KEY=%s\n' "$CLEAN_OWM_KEY" >> .env
+            echo "OPENWEATHERMAP_API_KEY: configured for release build."
+          fi
+
       - name: Run Unit & Robolectric Tests
         run: gradle :app:testDebugUnitTest
 
@@ -82,27 +101,15 @@ jobs:
             echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
           fi
 
-      - name: Inject Optional API Secrets (.env)
-        env:
-          WINDY_WEBCAMS_API_KEY: ${{ secrets.WINDY_WEBCAMS_API_KEY }}
-          OPENWEATHERMAP_API_KEY: ${{ secrets.OPENWEATHERMAP_API_KEY }}
-        run: |
-          : > .env
-          CLEAN_WINDY_KEY=$(printf '%s' "$WINDY_WEBCAMS_API_KEY" | tr -d '\r\n' | xargs)
-          CLEAN_OWM_KEY=$(printf '%s' "$OPENWEATHERMAP_API_KEY" | tr -d '\r\n' | xargs)
-          if [[ -n "$CLEAN_WINDY_KEY" ]]; then
-            printf 'WINDY_WEBCAMS_API_KEY=%s\n' "$CLEAN_WINDY_KEY" >> .env
-            echo "WINDY_WEBCAMS_API_KEY: configured for release build."
-          else
-            echo "::warning::WINDY_WEBCAMS_API_KEY secret is not set in GitHub Repository -> Settings -> Secrets and variables -> Actions. Live Webcams will require this secret."
-          fi
-          if [[ -n "$CLEAN_OWM_KEY" ]]; then
-            printf 'OPENWEATHERMAP_API_KEY=%s\n' "$CLEAN_OWM_KEY" >> .env
-            echo "OPENWEATHERMAP_API_KEY: configured for release build."
-          fi
-
       - name: Build Minified ARM-Only Release APK (${{ steps.version.outputs.tag_name }} • Build ${{ steps.version.outputs.version_code }})
-        run: gradle :app:assembleRelease
+        run: |
+          gradle :app:generateReleaseBuildConfig --rerun-tasks --no-build-cache
+          if grep -q 'WINDY_WEBCAMS_API_KEY = "placeholder"' app/build/generated/source/buildConfig/release/com/example/BuildConfig.java; then
+            echo "::warning::Release BuildConfig still has placeholder WINDY_WEBCAMS_API_KEY!"
+          else
+            echo "Verified: Release BuildConfig compiled with real WINDY_WEBCAMS_API_KEY."
+          fi
+          gradle :app:assembleRelease
 
       - name: Prepare Release APK & SHA-256 Checksum
         env:

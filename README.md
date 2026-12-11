@@ -6,7 +6,7 @@
 
 ### Live Town Cameras, Interactive Weather Radar, Photorealistic Skies & Fast Android Forecasts
 
-[![Download APK](https://img.shields.io/badge/⬇_Download_APK-v1.5.0_(Build_25)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.0.apk)
+[![Download APK](https://img.shields.io/badge/⬇_Download_APK-v1.5.1_(Build_26)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.1.apk)
 [![Total Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=github&label=Downloads&color=0EA5E9)](https://github.com/JimKapsalis/Zephyr-Weather/releases)
 [![Latest Release](https://img.shields.io/github/v/release/JimKapsalis/Zephyr-Weather?style=for-the-badge&logo=tag&label=Release&color=38BDF8)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 [![Build APK](https://img.shields.io/github/actions/workflow/status/JimKapsalis/Zephyr-Weather/build-apk.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20Build)](https://github.com/JimKapsalis/Zephyr-Weather/actions/workflows/build-apk.yml)
@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <b>Zephyr Weather v1.5.0 (Build 25)</b> (<code>com.jimkapsalis.zephyrweather</code>) is a fast, ultra-slim, zero-ad Android weather application crafted with <b>Kotlin</b> and <b>Jetpack Compose (Material 3)</b>.<br/>
+  <b>Zephyr Weather v1.5.1 (Build 26)</b> (<code>com.jimkapsalis.zephyrweather</code>) is a fast, ultra-slim, zero-ad Android weather application crafted with <b>Kotlin</b> and <b>Jetpack Compose (Material 3)</b>.<br/>
   Featuring a redesigned <b>5-Tab Liquid Glass Floating Navigation Dock</b>, a dedicated <b>Live Town Cameras</b> section (always-working interactive Windy Webcams Map + Windy API v3 HD snapshots), an interactive Live Weather Radar Map (ArcGIS Satellite/Dark/Streets + RainViewer Doppler), a <b>Doze-Friendly Background GitHub Releases Auto-Updater</b> with automatic post-update <b>What's New</b> changelogs, unified cross-device forecasts, photorealistic WebP skies, bilingual <b>English & Greek (Ελληνικά)</b> support, and 4 Liquid Glass home-screen widgets.
 </p>
 
@@ -38,25 +38,21 @@
 
 ---
 
-## 📲 Download & Install (`v1.5.0 • Build 25`)
+## 📲 Download & Install (`v1.5.1 • Build 26`)
 
 | Package | App ID | Version | Build | Direct Download |
 | :--- | :--- | :---: | :---: | :---: |
-| **`ZephyrWeather.1.5.0.apk`** | `com.jimkapsalis.zephyrweather` | `v1.5.0` | `Build 25` (`versionCode 25`) | [**⬇ Download `ZephyrWeather.1.5.0.apk`**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.0.apk) |
+| **`ZephyrWeather.1.5.1.apk`** | `com.jimkapsalis.zephyrweather` | `v1.5.1` | `Build 26` (`versionCode 26`) | [**⬇ Download `ZephyrWeather.1.5.1.apk`**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.1.apk) |
 
 - **Official GitHub Releases**: [`https://github.com/JimKapsalis/Zephyr-Weather/releases/latest`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
-- **Release Notes & Changelog**: [`releases/RELEASE_NOTES_v1.5.0.md`](./releases/RELEASE_NOTES_v1.5.0.md) • [`CHANGELOG.md`](./CHANGELOG.md)
-- **Bundled Repository APK Mirrors**:
-  - [`./public/assets/ZephyrWeather.1.5.0.apk`](./public/assets/ZephyrWeather.1.5.0.apk)
-  - [`./releases/ZephyrWeather.1.5.0.apk`](./releases/ZephyrWeather.1.5.0.apk)
-  - [`./ZephyrWeather.1.5.0.apk`](./ZephyrWeather.1.5.0.apk)
+- **Release Notes & Changelog**: [`releases/RELEASE_NOTES_v1.5.1.md`](./releases/RELEASE_NOTES_v1.5.1.md) • [`CHANGELOG.md`](./CHANGELOG.md)
 - **Background & In-App Updates**: Zephyr automatically checks GitHub Releases every 6 hours in the background (with reboot persistence & instant foreground sync) and alerts you when a new APK is live, or check manually anytime in **Settings → GitHub Releases App Updater**.
 
 ---
 
-## ✨ What's New in `v1.5.0 (Build 25)`
+## ✨ What's New in `v1.5.1 (Build 26)`
 
-> Full release notes: [`releases/RELEASE_NOTES_v1.5.0.md`](./releases/RELEASE_NOTES_v1.5.0.md) • Complete history: [`CHANGELOG.md`](./CHANGELOG.md)
+> Full release notes: [`releases/RELEASE_NOTES_v1.5.1.md`](./releases/RELEASE_NOTES_v1.5.1.md) • Complete history: [`CHANGELOG.md`](./CHANGELOG.md)
 
 ### 📷 Dedicated Live Cameras Tab (`Cameras` / `Κάμερες`)
 - **Works Immediately for Every Town Worldwide**: Tap the brand-new **Cameras** tab in the bottom navigation dock to explore an interactive, keyless **Windy Live Webcams Map** centered automatically on your active town — with **Town (11×)**, **Region (9×)**, and **Country (7×)** zoom presets, one-tap **Recenter**, a **Saved Cities Quick-Switcher**, live **Sky Telemetry**, and a **Fullscreen** immersive live camera modal.
