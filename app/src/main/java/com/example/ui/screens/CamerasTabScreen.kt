@@ -721,9 +721,9 @@ fun CamerasTabScreen(
                             )
                             Text(
                                 text = if (isGreek) {
-                                    "Προσθέστε το WINDY_WEBCAMS_API_KEY στα Secrets του AI Studio για να φορτώσουν όλες οι ζωντανές κάμερες παγκοσμίως."
+                                    "Προσθέστε το WINDY_WEBCAMS_API_KEY στα Secrets του AI Studio (και στο GitHub → Settings → Secrets → Actions για τα GitHub Release APK) και ξαναχτίστε το APK για να φορτώσουν όλες οι ζωντανές κάμερες παγκοσμίως."
                                 } else {
-                                    "Add WINDY_WEBCAMS_API_KEY in AI Studio Secrets to unlock all live webcams worldwide."
+                                    "Add WINDY_WEBCAMS_API_KEY in AI Studio Secrets (and in GitHub → Settings → Secrets → Actions for GitHub Release APKs), then rebuild to unlock all live webcams worldwide."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.78f)
