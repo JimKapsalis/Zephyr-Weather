@@ -132,6 +132,8 @@ import com.example.ui.theme.ZephyrGlassCard
 import com.example.ui.theme.ZephyrIconBadge
 import com.example.ui.theme.ZephyrTelemetryBar
 import com.example.ui.theme.ZephyrTrendSparkline
+import com.example.data.TownWebcamsUiState
+import com.example.ui.components.TownWebcamsDashboardSection
 import com.example.ui.theme.zephyrSmoothReveal
 import com.example.util.SevereWeatherAlertEvent
 import kotlinx.coroutines.delay
@@ -204,7 +206,9 @@ fun ForecastTabScreen(
     activeSevereAlert: SevereWeatherAlertEvent? = null,
     activeSevereAlerts: List<SevereWeatherAlertEvent> = emptyList(),
     dismissedAlertIds: Set<String> = emptySet(),
+    webcamsState: TownWebcamsUiState = TownWebcamsUiState.Idle,
     onRefresh: () -> Unit = {},
+    onRefreshWebcams: () -> Unit = {},
     onSearchQueryChange: (String) -> Unit = {},
     onAddAndSelectCity: (SavedCityEntity) -> Unit = {},
     onRequestGpsLocation: () -> Unit = {},
@@ -217,6 +221,7 @@ fun ForecastTabScreen(
     onSelectHourIndex: (Int) -> Unit,
     onToggleExpandDay: (Int) -> Unit,
     onNavigateToRadar: () -> Unit,
+    onOpenCamerasTab: () -> Unit = {},
     onScrollingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -361,7 +366,9 @@ fun ForecastTabScreen(
                 animationTriggerKey = animationTriggerKey,
                 resolvedAlerts = if (isActivePage) resolvedAlerts else emptyList(),
                 dismissedAlertIds = dismissedAlertIds,
+                webcamsState = if (isActivePage) webcamsState else TownWebcamsUiState.Idle,
                 onRefresh = onRefresh,
+                onRefreshWebcams = onRefreshWebcams,
                 onSearchQueryChange = onSearchQueryChange,
                 onAddAndSelectCity = onAddAndSelectCity,
                 onRequestGpsLocation = onRequestGpsLocation,
@@ -373,6 +380,7 @@ fun ForecastTabScreen(
                 onSelectHourIndex = onSelectHourIndex,
                 onToggleExpandDay = onToggleExpandDay,
                 onNavigateToRadar = onNavigateToRadar,
+                onOpenCamerasTab = onOpenCamerasTab,
                 onScrollingChanged = onListScrollingChanged
             )
         }
@@ -399,7 +407,9 @@ private fun ForecastCityPageColumn(
     animationTriggerKey: Int,
     resolvedAlerts: List<SevereWeatherAlertEvent>,
     dismissedAlertIds: Set<String>,
+    webcamsState: TownWebcamsUiState,
     onRefresh: () -> Unit,
+    onRefreshWebcams: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onAddAndSelectCity: (SavedCityEntity) -> Unit,
     onRequestGpsLocation: () -> Unit,
@@ -411,6 +421,7 @@ private fun ForecastCityPageColumn(
     onSelectHourIndex: (Int) -> Unit,
     onToggleExpandDay: (Int) -> Unit,
     onNavigateToRadar: () -> Unit,
+    onOpenCamerasTab: () -> Unit = {},
     onScrollingChanged: (Boolean) -> Unit
 ) {
     val listState = rememberLazyListState()
@@ -805,6 +816,28 @@ private fun ForecastCityPageColumn(
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                         .zephyrSmoothReveal(
                             revealKey = "rain_expected_${bundle.cityId}",
+                            revealedKeys = revealedItemKeys,
+                            durationMillis = 260,
+                            slideDistanceDp = 16.dp
+                        )
+                )
+            }
+
+            // 3c. Live Town Cameras (Windy Webcams API v3)
+            item(key = "town_webcams_section", contentType = "town_webcams") {
+                TownWebcamsDashboardSection(
+                    cityName = bundle.cityName,
+                    latitude = bundle.latitude,
+                    longitude = bundle.longitude,
+                    webcamsState = webcamsState,
+                    language = language,
+                    onRefreshWebcams = onRefreshWebcams,
+                    onOpenCamerasTab = onOpenCamerasTab,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .zephyrSmoothReveal(
+                            revealKey = "town_webcams_${bundle.cityId}",
                             revealedKeys = revealedItemKeys,
                             durationMillis = 260,
                             slideDistanceDp = 16.dp

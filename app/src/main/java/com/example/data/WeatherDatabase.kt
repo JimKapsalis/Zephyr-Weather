@@ -331,6 +331,59 @@ class WeatherPreferences(context: Context) {
         prefs.edit { putLong(KEY_LAST_GITHUB_SYNC_MS, epochMs) }
     }
 
+    fun loadBackgroundUpdateCheckEnabled(): Boolean = runCatching {
+        prefs.getBoolean(KEY_BACKGROUND_UPDATE_CHECK_ENABLED, true)
+    }.getOrDefault(true)
+
+    fun saveBackgroundUpdateCheckEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_BACKGROUND_UPDATE_CHECK_ENABLED, enabled) }
+    }
+
+    fun loadLastBackgroundUpdateCheckEpochMs(): Long = runCatching {
+        prefs.getLong(KEY_LAST_BG_UPDATE_CHECK_MS, 0L)
+    }.getOrDefault(0L)
+
+    fun saveLastBackgroundUpdateCheckEpochMs(epochMs: Long) {
+        prefs.edit { putLong(KEY_LAST_BG_UPDATE_CHECK_MS, epochMs) }
+    }
+
+    fun loadCachedGitHubUpdateInfo(): CachedGitHubUpdateInfo? {
+        return runCatching {
+            val tag = prefs.getString(KEY_CACHED_UPDATE_TAG, null)?.trim()
+            val downloadUrl = prefs.getString(KEY_CACHED_UPDATE_DOWNLOAD_URL, null)?.trim()
+            if (tag.isNullOrBlank() || downloadUrl.isNullOrBlank()) return@runCatching null
+            CachedGitHubUpdateInfo(
+                versionTag = tag,
+                downloadUrl = downloadUrl,
+                pageUrl = prefs.getString(KEY_CACHED_UPDATE_PAGE_URL, null)?.trim().orEmpty(),
+                releaseNotes = prefs.getString(KEY_CACHED_UPDATE_NOTES, null)?.takeIf { it.isNotBlank() },
+                totalDownloads = prefs.getInt(KEY_CACHED_UPDATE_TOTAL_DOWNLOADS, 0),
+                checkedAtEpochMs = prefs.getLong(KEY_LAST_BG_UPDATE_CHECK_MS, 0L)
+            )
+        }.getOrNull()
+    }
+
+    fun saveCachedGitHubUpdateInfo(info: CachedGitHubUpdateInfo) {
+        prefs.edit {
+            putString(KEY_CACHED_UPDATE_TAG, info.versionTag)
+            putString(KEY_CACHED_UPDATE_DOWNLOAD_URL, info.downloadUrl)
+            putString(KEY_CACHED_UPDATE_PAGE_URL, info.pageUrl)
+            putString(KEY_CACHED_UPDATE_NOTES, info.releaseNotes ?: "")
+            putInt(KEY_CACHED_UPDATE_TOTAL_DOWNLOADS, info.totalDownloads)
+            if (info.checkedAtEpochMs > 0L) {
+                putLong(KEY_LAST_BG_UPDATE_CHECK_MS, info.checkedAtEpochMs)
+            }
+        }
+    }
+
+    fun loadLastSeenAppVersionCode(): Int = runCatching {
+        prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0)
+    }.getOrDefault(0)
+
+    fun saveLastSeenAppVersionCode(versionCode: Int) {
+        prefs.edit { putInt(KEY_LAST_SEEN_VERSION_CODE, versionCode) }
+    }
+
     companion object {
         const val DEFAULT_LARISSA_CITY_ID = 258576L
         const val DEFAULT_GITHUB_REPO_SLUG = "JimKapsalis/Zephyr-Weather"
@@ -352,5 +405,22 @@ class WeatherPreferences(context: Context) {
         private const val KEY_DELETED_CITY_NAMES = "deleted_city_names_v1"
         private const val KEY_GITHUB_REPO_SLUG = "github_repo_slug_v1"
         private const val KEY_LAST_GITHUB_SYNC_MS = "last_github_sync_epoch_ms_v1"
+        private const val KEY_BACKGROUND_UPDATE_CHECK_ENABLED = "background_update_check_enabled_v1"
+        private const val KEY_LAST_BG_UPDATE_CHECK_MS = "last_background_update_check_ms_v1"
+        private const val KEY_CACHED_UPDATE_TAG = "cached_update_tag_v1"
+        private const val KEY_CACHED_UPDATE_DOWNLOAD_URL = "cached_update_download_url_v1"
+        private const val KEY_CACHED_UPDATE_PAGE_URL = "cached_update_page_url_v1"
+        private const val KEY_CACHED_UPDATE_NOTES = "cached_update_notes_v1"
+        private const val KEY_CACHED_UPDATE_TOTAL_DOWNLOADS = "cached_update_total_downloads_v1"
+        private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_app_version_code_v1"
     }
 }
+
+data class CachedGitHubUpdateInfo(
+    val versionTag: String,
+    val downloadUrl: String,
+    val pageUrl: String,
+    val releaseNotes: String?,
+    val totalDownloads: Int,
+    val checkedAtEpochMs: Long
+)

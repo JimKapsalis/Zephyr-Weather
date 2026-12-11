@@ -4,7 +4,30 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.4.8] — Build 23 (Latest Official Release)
+## [v1.5.0] — Build 24 (Latest Official Release)
+
+### 📦 Release Assets
+- **Package ID**: `com.jimkapsalis.zephyrweather`
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.0.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.0.apk)
+- **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.5.0.apk`](./public/assets/ZephyrWeather.1.5.0.apk)
+- **Bundled Release Folder**: [`releases/ZephyrWeather.1.5.0.apk`](./releases/ZephyrWeather.1.5.0.apk)
+- **Root APK Bundle**: [`ZephyrWeather.1.5.0.apk`](./ZephyrWeather.1.5.0.apk)
+
+### 📷 New Dedicated Live Cameras Tab & Redesigned 5-Tab Liquid Glass Navigation Bar
+- **Dedicated `Cameras` (`Κάμερες`) Tab**: Explore live interactive sky webcams around any town worldwide right inside Zephyr Weather with **Town (11×) / Region (9×) / Country (7×)** zoom presets, one-tap recenter, fullscreen live camera viewer, live sky telemetry (Temperature, Cloud Cover, Visibility), and native **Windy Webcams API v3** HD snapshots (*Webcams provided by Windy.com*).
+- **Redesigned 5-Tab Liquid Glass Floating Dock**: Elevated translucent floating crystal-glass navigation bar with multi-color 3D Liquid Glass icons (**Forecast**, **Radar**, **Cameras**, **Cities**, **Settings**), caustic specular top-rim shine, per-tab chromatic active capsules, spring-animated icon lift, and a live emerald update indicator dot on **Settings**.
+
+### 🔄 Background GitHub Auto-Updater & Automatic Post-Update "What's New" Changelog
+- **Doze-Friendly Background Update Search (`AppUpdateBackgroundJobService`)**: Automatically checks GitHub Releases every 6 hours in the background (with a Settings toggle, last-checked clock timestamp, reboot persistence, and instant foreground hydration) and sends a deduplicated one-tap notification whenever a newer APK is published.
+- **Automatic "What's New" Changelog Modal**: Existing users upgrading to a new release automatically see a curated, bilingual Liquid Glass **What's New** dialog once per build (and can reopen it anytime from **Settings**).
+
+### ⚡ Unified Cross-Device Town Data, Guided 2-Step Setup & GPU Fade-In Choreography
+- **Consistent Town Forecasts Across Devices**: Deterministic `0.02°` grid snapping, single canonical Open-Meteo model alignment, and server-timestamp indexing ensure everyone checking the same town sees matching live weather.
+- **Guided 2-Step First Setup & Smooth Reveal**: Introduces Zephyr Weather & creator Jim Kapsalis before location setup, paired with silky GPU-accelerated fade-in choreography across all 5 tabs.
+
+---
+
+## [v1.4.8] — Build 23
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`

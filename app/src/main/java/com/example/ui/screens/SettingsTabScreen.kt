@@ -106,13 +106,17 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.4.8 (Build 23)",
+    appVersionLabel: String = "v1.5.0 (Build 24)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.4.8",
+    latestReleaseTag: String = "v1.5.0",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
+    backgroundUpdateCheckEnabled: Boolean = true,
+    lastBackgroundUpdateCheckEpochMs: Long = 0L,
+    onToggleBackgroundUpdateCheck: (Boolean) -> Unit = {},
+    onOpenWhatsNewDialog: () -> Unit = {},
     onUpdateGitHubRepoSlug: (String) -> Unit = {},
     onOpenGitHubReleaseDownload: (directApk: Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
@@ -1088,20 +1092,20 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.4.8 Build 23)
+        // Section 8: GitHub Releases App Updater (v1.5.0 Build 24)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## 🌤️ Zephyr Weather v1.4.8 (Build 23) — Επίσημη Έκδοση\n" +
-                        "• Νέο Μοναδικό Package ID (com.jimkapsalis.zephyrweather) & Καθαρές Εκδόσεις v1.4.8: Σταθερό αναγνωριστικό εφαρμογής χωρίς συγκρούσεις και αυστηρή αντιστοίχιση tag έκδοσης.\n" +
-                        "• Πολύ Μικρότερο R8 ARM-Only APK & Μηδενικό Lag Κύλισης: Ενεργοποίηση R8 minification & resource shrinking στο release APK, αφαίρεση x86 βιβλιοθηκών και WebP φόντα ουρανού σε RGB_565.\n" +
-                        "• Ίδια Ζωντανά Δεδομένα σε Όλους + Άμεση Ενημέρωση σε Κάθε Άνοιγμα."
+                    "## 🌤️ Zephyr Weather v1.5.0 (Build 24) — Επίσημη Έκδοση\n" +
+                        "• Ζωντανές Κάμερες Πόλης (Windy Webcams API v3): Δείτε ζωντανές εικόνες ουρανού γύρω από την πόλη σας με πλήρη προβολή και timelapse.\n" +
+                        "• Αυτόματος Έλεγχος Ενημερώσεων στο Παρασκήνιο & Παράθυρο Αλλαγών: Ελέγχει κάθε 6 ώρες για νέα APK και εμφανίζει τις αλλαγές σε κάθε ενημέρωση.\n" +
+                        "• Οδηγός Αρχικής Εγκατάστασης 2 Βημάτων, Ενιαία Δεδομένα Πόλης & Ομαλές GPU Fade-In Κάρτες."
                 } else {
-                    "## 🌤️ Zephyr Weather v1.4.8 (Build 23) — Official Release\n" +
-                        "• Proper Package ID (com.jimkapsalis.zephyrweather) & Clean v1.4.8 Release Tags: Dedicated app identity with strict semver release tagging that always matches app version.\n" +
-                        "• Ultra-Slim R8 Minified ARM-Only Release APK & Zero-Lag Scrolling: Full R8 code/resource shrinking, dropped x86/x86_64 native libs, WebP sky backdrops in RGB_565, and zero-allocation scrolling.\n" +
-                        "• Unified Live Weather Across Devices + Fresh Fetch on Every Open."
+                    "## 🌤️ Zephyr Weather v1.5.0 (Build 24) — Official Release\n" +
+                        "• Live Town Cameras (Windy Webcams API v3): View nearby live sky snapshots, distance badges, daylight mode, and fullscreen timelapse links.\n" +
+                        "• Background Auto-Updater & Post-Update Changelog: Checks GitHub Releases every 6h in the background and shows What's New after every update.\n" +
+                        "• Guided 2-Step First Setup, Unified Cross-Device Town Forecasts & Zero-Lag Reveal Choreography."
                 }
             }
 
@@ -1192,6 +1196,66 @@ fun SettingsTabScreen(
                             )
                         }
 
+                        // Background Auto-Update Search toggle row
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color.White.copy(alpha = 0.06f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (backgroundUpdateCheckEnabled) EmeraldBreeze.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.14f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (isGreek) "Αυτόματη Αναζήτηση στο Παρασκήνιο" else "Background Update Search",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    val lastCheckText = remember(lastBackgroundUpdateCheckEpochMs, isGreek) {
+                                        if (lastBackgroundUpdateCheckEpochMs <= 0L) {
+                                            null
+                                        } else {
+                                            val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                                            val timeStr = fmt.format(java.util.Date(lastBackgroundUpdateCheckEpochMs))
+                                            if (isGreek) "Τελευταίος έλεγχος $timeStr" else "Last checked $timeStr"
+                                        }
+                                    }
+                                    Text(
+                                        text = if (backgroundUpdateCheckEnabled) {
+                                            val base = if (isGreek) "Έλεγχος κάθε 6 ώρες • Ειδοποίηση για νέο APK" else "Checks every 6h • Notifies on new APK"
+                                            if (lastCheckText != null) "$base • $lastCheckText" else base
+                                        } else {
+                                            if (isGreek) "Σε παύση • Χειροκίνητος έλεγχος μόνο" else "Paused • Manual update checks only"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (backgroundUpdateCheckEnabled) EmeraldBreeze.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.65f)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Switch(
+                                    checked = backgroundUpdateCheckEnabled,
+                                    onCheckedChange = onToggleBackgroundUpdateCheck,
+                                    modifier = Modifier.testTag("settings_background_updater_switch"),
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color(0xFF04141F),
+                                        checkedTrackColor = EmeraldBreeze,
+                                        uncheckedThumbColor = Color.White.copy(alpha = 0.78f),
+                                        uncheckedTrackColor = Color.White.copy(alpha = 0.16f)
+                                    )
+                                )
+                            }
+                        }
+
                         Surface(
                             shape = RoundedCornerShape(18.dp),
                             color = Color(0xFF0A192F).copy(alpha = 0.65f),
@@ -1199,7 +1263,7 @@ fun SettingsTabScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(18.dp))
-                                .clickable { onOpenGitHubReleaseDownload(true) }
+                                .clickable { onOpenWhatsNewDialog() }
                                 .testTag("settings_changelog_download_box")
                         ) {
                             Column(
@@ -1212,13 +1276,13 @@ fun SettingsTabScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = if (isGreek) "Release Changelog ($latestReleaseTag)" else "Release Changelog ($latestReleaseTag)",
+                                        text = if (isGreek) "Τι Νέο Υπάρχει ($latestReleaseTag)" else "What's New ($latestReleaseTag)",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = CyanGlow
                                     )
                                     Text(
-                                        text = if (isGreek) "⬇ Πατήστε για Λήψη APK" else "⬇ Tap to Download APK",
+                                        text = if (isGreek) "✨ Προβολή Αλλαγών" else "✨ View Changelog",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = EmeraldBreeze

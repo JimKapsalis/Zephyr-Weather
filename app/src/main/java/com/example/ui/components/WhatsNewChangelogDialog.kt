@@ -1,0 +1,307 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.model.AppLanguage
+import com.example.ui.WeatherViewModel
+import com.example.ui.theme.CyanGlow
+import com.example.ui.theme.CyanZephyr
+import com.example.ui.theme.EmeraldBreeze
+import com.example.ui.theme.AmberSol
+import com.example.ui.theme.WeatherIcons
+
+@Immutable
+private data class ChangelogHighlight(
+    val icon: ImageVector,
+    val accent: Color,
+    val titleEn: String,
+    val titleEl: String,
+    val bodyEn: String,
+    val bodyEl: String
+)
+
+/**
+ * Liquid Glass "What's New" Changelog dialog automatically presented once whenever an existing
+ * user updates Zephyr Weather to a newer version, and also accessible anytime from Settings.
+ */
+@Composable
+fun WhatsNewChangelogDialog(
+    language: AppLanguage,
+    versionLabel: String = WeatherViewModel.CURRENT_APP_VERSION_LABEL,
+    onDismiss: () -> Unit
+) {
+    val isGreek = language == AppLanguage.GREEK
+    val highlights = remember {
+        listOf(
+            ChangelogHighlight(
+                icon = WeatherIcons.Videocam,
+                accent = CyanGlow,
+                titleEn = "Dedicated Live Cameras Tab & 5-Tab Glass Dock",
+                titleEl = "Νέα Καρτέλα Ζωντανών Καμερών & Glass Dock",
+                bodyEn = "Explore live interactive sky cameras around any town in the new Cameras tab (Town/Region/Country zoom & fullscreen) inside a redesigned Liquid Glass navigation bar.",
+                bodyEl = "Εξερευνήστε ζωντανές κάμερες ουρανού σε κάθε πόλη από τη νέα καρτέλα Κάμερες (ζουμ Πόλη/Περιοχή/Χώρα & πλήρης οθόνη) με ανανεωμένη Liquid Glass μπάρα πλοήγησης."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.Refresh,
+                accent = EmeraldBreeze,
+                titleEn = "Background Auto-Updater",
+                titleEl = "Αυτόματος Έλεγχος στο Παρασκήνιο",
+                bodyEn = "Zephyr now checks GitHub Releases quietly in the background every 6 hours and sends a one-tap notification when a new APK arrives.",
+                bodyEl = "Το Zephyr ελέγχει αθόρυβα το GitHub Releases κάθε 6 ώρες στο παρασκήνιο και σας ειδοποιεί άμεσα μόλις κυκλοφορήσει νέο APK."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.WbSunny,
+                accent = AmberSol,
+                titleEn = "Unified Town Data & Smooth Reveal",
+                titleEl = "Ενιαία Δεδομένα Πόλης & Ομαλές Μεταβάσεις",
+                bodyEn = "Everyone checking the same town sees matching live forecasts, wrapped in silky GPU fade-in transitions with zero scroll lag.",
+                bodyEl = "Όλοι στην ίδια πόλη βλέπουν ακριβώς τα ίδια ζωντανά δεδομένα, με ομαλές GPU fade-in εμφανίσεις χωρίς κανένα κόλλημα."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.AutoAwesome,
+                accent = CyanZephyr,
+                titleEn = "Guided 2-Step Setup & What's New",
+                titleEl = "Οδηγός 2 Βημάτων & Ιστορικό Αλλαγών",
+                bodyEn = "Fresh welcome card introducing Zephyr Weather & creator Jim Kapsalis, plus automatic What's New notes after every update.",
+                bodyEl = "Ανανεωμένη αρχική παρουσίαση του Zephyr Weather & του δημιουργού Jim Kapsalis, και αυτόματη προβολή αλλαγών μετά από κάθε ενημέρωση."
+            )
+        )
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xF50B1C36),
+                                Color(0xF5071225)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 1.2.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                CyanGlow.copy(alpha = 0.65f),
+                                Color.White.copy(alpha = 0.16f),
+                                EmeraldBreeze.copy(alpha = 0.45f)
+                            )
+                        ),
+                        shape = RoundedCornerShape(30.dp)
+                    )
+                    .testTag("whats_new_changelog_dialog")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(22.dp)
+                ) {
+                    // Top header row with version badge + close button
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = EmeraldBreeze.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.65f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = WeatherIcons.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = EmeraldBreeze,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = if (isGreek) "ΝΕΑ ΕΚΔΟΣΗ • $versionLabel" else "UPDATED • $versionLabel",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = EmeraldBreeze
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("whats_new_close_button")
+                        ) {
+                            Icon(
+                                imageVector = WeatherIcons.Close,
+                                contentDescription = if (isGreek) "Κλείσιμο" else "Close",
+                                tint = Color.White.copy(alpha = 0.80f),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = if (isGreek) "Τι Νέο Υπάρχει στο Zephyr" else "What's New in Zephyr Weather",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (isGreek) {
+                            "Ευχαριστούμε για την ενημέρωση! Δείτε τι καινούργιο φέρνει η έκδοση $versionLabel:"
+                        } else {
+                            "Thanks for updating! Here is everything new in $versionLabel:"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.78f)
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Scrollable feature highlights list
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        highlights.forEach { item ->
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = Color.White.copy(alpha = 0.06f),
+                                border = BorderStroke(1.dp, item.accent.copy(alpha = 0.28f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(item.accent.copy(alpha = 0.16f))
+                                            .border(1.dp, item.accent.copy(alpha = 0.45f), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = item.icon,
+                                            contentDescription = null,
+                                            tint = item.accent,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = if (isGreek) item.titleEl else item.titleEn,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(
+                                            text = if (isGreek) item.bodyEl else item.bodyEn,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White.copy(alpha = 0.80f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(22.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EmeraldBreeze,
+                            contentColor = Color(0xFF04141F)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("whats_new_dismiss_button")
+                    ) {
+                        Text(
+                            text = if (isGreek) "Συνέχεια στην Πρόγνωση" else "Continue to Forecast",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = WeatherIcons.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

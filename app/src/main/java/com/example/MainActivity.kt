@@ -40,6 +40,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,6 +108,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -131,6 +133,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import com.example.ui.screens.CamerasTabScreen
 import com.example.ui.screens.CitiesTabScreen
 import com.example.ui.screens.ForecastTabScreen
 import com.example.ui.screens.RadarTabScreen
@@ -140,6 +143,7 @@ import com.example.ui.theme.CyanGlow
 import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
 import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.VioletStorm
 import com.example.ui.theme.WeatherIcons
 import com.example.ui.theme.zephyrSmoothReveal
 import com.example.util.SevereWeatherNotifier
@@ -710,6 +714,7 @@ fun ZephyrWeatherApp(
                         ZephyrBottomNavBar(
                             activeTab = state.activeTab,
                             language = state.language,
+                            hasAppUpdateAvailable = state.isNewGitHubReleaseAvailable,
                             onSelectTab = { viewModel.selectTab(it) }
                         )
                     }
@@ -786,7 +791,9 @@ fun ZephyrWeatherApp(
                                                 activeSevereAlert = state.activeSevereAlert,
                                                 activeSevereAlerts = state.activeSevereAlerts,
                                                 dismissedAlertIds = state.dismissedAlertIds,
+                                                webcamsState = state.townWebcamsState,
                                                 onRefresh = { viewModel.refreshCurrentWeather() },
+                                                onRefreshWebcams = { viewModel.refreshTownWebcams() },
                                                 onSearchQueryChange = { viewModel.updateSearchQuery(it) },
                                                 onAddAndSelectCity = { viewModel.addAndSelectCity(it) },
                                                 onRequestGpsLocation = triggerGpsLocate,
@@ -799,6 +806,7 @@ fun ZephyrWeatherApp(
                                                 onSelectHourIndex = { viewModel.selectHourIndex(it) },
                                                 onToggleExpandDay = { viewModel.toggleExpandedDay(it) },
                                                 onNavigateToRadar = { viewModel.selectTab(WeatherNavTab.RADAR) },
+                                                onOpenCamerasTab = { viewModel.selectTab(WeatherNavTab.CAMERAS) },
                                                 onScrollingChanged = onTabScrollingChanged
                                             )
                                         } else if (state.isInitialDbLoaded && state.savedCities.isEmpty()) {
@@ -870,7 +878,9 @@ fun ZephyrWeatherApp(
                                             activeSevereAlert = state.activeSevereAlert,
                                             activeSevereAlerts = state.activeSevereAlerts,
                                             dismissedAlertIds = state.dismissedAlertIds,
+                                            webcamsState = state.townWebcamsState,
                                             onRefresh = { viewModel.refreshCurrentWeather() },
+                                            onRefreshWebcams = { viewModel.refreshTownWebcams() },
                                             onSearchQueryChange = { viewModel.updateSearchQuery(it) },
                                             onAddAndSelectCity = { viewModel.addAndSelectCity(it) },
                                             onRequestGpsLocation = triggerGpsLocate,
@@ -883,6 +893,7 @@ fun ZephyrWeatherApp(
                                             onSelectHourIndex = { viewModel.selectHourIndex(it) },
                                             onToggleExpandDay = { viewModel.toggleExpandedDay(it) },
                                             onNavigateToRadar = { viewModel.selectTab(WeatherNavTab.RADAR) },
+                                            onOpenCamerasTab = { viewModel.selectTab(WeatherNavTab.CAMERAS) },
                                             onScrollingChanged = onTabScrollingChanged
                                         )
                                     }
@@ -934,6 +945,25 @@ fun ZephyrWeatherApp(
                                 } else {
                                     Box(modifier = Modifier.fillMaxSize())
                                 }
+                            }
+
+                            WeatherNavTab.CAMERAS -> {
+                                val fallbackCity = state.savedCities.find { it.id == state.selectedCityId }
+                                    ?: state.savedCities.firstOrNull()
+                                val resolvedCamBundle = (currentLoadingState as? LoadingState.Success)?.bundle
+                                    ?: state.primaryBundle
+                                    ?: fallbackCity?.let { viewModel.buildFallbackPreviewForUi(it) }
+                                CamerasTabScreen(
+                                    bundle = resolvedCamBundle,
+                                    savedCities = state.savedCities,
+                                    selectedCityId = state.selectedCityId,
+                                    units = state.units,
+                                    language = state.language,
+                                    webcamsState = state.townWebcamsState,
+                                    onSelectCity = { viewModel.selectCity(it, switchToForecastTab = false) },
+                                    onRefreshWebcams = { viewModel.refreshTownWebcams() },
+                                    onScrollingChanged = onTabScrollingChanged
+                                )
                             }
 
                             WeatherNavTab.CITIES -> CitiesTabScreen(
@@ -991,6 +1021,10 @@ fun ZephyrWeatherApp(
                                 latestReleaseNotes = state.latestReleaseNotes,
                                 isNewGitHubReleaseAvailable = state.isNewGitHubReleaseAvailable,
                                 totalApkDownloads = state.totalApkDownloads,
+                                backgroundUpdateCheckEnabled = state.backgroundUpdateCheckEnabled,
+                                lastBackgroundUpdateCheckEpochMs = state.lastBackgroundUpdateCheckEpochMs,
+                                onToggleBackgroundUpdateCheck = { viewModel.toggleBackgroundUpdateCheck(it) },
+                                onOpenWhatsNewDialog = { viewModel.openWhatsNewDialog() },
                                 onUpdateGitHubRepoSlug = { viewModel.updateGitHubRepoSlug(it) },
                                 onOpenGitHubReleaseDownload = { directApk ->
                                     viewModel.openGitHubReleaseDownload(context, directApk)
@@ -1004,6 +1038,14 @@ fun ZephyrWeatherApp(
                         }
                         }
                         }
+                    }
+
+                    if (state.showWhatsNewDialog && state.isInitialDbLoaded && !state.isLocationSetupOpen) {
+                        com.example.ui.components.WhatsNewChangelogDialog(
+                            language = state.language,
+                            versionLabel = state.appVersionLabel,
+                            onDismiss = { viewModel.dismissWhatsNewDialog() }
+                        )
                     }
 
                     Column(
@@ -1136,15 +1178,15 @@ fun ZephyrWeatherApp(
 fun ZephyrBottomNavBar(
     activeTab: WeatherNavTab,
     language: AppLanguage = AppLanguage.ENGLISH,
+    hasAppUpdateAvailable: Boolean = false,
     onSelectTab: (WeatherNavTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     val items = remember(language) {
         listOf(
             NavigationItemData(
                 tab = WeatherNavTab.FORECAST,
-                label = if (language == AppLanguage.GREEK) "Πρόγνωση" else "Forecast",
+                label = if (language == AppLanguage.GREEK) "Καιρός" else "Forecast",
                 activeIcon = WeatherIcons.PartlySunny,
                 inactiveIcon = WeatherIcons.PartlySunny,
                 tag = "nav_tab_forecast",
@@ -1156,6 +1198,14 @@ fun ZephyrBottomNavBar(
                 activeIcon = WeatherIcons.NavRadarActive,
                 inactiveIcon = WeatherIcons.NavRadarActive,
                 tag = "nav_tab_radar",
+                multiColorWhenActive = true
+            ),
+            NavigationItemData(
+                tab = WeatherNavTab.CAMERAS,
+                label = if (language == AppLanguage.GREEK) "Κάμερες" else "Cameras",
+                activeIcon = WeatherIcons.NavCamerasActive,
+                inactiveIcon = WeatherIcons.NavCamerasActive,
+                tag = "nav_tab_cameras",
                 multiColorWhenActive = true
             ),
             NavigationItemData(
@@ -1177,45 +1227,47 @@ fun ZephyrBottomNavBar(
         )
     }
 
+    // Luminous chromatic crystal glass outer rim
     val barOuterBorder = remember {
         BorderStroke(
-            width = 1.05.dp,
+            width = 1.15.dp,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    AmberSol.copy(alpha = 0.50f),
-                    Color.White.copy(alpha = 0.34f),
-                    CyanZephyr.copy(alpha = 0.50f)
+                    AmberSol.copy(alpha = 0.52f),
+                    CyanGlow.copy(alpha = 0.52f),
+                    VioletStorm.copy(alpha = 0.48f),
+                    EmeraldBreeze.copy(alpha = 0.52f)
                 )
             )
         )
     }
+    // Layered vertical Liquid Glass sheen + soft inner depth
     val barGlassSheen = remember {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.11f),
-                Color.White.copy(alpha = 0.03f),
-                Color(0xFF040D1B).copy(alpha = 0.16f)
+                Color.White.copy(alpha = 0.14f),
+                Color(0xFF0D2342).copy(alpha = 0.42f),
+                Color(0xFF040D1B).copy(alpha = 0.55f)
             )
         )
     }
-    val activeTabBorder = remember {
-        BorderStroke(
-            width = 1.0.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    AmberSol.copy(alpha = 0.62f),
-                    CyanZephyr.copy(alpha = 0.60f)
-                )
+    val topCausticHighlight = remember {
+        Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color.White.copy(alpha = 0.42f),
+                CyanGlow.copy(alpha = 0.52f),
+                Color.White.copy(alpha = 0.38f),
+                Color.Transparent
             )
         )
     }
-
     val bottomBarBackdropBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
                 Color.Transparent,
-                Color(0xFF030B17).copy(alpha = 0.78f),
-                Color(0xFF020813).copy(alpha = 0.94f)
+                Color(0xFF030B17).copy(alpha = 0.68f),
+                Color(0xFF020813).copy(alpha = 0.92f)
             )
         )
     }
@@ -1225,120 +1277,187 @@ fun ZephyrBottomNavBar(
             .fillMaxWidth()
             .background(bottomBarBackdropBrush)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag("weather_bottom_bar")
     ) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = Color(0xFF061326).copy(alpha = 0.92f),
+            shape = RoundedCornerShape(32.dp),
+            color = Color(0xFF06152B).copy(alpha = 0.88f),
             border = barOuterBorder,
-            shadowElevation = 0.dp,
+            shadowElevation = 12.dp,
             tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(barGlassSheen)
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
             ) {
-                items.forEachIndexed { index, item ->
-                    val isSelected = activeTab == item.tab
-                    val activeIndicatorBrush = remember(item.tab) {
-                        when (item.tab) {
-                            WeatherNavTab.FORECAST -> Brush.horizontalGradient(listOf(AmberSol, CyanZephyr))
-                            WeatherNavTab.RADAR -> Brush.horizontalGradient(listOf(CyanZephyr, EmeraldBreeze))
-                            WeatherNavTab.CITIES -> Brush.horizontalGradient(listOf(EmeraldBreeze, AmberSol))
-                            WeatherNavTab.SETTINGS -> Brush.horizontalGradient(listOf(CyanGlow, AmberSol))
-                        }
-                    }
-                    val glowTint = when (item.tab) {
-                        WeatherNavTab.FORECAST -> AmberSol
-                        WeatherNavTab.RADAR -> CyanZephyr
-                        WeatherNavTab.CITIES -> EmeraldBreeze
-                        WeatherNavTab.SETTINGS -> CyanGlow
-                    }
-                    val tabBgColor by animateColorAsState(
-                        targetValue = if (isSelected) Color.White.copy(alpha = 0.15f) else Color.Transparent,
-                        animationSpec = tween(220),
-                        label = "navTabBg_${item.tab.name}"
-                    )
-                    val indicatorWidth by animateDpAsState(
-                        targetValue = if (isSelected) 22.dp else 0.dp,
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                        label = "navTabIndicator_${item.tab.name}"
-                    )
-                    val selectionScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.14f else 0.96f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
-                        label = "navTabIconScale_${item.tab.name}"
-                    )
+                // Specular top caustic rim glint across the floating glass capsule
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .height(1.dp)
+                        .align(Alignment.TopCenter)
+                        .background(topCausticHighlight)
+                )
 
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = tabBgColor,
-                        border = if (isSelected) activeTabBorder else null,
-                        shadowElevation = 0.dp,
-                        tonalElevation = 0.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(22.dp))
-                            .clickable { onSelectTab(item.tab) }
-                            .testTag(item.tag)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Box(
-                                modifier = Modifier.size(28.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                // Clean static soft halo behind active navigation icon (zero continuous redraws)
-                                if (isSelected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(26.dp)
-                                            .clip(CircleShape)
-                                            .background(glowTint.copy(alpha = 0.20f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 5.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items.forEach { item ->
+                        val isSelected = activeTab == item.tab
+                        val activeIndicatorBrush = remember(item.tab) {
+                            when (item.tab) {
+                                WeatherNavTab.FORECAST -> Brush.horizontalGradient(listOf(AmberSol, CyanZephyr))
+                                WeatherNavTab.RADAR -> Brush.horizontalGradient(listOf(CyanZephyr, EmeraldBreeze))
+                                WeatherNavTab.CAMERAS -> Brush.horizontalGradient(listOf(CyanZephyr, VioletStorm))
+                                WeatherNavTab.CITIES -> Brush.horizontalGradient(listOf(EmeraldBreeze, AmberSol))
+                                WeatherNavTab.SETTINGS -> Brush.horizontalGradient(listOf(CyanGlow, VioletStorm))
+                            }
+                        }
+                        val glowTint = when (item.tab) {
+                            WeatherNavTab.FORECAST -> AmberSol
+                            WeatherNavTab.RADAR -> CyanZephyr
+                            WeatherNavTab.CAMERAS -> VioletStorm
+                            WeatherNavTab.CITIES -> EmeraldBreeze
+                            WeatherNavTab.SETTINGS -> CyanGlow
+                        }
+                        val activeCapsuleBorder = remember(item.tab) {
+                            BorderStroke(
+                                width = 1.0.dp,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        glowTint.copy(alpha = 0.72f),
+                                        Color.White.copy(alpha = 0.34f),
+                                        CyanZephyr.copy(alpha = 0.55f)
                                     )
+                                )
+                            )
+                        }
+                        val activeCapsuleFill = remember(item.tab) {
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    glowTint.copy(alpha = 0.24f),
+                                    Color.White.copy(alpha = 0.08f)
+                                )
+                            )
+                        }
+                        val indicatorWidth by animateDpAsState(
+                            targetValue = if (isSelected) 20.dp else 0.dp,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
+                            label = "navTabIndicator_${item.tab.name}"
+                        )
+                        val selectionScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.12f else 0.94f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
+                            label = "navTabIconScale_${item.tab.name}"
+                        )
+                        val iconLiftPx by animateFloatAsState(
+                            targetValue = if (isSelected) -3.5f else 0f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
+                            label = "navTabLift_${item.tab.name}"
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = Color.Transparent,
+                            border = if (isSelected) activeCapsuleBorder else null,
+                            shadowElevation = 0.dp,
+                            tonalElevation = 0.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(24.dp))
+                                .then(
+                                    if (isSelected) Modifier.background(activeCapsuleFill) else Modifier
+                                )
+                                .clickable { onSelectTab(item.tab) }
+                                .testTag(item.tag)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 7.dp, horizontal = 2.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(28.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isSelected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(27.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    Brush.radialGradient(
+                                                        colors = listOf(
+                                                            glowTint.copy(alpha = 0.36f),
+                                                            Color.Transparent
+                                                        )
+                                                    )
+                                                )
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = if (isSelected) item.activeIcon else item.inactiveIcon,
+                                        contentDescription = item.label,
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier
+                                            .size(23.dp)
+                                            .graphicsLayer {
+                                                scaleX = selectionScale
+                                                scaleY = selectionScale
+                                                translationY = iconLiftPx
+                                                alpha = if (isSelected) 1f else 0.84f
+                                            }
+                                    )
+                                    // Subtle glowing update badge on Settings when a newer GitHub Release is available
+                                    if (item.tab == WeatherNavTab.SETTINGS && hasAppUpdateAvailable) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .align(Alignment.TopEnd)
+                                                .clip(CircleShape)
+                                                .background(EmeraldBreeze)
+                                                .border(1.dp, Color(0xFF06152B), CircleShape)
+                                        )
+                                    }
                                 }
-                                Icon(
-                                    imageVector = if (isSelected) item.activeIcon else item.inactiveIcon,
-                                    contentDescription = item.label,
-                                    tint = Color.Unspecified,
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = item.label,
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                    letterSpacing = (-0.2).sp,
+                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.78f),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Box(
                                     modifier = Modifier
-                                        .size(24.dp)
-                                        .graphicsLayer {
-                                            scaleX = selectionScale
-                                            scaleY = selectionScale
-                                        }
+                                        .width(indicatorWidth)
+                                        .height(3.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(activeIndicatorBrush)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = item.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
-                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.92f),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .width(indicatorWidth)
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(activeIndicatorBrush)
-                            )
                         }
                     }
                 }

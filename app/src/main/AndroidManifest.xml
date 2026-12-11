@@ -92,6 +92,12 @@
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- Background GitHub Releases App Update Checker JobService -->
+        <service
+            android:name=".util.AppUpdateBackgroundJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Background Weather Alarm & Boot Receiver for Push Notifications -->
         <receiver
             android:name=".util.WeatherAlarmReceiver"

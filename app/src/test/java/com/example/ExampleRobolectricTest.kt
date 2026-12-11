@@ -709,27 +709,28 @@ class ExampleRobolectricTest {
     @Test
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
-        assertEquals("1.4.8", BuildConfig.VERSION_NAME)
-        assertEquals(23, BuildConfig.VERSION_CODE)
-        assertEquals("v1.4.8", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(23, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.4.8.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.4.8", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.4.8.apk"))
-        assertEquals("v1.5", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.5 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5", "v1.4.8"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.apk", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.4.8", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.4.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.4.8"))
+        assertEquals("1.5.0", BuildConfig.VERSION_NAME)
+        assertEquals(24, BuildConfig.VERSION_CODE)
+        assertEquals("v1.5.0", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(24, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.5.0.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.5.0", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.0.apk"))
+        assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.0"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.0", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.0"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.0"))
 
         // Verify reworked radar layer titles and dark radar map style
         assertEquals("Precipitation", com.example.model.RadarLayerMode.RAIN.localizedTitle(com.example.model.AppLanguage.ENGLISH))
@@ -830,7 +831,8 @@ class ExampleRobolectricTest {
             "ZephyrWeather.1.4.2.apk",
             "ZephyrWeather.1.4.5.apk",
             "ZephyrWeather.1.4.6.apk",
-            "ZephyrWeather.1.4.7.apk"
+            "ZephyrWeather.1.4.7.apk",
+            "ZephyrWeather.1.4.8.apk"
         ).forEach { oldName ->
             java.io.File(rootDir, oldName).delete()
             java.io.File(assetsDir, oldName).delete()
@@ -849,15 +851,15 @@ class ExampleRobolectricTest {
             .maxByOrNull { it.lastModified() }
         if (sourceApk != null) {
             val apkBytes = sourceApk.readBytes()
-            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.4.8.apk")
+            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.5.0.apk")
             rootApk.writeBytes(apkBytes)
             assertTrue(rootApk.exists() && rootApk.length() > 100_000L)
 
-            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.4.8.apk")
+            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.5.0.apk")
             assetsApk.writeBytes(apkBytes)
             assertTrue(assetsApk.exists() && assetsApk.length() > 100_000L)
 
-            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.4.8.apk")
+            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.5.0.apk")
             releasesApk.writeBytes(apkBytes)
             assertTrue(releasesApk.exists() && releasesApk.length() > 100_000L)
         }
@@ -878,25 +880,25 @@ class ExampleRobolectricTest {
                 )
             ),
             com.example.network.GitHubReleaseResponse(
-                tagName = "v1.5.0",
-                name = "Zephyr Weather v1.5.0 (Build 22)",
+                tagName = "v1.6.0",
+                name = "Zephyr Weather v1.6.0 (Build 25)",
                 body = "Next release improvements",
-                htmlUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.0",
+                htmlUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.6.0",
                 assets = listOf(
                     com.example.network.GitHubReleaseAssetDto(
-                        name = "ZephyrWeather.1.5.0.apk",
-                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.0/ZephyrWeather.1.5.0.apk",
+                        name = "ZephyrWeather.1.6.0.apk",
+                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.6.0/ZephyrWeather.1.6.0.apk",
                         downloadCount = 1510
                     )
                 )
             ),
             com.example.network.GitHubReleaseResponse(
-                tagName = "v1.4.7",
-                name = "Zephyr Weather v1.4.7 (Build 21)",
+                tagName = "v1.5.0",
+                name = "Zephyr Weather v1.5.0 (Build 24)",
                 assets = listOf(
                     com.example.network.GitHubReleaseAssetDto(
-                        name = "ZephyrWeather.1.4.7.apk",
-                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.4.7/ZephyrWeather.1.4.7.apk",
+                        name = "ZephyrWeather.1.5.0.apk",
+                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.0/ZephyrWeather.1.5.0.apk",
                         downloadCount = 310
                     )
                 )
@@ -910,10 +912,10 @@ class ExampleRobolectricTest {
             fallbackDownloadFloor = 1803
         )
         assertTrue(resolved != null)
-        assertEquals("v1.5.0", resolved!!.versionTag)
-        assertEquals("ZephyrWeather.1.5.0.apk", resolved.apkFileName)
+        assertEquals("v1.6.0", resolved!!.versionTag)
+        assertEquals("ZephyrWeather.1.6.0.apk", resolved.apkFileName)
         assertEquals(
-            "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.0/ZephyrWeather.1.5.0.apk",
+            "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.6.0/ZephyrWeather.1.6.0.apk",
             resolved.downloadUrl
         )
         assertEquals(2240, resolved.totalDownloads)
@@ -924,31 +926,31 @@ class ExampleRobolectricTest {
             )
         )
         assertEquals(
-            "ZephyrWeather.1.4.8.apk",
-            com.example.ui.WeatherViewModel.sanitizeApkFileName("path/to/ZephyrWeather.1.4.8.apk")
+            "ZephyrWeather.1.5.0.apk",
+            com.example.ui.WeatherViewModel.sanitizeApkFileName("path/to/ZephyrWeather.1.5.0.apk")
         )
 
-        // Verify clean v1.4.8 tag always wins over messy legacy tags like zephyrweather148
+        // Verify clean v1.5.0 tag always wins over messy legacy tags like zephyrweather150
         val messyVsClean = com.example.ui.WeatherViewModel.resolveBestGitHubRelease(
             releases = listOf(
                 com.example.network.GitHubReleaseResponse(
-                    tagName = "zephyrweather148",
-                    name = "ZephyrWeather 1.4.8",
+                    tagName = "zephyrweather150",
+                    name = "ZephyrWeather 1.5.0",
                     assets = listOf(
                         com.example.network.GitHubReleaseAssetDto(
-                            name = "ZephyrWeather.1.4.8.apk",
-                            browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/zephyrweather148/ZephyrWeather.1.4.8.apk",
+                            name = "ZephyrWeather.1.5.0.apk",
+                            browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/zephyrweather150/ZephyrWeather.1.5.0.apk",
                             downloadCount = 10
                         )
                     )
                 ),
                 com.example.network.GitHubReleaseResponse(
-                    tagName = "v1.4.8",
-                    name = "Zephyr Weather v1.4.8 (Build 23)",
+                    tagName = "v1.5.0",
+                    name = "Zephyr Weather v1.5.0 (Build 24)",
                     assets = listOf(
                         com.example.network.GitHubReleaseAssetDto(
-                            name = "ZephyrWeather.1.4.8.apk",
-                            browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.4.8/ZephyrWeather.1.4.8.apk",
+                            name = "ZephyrWeather.1.5.0.apk",
+                            browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.0/ZephyrWeather.1.5.0.apk",
                             downloadCount = 20
                         )
                     )
@@ -957,9 +959,9 @@ class ExampleRobolectricTest {
             owner = "JimKapsalis",
             repo = "Zephyr-Weather"
         )
-        assertEquals("v1.4.8", messyVsClean?.versionTag)
+        assertEquals("v1.5.0", messyVsClean?.versionTag)
         assertEquals(
-            "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.4.8/ZephyrWeather.1.4.8.apk",
+            "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.0/ZephyrWeather.1.5.0.apk",
             messyVsClean?.downloadUrl
         )
     }
@@ -1134,6 +1136,244 @@ class ExampleRobolectricTest {
         val canonicalB = repo.resolveCanonicalCoordinatesAndElevation(phoneBVillage)
         assertEquals("Both phones in the same unlisted village must snap to the exact same 0.02° grid point", canonicalA, canonicalB)
         assertEquals("Unlisted villages must delegate elevation to server-side Copernicus DEM (null)", null, canonicalA.third)
+    }
+
+    @Test
+    fun `verify WebcamRepository checks API key, expands search radius, and sorts closest cameras first`() = kotlinx.coroutines.test.runTest {
+        val unconfiguredRepo = com.example.data.WebcamRepository(
+            apiKeyProvider = { "placeholder" }
+        )
+        assertFalse(unconfiguredRepo.isApiKeyConfigured())
+        val unconfiguredState = unconfiguredRepo.fetchNearbyWebcams("Larissa", 39.6390, 22.4191)
+        assertTrue(unconfiguredState is com.example.data.TownWebcamsUiState.ApiKeyNotConfigured)
+
+        var requestedRadii = mutableListOf<String>()
+        val fakeWindyApi = object : com.example.network.WindyWebcamApiService {
+            override suspend fun getNearbyWebcams(
+                apiKey: String,
+                nearby: String,
+                include: String,
+                limit: Int,
+                lang: String
+            ): com.example.network.WindyWebcamsResponse {
+                requestedRadii.add(nearby)
+                return if (nearby.endsWith(",50")) {
+                    com.example.network.WindyWebcamsResponse(total = 0, webcams = emptyList())
+                } else {
+                    com.example.network.WindyWebcamsResponse(
+                        total = 2,
+                        webcams = listOf(
+                            com.example.network.WindyWebcamDto(
+                                webcamId = "far_cam",
+                                title = "Volos Port Live",
+                                status = "active",
+                                lastUpdatedOn = "2026-12-11T10:15:00Z",
+                                location = com.example.network.WindyWebcamLocationDto(
+                                    city = "Volos",
+                                    region = "Thessaly",
+                                    country = "Greece",
+                                    latitude = 39.3621,
+                                    longitude = 22.9422
+                                ),
+                                images = com.example.network.WindyWebcamImagesDto(
+                                    current = com.example.network.WindyWebcamImageSetDto(
+                                        preview = "https://images-webcams.windy.com/preview/far.jpg",
+                                        full = "https://images-webcams.windy.com/full/far.jpg"
+                                    )
+                                ),
+                                player = com.example.network.WindyWebcamPlayerDto(day = "https://webcams.windy.com/player/far/day"),
+                                urls = com.example.network.WindyWebcamUrlsDto(detail = "https://www.windy.com/webcams/far_cam")
+                            ),
+                            com.example.network.WindyWebcamDto(
+                                webcamId = "near_cam",
+                                title = "Larissa Central Square",
+                                status = "active",
+                                lastUpdatedOn = "2026-12-11T10:20:00Z",
+                                location = com.example.network.WindyWebcamLocationDto(
+                                    city = "Larissa",
+                                    region = "Thessaly",
+                                    country = "Greece",
+                                    latitude = 39.6401,
+                                    longitude = 22.4205
+                                ),
+                                images = com.example.network.WindyWebcamImagesDto(
+                                    current = com.example.network.WindyWebcamImageSetDto(
+                                        preview = "https://images-webcams.windy.com/preview/near.jpg",
+                                        full = "https://images-webcams.windy.com/full/near.jpg"
+                                    )
+                                )
+                            )
+                        )
+                    )
+                }
+            }
+        }
+
+        val configuredRepo = com.example.data.WebcamRepository(
+            apiService = fakeWindyApi,
+            apiKeyProvider = { "test-valid-key-123" }
+        )
+        assertTrue(configuredRepo.isApiKeyConfigured())
+        val state = configuredRepo.fetchNearbyWebcams("Larissa", 39.6390, 22.4191, "en")
+        assertTrue(state is com.example.data.TownWebcamsUiState.Ready)
+        val ready = state as com.example.data.TownWebcamsUiState.Ready
+        assertEquals(2, requestedRadii.size)
+        assertEquals(120, ready.radiusKm)
+        assertEquals(2, ready.cameras.size)
+        assertEquals("near_cam", ready.cameras.first().id)
+        assertTrue(ready.cameras[0].distanceKm < ready.cameras[1].distanceKm)
+        assertEquals("10:20 UTC", ready.cameras.first().lastUpdatedLabel)
+        assertEquals(
+            "https://www.windy.com/?webcams,39.6390,22.4191,10",
+            com.example.data.WebcamRepository.buildWindyMapUrl(39.6390, 22.4191)
+        )
+        assertEquals(
+            "https://www.windy.com/?webcams,39.6390,22.4191,11",
+            com.example.data.WebcamRepository.buildWindyMapUrl(39.6390, 22.4191, zoom = 11)
+        )
+        assertEquals(
+            "https://www.windy.com/?webcams,39.6390,22.4191,14",
+            com.example.data.WebcamRepository.buildWindyMapUrl(39.6390, 22.4191, zoom = 99)
+        )
+    }
+
+    @Test
+    fun `verify background GitHub updater scheduling, end-to-end release check, and What's New version tracking`() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = WeatherPreferences(context)
+
+        // 1. Default enabled + schedules JOB_ID_APP_UPDATE_CHECK in JobScheduler
+        assertTrue(prefs.loadBackgroundUpdateCheckEnabled())
+        com.example.util.WeatherBackgroundSyncScheduler.scheduleBackgroundUpdateCheck(
+            context = context,
+            enabled = true,
+            forceReschedule = true
+        )
+        val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as android.app.job.JobScheduler
+        val scheduledJob = scheduler.allPendingJobs.firstOrNull {
+            it.id == com.example.util.WeatherBackgroundSyncScheduler.JOB_ID_APP_UPDATE_CHECK
+        }
+        org.junit.Assert.assertNotNull("Background update JobInfo must be scheduled when enabled", scheduledJob)
+        assertEquals(
+            com.example.util.AppUpdateBackgroundJobService::class.java.name,
+            scheduledJob?.service?.className
+        )
+
+        // 2. End-to-end background GitHub Releases check discovers a newer release & persists it to disk
+        val fakeGitHubApi = object : com.example.network.GeoLocationLookupService {
+            override suspend fun detectIpLocation(): com.example.network.GeoIpLocationResponse =
+                com.example.network.GeoIpLocationResponse()
+            override suspend fun detectIpLocationBackup(): com.example.network.IpWhoIsResponse =
+                com.example.network.IpWhoIsResponse()
+            override suspend fun reverseGeocode(
+                latitude: Double,
+                longitude: Double,
+                language: String
+            ): com.example.network.ReverseGeocodeResponse = com.example.network.ReverseGeocodeResponse()
+            override suspend fun searchVillagesAndTowns(
+                query: String,
+                format: String,
+                addressDetails: Int,
+                limit: Int,
+                acceptLanguage: String,
+                userAgent: String
+            ): List<com.example.network.NominatimPlaceDto> = emptyList()
+            override suspend fun getLatestGitHubRelease(
+                owner: String,
+                repo: String,
+                accept: String,
+                userAgent: String
+            ): com.example.network.GitHubReleaseResponse = com.example.network.GitHubReleaseResponse(
+                tagName = "v1.6.0",
+                name = "Zephyr Weather v1.6.0",
+                body = "New mountain radar layers and storm alerts",
+                htmlUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.6.0",
+                assets = listOf(
+                    com.example.network.GitHubReleaseAssetDto(
+                        name = "ZephyrWeather.1.6.0.apk",
+                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.6.0/ZephyrWeather.1.6.0.apk",
+                        size = 2_200_000L,
+                        downloadCount = 1_420
+                    )
+                )
+            )
+            override suspend fun getAllGitHubReleases(
+                owner: String,
+                repo: String,
+                perPage: Int,
+                accept: String,
+                userAgent: String
+            ): List<com.example.network.GitHubReleaseResponse> = listOf(
+                getLatestGitHubRelease(owner, repo, accept, userAgent),
+                com.example.network.GitHubReleaseResponse(
+                    tagName = "v1.5.0",
+                    assets = listOf(
+                        com.example.network.GitHubReleaseAssetDto(
+                            name = "ZephyrWeather.1.5.0.apk",
+                            browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.0/ZephyrWeather.1.5.0.apk",
+                            downloadCount = 1_080
+                        )
+                    )
+                )
+            )
+        }
+
+        val checkResult = com.example.util.WeatherBackgroundSyncScheduler.performBackgroundAppUpdateCheck(
+            context = context,
+            forceCheck = true,
+            apiService = fakeGitHubApi
+        )
+        assertTrue("Background updater must execute check", checkResult.checked)
+        assertTrue("Background updater must detect v1.6.0 as newer than v1.5.0", checkResult.hasNewerRelease)
+        assertEquals("v1.6.0", checkResult.resolvedVersionTag)
+        val persistedUpdate = prefs.loadCachedGitHubUpdateInfo()
+        org.junit.Assert.assertNotNull("CachedGitHubUpdateInfo must be saved after background discovery", persistedUpdate)
+        assertEquals("v1.6.0", persistedUpdate?.versionTag)
+        assertEquals(
+            "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.6.0/ZephyrWeather.1.6.0.apk",
+            persistedUpdate?.downloadUrl
+        )
+        assertEquals(2_500, persistedUpdate?.totalDownloads)
+        assertTrue("Last checked timestamp must be recorded", prefs.loadLastBackgroundUpdateCheckEpochMs() > 0L)
+
+        // 3. Disabling cancels the scheduled job and skips non-forced background checks
+        prefs.saveBackgroundUpdateCheckEnabled(false)
+        com.example.util.WeatherBackgroundSyncScheduler.scheduleBackgroundUpdateCheck(
+            context = context,
+            enabled = false,
+            forceReschedule = true
+        )
+        org.junit.Assert.assertNull(
+            "Background update JobInfo must be cancelled when disabled",
+            scheduler.allPendingJobs.firstOrNull {
+                it.id == com.example.util.WeatherBackgroundSyncScheduler.JOB_ID_APP_UPDATE_CHECK
+            }
+        )
+        val skippedResult = com.example.util.WeatherBackgroundSyncScheduler.performBackgroundAppUpdateCheck(
+            context = context,
+            forceCheck = false,
+            apiService = fakeGitHubApi
+        )
+        assertFalse("Background updater must skip cleanly when user disabled it", skippedResult.checked)
+
+        // 4. What's New last-seen build number tracks upgrades accurately
+        assertEquals(0, prefs.loadLastSeenAppVersionCode())
+        prefs.saveLastSeenAppVersionCode(com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals(com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER, prefs.loadLastSeenAppVersionCode())
+
+        // 5. Verify 5-tab navigation dock & dedicated Cameras tab icons instantiate cleanly
+        assertEquals(
+            listOf(
+                com.example.ui.WeatherNavTab.FORECAST,
+                com.example.ui.WeatherNavTab.RADAR,
+                com.example.ui.WeatherNavTab.CAMERAS,
+                com.example.ui.WeatherNavTab.CITIES,
+                com.example.ui.WeatherNavTab.SETTINGS
+            ),
+            com.example.ui.WeatherNavTab.entries
+        )
+        org.junit.Assert.assertNotNull(com.example.ui.theme.WeatherIcons.NavCamerasActive)
+        org.junit.Assert.assertNotNull(com.example.ui.theme.WeatherIcons.Fullscreen)
     }
 
     private fun syncRealAppScreenshots(assetsDir: java.io.File) {

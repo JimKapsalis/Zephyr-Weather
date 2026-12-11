@@ -1611,5 +1611,202 @@ object WeatherIcons {
             close()
         }
     }
+    val Videocam: ImageVector by lazy {
+        buildMaterialIcon("Videocam") {
+            moveTo(17f, 10.5f)
+            verticalLineTo(7f)
+            curveTo(17f, 6.45f, 16.55f, 6f, 16f, 6f)
+            horizontalLineTo(4f)
+            curveTo(3.45f, 6f, 3f, 6.45f, 3f, 7f)
+            verticalLineTo(17f)
+            curveTo(3f, 17.55f, 3.45f, 18f, 4f, 18f)
+            horizontalLineTo(16f)
+            curveTo(16.55f, 18f, 17f, 17.55f, 17f, 17f)
+            verticalLineTo(13.5f)
+            lineTo(21f, 17.5f)
+            verticalLineTo(6.5f)
+            lineTo(17f, 10.5f)
+            close()
+        }
+    }
+    val OpenInNew: ImageVector by lazy {
+        buildMaterialIcon("OpenInNew") {
+            moveTo(19f, 19f)
+            horizontalLineTo(5f)
+            verticalLineTo(5f)
+            horizontalLineTo(12f)
+            verticalLineTo(3f)
+            horizontalLineTo(5f)
+            curveTo(3.89f, 3f, 3f, 3.9f, 3f, 5f)
+            verticalLineTo(19f)
+            curveTo(3f, 20.1f, 3.89f, 21f, 5f, 21f)
+            horizontalLineTo(19f)
+            curveTo(20.1f, 21f, 21f, 20.1f, 21f, 19f)
+            verticalLineTo(12f)
+            horizontalLineTo(19f)
+            verticalLineTo(19f)
+            close()
+            moveTo(14f, 3f)
+            verticalLineTo(5f)
+            horizontalLineTo(17.59f)
+            lineTo(7.76f, 14.83f)
+            lineTo(9.17f, 16.24f)
+            lineTo(19f, 6.41f)
+            verticalLineTo(10f)
+            horizontalLineTo(21f)
+            verticalLineTo(3f)
+            horizontalLineTo(14f)
+            close()
+        }
+    }
+    /**
+     * Navigation Bar Tab 3 (Cameras): Multi-color 3D Liquid Glass Live Sky Camera with
+     * metallic sapphire housing, multi-coated cyan-violet optical lens, specular glass glare,
+     * and glowing emerald LIVE tally dot.
+     */
+    val NavCamerasActive: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "NavCamerasActive",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // Camera outer body (deep obsidian-sapphire metallic frame)
+            path(fill = SolidColor(Color(0xFF0E2947))) {
+                moveTo(4.2f, 5.8f)
+                horizontalLineTo(15.6f)
+                curveTo(16.93f, 5.8f, 18.0f, 6.87f, 18.0f, 8.2f)
+                verticalLineTo(16.2f)
+                curveTo(18.0f, 17.53f, 16.93f, 18.6f, 15.6f, 18.6f)
+                horizontalLineTo(4.2f)
+                curveTo(2.87f, 18.6f, 1.8f, 17.53f, 1.8f, 16.2f)
+                verticalLineTo(8.2f)
+                curveTo(1.8f, 6.87f, 2.87f, 5.8f, 4.2f, 5.8f)
+                close()
+            }
+            // Side optical hood / viewfinder prism (electric sky cyan)
+            path(fill = SolidColor(Color(0xFF38BDF8))) {
+                moveTo(17.6f, 10.4f)
+                lineTo(21.5f, 7.6f)
+                curveTo(22.0f, 7.25f, 22.6f, 7.62f, 22.6f, 8.22f)
+                verticalLineTo(16.18f)
+                curveTo(22.6f, 16.78f, 22.0f, 17.15f, 21.5f, 16.8f)
+                lineTo(17.6f, 14.0f)
+                close()
+            }
+            // Camera body top specular glass highlight
+            path(fill = SolidColor(Color(0xFF1D4E89))) {
+                moveTo(4.6f, 6.8f)
+                horizontalLineTo(15.2f)
+                curveTo(16.1f, 6.8f, 16.8f, 7.5f, 16.8f, 8.4f)
+                verticalLineTo(15.8f)
+                curveTo(16.8f, 16.7f, 16.1f, 17.4f, 15.2f, 17.4f)
+                horizontalLineTo(4.6f)
+                curveTo(3.7f, 17.4f, 3.0f, 16.7f, 3.0f, 15.8f)
+                verticalLineTo(8.4f)
+                curveTo(3.0f, 7.5f, 3.7f, 6.8f, 4.6f, 6.8f)
+                close()
+            }
+            // Luminous glass bezel outline
+            path(
+                stroke = SolidColor(Color(0xFF7DD3FC)),
+                strokeLineWidth = 1.25f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(4.6f, 6.6f)
+                horizontalLineTo(15.2f)
+                curveTo(16.2f, 6.6f, 17.0f, 7.4f, 17.0f, 8.4f)
+                verticalLineTo(15.8f)
+                curveTo(17.0f, 16.8f, 16.2f, 17.6f, 15.2f, 17.6f)
+                horizontalLineTo(4.6f)
+                curveTo(3.6f, 17.6f, 2.8f, 16.8f, 2.8f, 15.8f)
+                verticalLineTo(8.4f)
+                curveTo(2.8f, 7.4f, 3.6f, 6.6f, 4.6f, 6.6f)
+                close()
+            }
+            // Outer objective lens ring
+            path(fill = SolidColor(Color(0xFF06162A))) {
+                moveTo(13.6f, 12.2f)
+                curveTo(13.6f, 14.3f, 11.9f, 16.0f, 9.8f, 16.0f)
+                curveTo(7.7f, 16.0f, 6.0f, 14.3f, 6.0f, 12.2f)
+                curveTo(6.0f, 10.1f, 7.7f, 8.4f, 9.8f, 8.4f)
+                curveTo(11.9f, 8.4f, 13.6f, 10.1f, 13.6f, 12.2f)
+                close()
+            }
+            // Multi-coated sapphire-cyan glass lens core
+            path(fill = SolidColor(Color(0xFF38BDF8))) {
+                moveTo(12.2f, 12.2f)
+                curveTo(12.2f, 13.53f, 11.13f, 14.6f, 9.8f, 14.6f)
+                curveTo(8.47f, 14.6f, 7.4f, 13.53f, 7.4f, 12.2f)
+                curveTo(7.4f, 10.87f, 8.47f, 9.8f, 9.8f, 9.8f)
+                curveTo(11.13f, 9.8f, 12.2f, 10.87f, 12.2f, 12.2f)
+                close()
+            }
+            // Lens inner iris
+            path(fill = SolidColor(Color(0xFF0C2D57))) {
+                moveTo(11.0f, 12.2f)
+                curveTo(11.0f, 12.86f, 10.46f, 13.4f, 9.8f, 13.4f)
+                curveTo(9.14f, 13.4f, 8.6f, 12.86f, 8.6f, 12.2f)
+                curveTo(8.6f, 11.54f, 9.14f, 11.0f, 9.8f, 11.0f)
+                curveTo(10.46f, 11.0f, 11.0f, 11.54f, 11.0f, 12.2f)
+                close()
+            }
+            // Bright specular reflection dot on lens
+            path(fill = SolidColor(Color.White)) {
+                moveTo(9.2f, 11.2f)
+                curveTo(9.2f, 11.53f, 8.93f, 11.8f, 8.6f, 11.8f)
+                curveTo(8.27f, 11.8f, 8.0f, 11.53f, 8.0f, 11.2f)
+                curveTo(8.0f, 10.87f, 8.27f, 10.6f, 8.6f, 10.6f)
+                curveTo(8.93f, 10.6f, 9.2f, 10.87f, 9.2f, 11.2f)
+                close()
+            }
+            // Glowing emerald LIVE status tally dot in top-right corner of camera body
+            path(fill = SolidColor(Color(0xFF34D399))) {
+                moveTo(15.6f, 8.7f)
+                curveTo(15.6f, 9.31f, 15.11f, 9.8f, 14.5f, 9.8f)
+                curveTo(13.89f, 9.8f, 13.4f, 9.31f, 13.4f, 8.7f)
+                curveTo(13.4f, 8.09f, 13.89f, 7.6f, 14.5f, 7.6f)
+                curveTo(15.11f, 7.6f, 15.6f, 8.09f, 15.6f, 8.7f)
+                close()
+            }
+        }.build()
+    }
+    val Fullscreen: ImageVector by lazy {
+        buildMaterialIcon("Fullscreen") {
+            moveTo(7f, 14f)
+            horizontalLineTo(5f)
+            verticalLineTo(19f)
+            horizontalLineTo(10f)
+            verticalLineTo(17f)
+            horizontalLineTo(7f)
+            verticalLineTo(14f)
+            close()
+            moveTo(5f, 10f)
+            horizontalLineTo(7f)
+            verticalLineTo(7f)
+            horizontalLineTo(10f)
+            verticalLineTo(5f)
+            horizontalLineTo(5f)
+            verticalLineTo(10f)
+            close()
+            moveTo(17f, 17f)
+            horizontalLineTo(14f)
+            verticalLineTo(19f)
+            horizontalLineTo(19f)
+            verticalLineTo(14f)
+            horizontalLineTo(17f)
+            verticalLineTo(17f)
+            close()
+            moveTo(14f, 5f)
+            verticalLineTo(7f)
+            horizontalLineTo(17f)
+            verticalLineTo(10f)
+            horizontalLineTo(19f)
+            verticalLineTo(5f)
+            horizontalLineTo(14f)
+            close()
+        }
+    }
 }
 

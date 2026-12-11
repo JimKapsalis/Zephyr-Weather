@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.CachedGitHubUpdateInfo
 import com.example.data.SavedCityEntity
 import com.example.data.WeatherBundleDiskCache
 import com.example.data.WeatherDatabase
@@ -71,6 +72,7 @@ sealed class LoadingState {
 enum class WeatherNavTab {
     FORECAST,
     RADAR,
+    CAMERAS,
     CITIES,
     SETTINGS
 }
@@ -126,13 +128,18 @@ data class WeatherUiState(
     val latestReleasePageUrl: String = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest",
     val latestReleaseNotes: String? = null,
     val isNewGitHubReleaseAvailable: Boolean = false,
-    val totalApkDownloads: Int = 4991
+    val totalApkDownloads: Int = 4991,
+    val backgroundUpdateCheckEnabled: Boolean = true,
+    val lastBackgroundUpdateCheckEpochMs: Long = 0L,
+    val showWhatsNewDialog: Boolean = false,
+    val townWebcamsState: com.example.data.TownWebcamsUiState = com.example.data.TownWebcamsUiState.Idle
 )
 
 class WeatherViewModel(
     private val repository: WeatherRepository,
     private val preferences: WeatherPreferences? = null,
-    private val appContext: Context? = null
+    private val appContext: Context? = null,
+    private val webcamRepository: com.example.data.WebcamRepository = com.example.data.WebcamRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -160,6 +167,7 @@ class WeatherViewModel(
     private var autoRefreshJob: Job? = null
     private var gpsLocateJob: Job? = null
     private var activeWeatherLoadJob: Job? = null
+    private var webcamLoadJob: Job? = null
     private var backgroundCleanupJob: Job? = null
     private var widgetUpdateJob: Job? = null
     private var isAppInForeground: Boolean = true
@@ -188,10 +196,37 @@ class WeatherViewModel(
                 val loadedEmyAlerts = preferences?.loadEmyAlerts() ?: true
                 val loadedRainAlerts = preferences?.loadRainAlerts() ?: true
                 val loadedRepoSlug = preferences?.loadGitHubRepoSlug() ?: WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG
+                val loadedBgUpdateEnabled = preferences?.loadBackgroundUpdateCheckEnabled() ?: true
+                val loadedLastBgUpdateMs = preferences?.loadLastBackgroundUpdateCheckEpochMs() ?: 0L
+                val cachedUpdate = preferences?.loadCachedGitHubUpdateInfo()
+                val cachedHasNewer = cachedUpdate != null &&
+                    isRemoteVersionNewer(cachedUpdate.versionTag, CURRENT_APP_VERSION_TAG)
+                val cachedTag = if (cachedHasNewer) cachedUpdate!!.versionTag else CURRENT_APP_VERSION_TAG
+                val cachedDownloadUrl = if (cachedHasNewer) {
+                    cachedUpdate!!.downloadUrl
+                } else {
+                    "https://github.com/$loadedRepoSlug/releases/latest/download/$CURRENT_APK_FILENAME"
+                }
+                val cachedPageUrl = if (cachedHasNewer && cachedUpdate!!.pageUrl.isNotBlank()) {
+                    cachedUpdate.pageUrl
+                } else {
+                    "https://github.com/$loadedRepoSlug/releases/latest"
+                }
+                val cachedNotes = if (cachedHasNewer) cachedUpdate?.releaseNotes else null
+                val cachedDownloads = cachedUpdate?.totalDownloads?.takeIf { it > 0 } ?: 4991
+                val cachedStatus = if (cachedHasNewer) {
+                    if (loadedLanguage == AppLanguage.GREEK) {
+                        "🚀 Νέα έκδοση διαθέσιμη στο GitHub Releases: $cachedTag ($cachedDownloads λήψεις)! Πατήστε για λήψη APK."
+                    } else {
+                        "🚀 New release available on GitHub Releases: $cachedTag ($cachedDownloads downloads)! Tap to download APK."
+                    }
+                } else null
 
                 val initialCities = repository.ensureDefaultCitiesSeeded(preferences)
                 if (initialCities.isNotEmpty()) {
                     preferences?.markInitialGpsSetupCompleted()
+                    val lastSeenBuild = preferences?.loadLastSeenAppVersionCode() ?: CURRENT_APP_BUILD_NUMBER
+                    val shouldShowWhatsNew = preferences != null && lastSeenBuild < CURRENT_APP_BUILD_NUMBER
                     val preferredId = preferences?.loadSelectedCityId() ?: -1L
                     val primaryCity = initialCities.find { it.id == preferredId }
                         ?: initialCities.first()
@@ -227,8 +262,16 @@ class WeatherViewModel(
                             emyAlertsEnabled = loadedEmyAlerts,
                             rainAlertsEnabled = loadedRainAlerts,
                             githubRepoSlug = loadedRepoSlug,
-                            latestReleaseDownloadUrl = "https://github.com/$loadedRepoSlug/releases/latest/download/$CURRENT_APK_FILENAME",
-                            latestReleasePageUrl = "https://github.com/$loadedRepoSlug/releases/latest",
+                            latestReleaseTag = cachedTag,
+                            latestReleaseDownloadUrl = cachedDownloadUrl,
+                            latestReleasePageUrl = cachedPageUrl,
+                            latestReleaseNotes = cachedNotes,
+                            isNewGitHubReleaseAvailable = cachedHasNewer,
+                            totalApkDownloads = cachedDownloads,
+                            lastUpdateCheckStatus = cachedStatus ?: it.lastUpdateCheckStatus,
+                            backgroundUpdateCheckEnabled = loadedBgUpdateEnabled,
+                            lastBackgroundUpdateCheckEpochMs = loadedLastBgUpdateMs,
+                            showWhatsNewDialog = shouldShowWhatsNew,
                             activeSevereAlert = initialAlerts.firstOrNull() ?: it.activeSevereAlert,
                             activeSevereAlerts = if (initialAlerts.isNotEmpty()) initialAlerts else it.activeSevereAlerts,
                             isInitialDbLoaded = true,
@@ -250,6 +293,8 @@ class WeatherViewModel(
                     }
                 } else {
                     preferences?.saveSelectedCityId(-1L)
+                    // Brand-new install: record current build so they complete 2-step setup cleanly and see What's New on their next update
+                    preferences?.saveLastSeenAppVersionCode(CURRENT_APP_BUILD_NUMBER)
                     _uiState.update {
                         it.copy(
                             savedCities = emptyList(),
@@ -264,8 +309,15 @@ class WeatherViewModel(
                             emyAlertsEnabled = loadedEmyAlerts,
                             rainAlertsEnabled = loadedRainAlerts,
                             githubRepoSlug = loadedRepoSlug,
-                            latestReleaseDownloadUrl = "https://github.com/$loadedRepoSlug/releases/latest/download/$CURRENT_APK_FILENAME",
-                            latestReleasePageUrl = "https://github.com/$loadedRepoSlug/releases/latest",
+                            latestReleaseTag = cachedTag,
+                            latestReleaseDownloadUrl = cachedDownloadUrl,
+                            latestReleasePageUrl = cachedPageUrl,
+                            latestReleaseNotes = cachedNotes,
+                            isNewGitHubReleaseAvailable = cachedHasNewer,
+                            totalApkDownloads = cachedDownloads,
+                            backgroundUpdateCheckEnabled = loadedBgUpdateEnabled,
+                            lastBackgroundUpdateCheckEpochMs = loadedLastBgUpdateMs,
+                            showWhatsNewDialog = false,
                             isInitialDbLoaded = true
                         )
                     }
@@ -371,6 +423,10 @@ class WeatherViewModel(
                         context = ctx,
                         intervalMs = _uiState.value.refreshInterval.intervalMs
                     )
+                    WeatherBackgroundSyncScheduler.scheduleBackgroundUpdateCheck(
+                        context = ctx,
+                        enabled = _uiState.value.backgroundUpdateCheckEnabled
+                    )
                 }
                 restartAutoRefreshLoop()
 
@@ -458,6 +514,18 @@ class WeatherViewModel(
                             _uiState.value.lastUpdateCheckStatus
                         }
 
+                        val checkedNow = System.currentTimeMillis()
+                        preferences?.saveCachedGitHubUpdateInfo(
+                            CachedGitHubUpdateInfo(
+                                versionTag = resolvedInfo.versionTag,
+                                downloadUrl = resolvedInfo.downloadUrl,
+                                pageUrl = resolvedInfo.pageUrl,
+                                releaseNotes = resolvedInfo.releaseNotes,
+                                totalDownloads = resolvedInfo.totalDownloads,
+                                checkedAtEpochMs = checkedNow
+                            )
+                        )
+
                         _uiState.update { state ->
                             state.copy(
                                 totalApkDownloads = resolvedInfo.totalDownloads,
@@ -466,7 +534,8 @@ class WeatherViewModel(
                                 latestReleasePageUrl = resolvedInfo.pageUrl,
                                 latestReleaseNotes = if (isRemoteSameOrNewer) (resolvedInfo.releaseNotes ?: state.latestReleaseNotes) else null,
                                 isNewGitHubReleaseAvailable = hasNewerRelease,
-                                lastUpdateCheckStatus = updateStatus
+                                lastUpdateCheckStatus = updateStatus,
+                                lastBackgroundUpdateCheckEpochMs = checkedNow
                             )
                         }
 
@@ -562,6 +631,7 @@ class WeatherViewModel(
                 _uiState.update { it.copy(isLocatingGps = false) }
             }
             val intervalMs = currentState.refreshInterval.intervalMs
+            val bgUpdateEnabled = currentState.backgroundUpdateCheckEnabled
             val ctx = appContext
             backgroundCleanupJob?.cancel()
             backgroundCleanupJob = viewModelScope.launch(Dispatchers.IO) {
@@ -570,6 +640,11 @@ class WeatherViewModel(
                     WeatherBackgroundSyncScheduler.scheduleBackgroundSync(
                         context = ctx,
                         intervalMs = intervalMs,
+                        forceReschedule = false
+                    )
+                    WeatherBackgroundSyncScheduler.scheduleBackgroundUpdateCheck(
+                        context = ctx,
+                        enabled = bgUpdateEnabled,
                         forceReschedule = false
                     )
                 }
@@ -581,6 +656,7 @@ class WeatherViewModel(
         backgroundCleanupJob = null
 
         if (wasBackground) {
+            hydrateCachedGitHubUpdateFromDisk()
             restartAutoRefreshLoop()
             if (currentState.isLocatingGps) return
             val existingBundle = currentState.primaryBundle
@@ -745,6 +821,49 @@ class WeatherViewModel(
 
     fun selectTab(tab: WeatherNavTab) {
         _uiState.update { it.copy(activeTab = tab) }
+        if (tab == WeatherNavTab.CAMERAS && _uiState.value.townWebcamsState is com.example.data.TownWebcamsUiState.Idle) {
+            val activeCity = _uiState.value.savedCities.find { it.id == _uiState.value.selectedCityId }
+                ?: _uiState.value.savedCities.firstOrNull()
+            if (activeCity != null) {
+                loadWebcamsForCity(
+                    cityName = activeCity.name,
+                    latitude = activeCity.latitude,
+                    longitude = activeCity.longitude,
+                    forceRefresh = false
+                )
+            }
+        }
+    }
+
+    private fun hydrateCachedGitHubUpdateFromDisk() {
+        val prefs = preferences ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val cached = prefs.loadCachedGitHubUpdateInfo() ?: return@launch
+                val lastChecked = maxOf(cached.checkedAtEpochMs, prefs.loadLastBackgroundUpdateCheckEpochMs())
+                val hasNewer = isRemoteVersionNewer(cached.versionTag, CURRENT_APP_VERSION_TAG)
+                val currentLang = _uiState.value.language
+                _uiState.update { state ->
+                    val statusMsg = if (hasNewer) {
+                        if (currentLang == AppLanguage.GREEK) {
+                            "🚀 Νέα έκδοση διαθέσιμη στο GitHub Releases: ${cached.versionTag} (${cached.totalDownloads} λήψεις)! Πατήστε για λήψη APK."
+                        } else {
+                            "🚀 New release available on GitHub Releases: ${cached.versionTag} (${cached.totalDownloads} downloads)! Tap to download APK."
+                        }
+                    } else state.lastUpdateCheckStatus
+                    state.copy(
+                        latestReleaseTag = if (hasNewer) cached.versionTag else state.latestReleaseTag,
+                        latestReleaseDownloadUrl = if (hasNewer) cached.downloadUrl else state.latestReleaseDownloadUrl,
+                        latestReleasePageUrl = if (hasNewer && cached.pageUrl.isNotBlank()) cached.pageUrl else state.latestReleasePageUrl,
+                        latestReleaseNotes = if (hasNewer) (cached.releaseNotes ?: state.latestReleaseNotes) else state.latestReleaseNotes,
+                        isNewGitHubReleaseAvailable = hasNewer || state.isNewGitHubReleaseAvailable,
+                        totalApkDownloads = maxOf(state.totalApkDownloads, cached.totalDownloads),
+                        lastBackgroundUpdateCheckEpochMs = maxOf(state.lastBackgroundUpdateCheckEpochMs, lastChecked),
+                        lastUpdateCheckStatus = statusMsg
+                    )
+                }
+            }
+        }
     }
 
     fun selectRadarLayer(layer: RadarLayerMode) {
@@ -930,6 +1049,14 @@ class WeatherViewModel(
                 animationTriggerKey = if (showRefreshConfirmation) state.animationTriggerKey + 1 else state.animationTriggerKey
             )
         }
+
+        // Load nearby live town webcams asynchronously for the active city
+        loadWebcamsForCity(
+            cityName = bundle.cityName,
+            latitude = bundle.latitude,
+            longitude = bundle.longitude,
+            forceRefresh = showRefreshConfirmation
+        )
 
         if (appContext != null) {
             val widgetSig = "${bundle.cityId}_${bundle.current.tempC.roundToInt()}_${bundle.current.weatherCode}_${bundle.current.isDay}_${currentState.units.useFahrenheit}_${currentState.language.code}_${primaryAlert?.id}"
@@ -1567,14 +1694,31 @@ class WeatherViewModel(
                     remoteNotes = resolvedInfo.releaseNotes
                     resolvedTotalDownloads = resolvedInfo.totalDownloads
                     hasNewerRelease = isRemoteVersionNewer(remoteTag!!, CURRENT_APP_VERSION_TAG)
+                    val checkedAt = System.currentTimeMillis()
+                    preferences?.saveLastGitHubSyncEpochMs(checkedAt)
+                    preferences?.saveCachedGitHubUpdateInfo(
+                        CachedGitHubUpdateInfo(
+                            versionTag = resolvedInfo.versionTag,
+                            downloadUrl = resolvedInfo.downloadUrl,
+                            pageUrl = resolvedInfo.pageUrl,
+                            releaseNotes = resolvedInfo.releaseNotes,
+                            totalDownloads = resolvedInfo.totalDownloads,
+                            checkedAtEpochMs = checkedAt
+                        )
+                    )
                 }
 
                 // 2. Sync village & elevation database
                 val updatedCities = repository.ensureDefaultCitiesSeeded(preferences)
-                // 3. Ensure Doze-safe background sync is registered without resetting timer
+                // 3. Ensure Doze-safe background sync & background updater are registered without resetting timer
                 WeatherBackgroundSyncScheduler.scheduleBackgroundSync(
                     context = appCtx,
                     intervalMs = _uiState.value.refreshInterval.intervalMs,
+                    forceReschedule = false
+                )
+                WeatherBackgroundSyncScheduler.scheduleBackgroundUpdateCheck(
+                    context = appCtx,
+                    enabled = _uiState.value.backgroundUpdateCheckEnabled,
                     forceReschedule = false
                 )
                 // 4. Refresh active city with 4-model ensemble
@@ -1605,6 +1749,7 @@ class WeatherViewModel(
                     "✓ Up to date ($CURRENT_APP_VERSION_TAG) • $resolvedTotalDownloads Total APK Downloads"
                 }
             }
+            val checkedNow = System.currentTimeMillis()
             _uiState.update { state ->
                 state.copy(
                     isCheckingUpdates = false,
@@ -1618,6 +1763,7 @@ class WeatherViewModel(
                     latestReleaseNotes = if (isRemoteSameOrNewer) remoteNotes else null,
                     isNewGitHubReleaseAvailable = hasNewerRelease,
                     totalApkDownloads = resolvedTotalDownloads,
+                    lastBackgroundUpdateCheckEpochMs = checkedNow,
                     animationTriggerKey = state.animationTriggerKey + 1
                 )
             }
@@ -1634,6 +1780,39 @@ class WeatherViewModel(
                 )
             }
         }
+    }
+
+    fun toggleBackgroundUpdateCheck(enabled: Boolean) {
+        preferences?.saveBackgroundUpdateCheckEnabled(enabled)
+        appContext?.let { ctx ->
+            WeatherBackgroundSyncScheduler.scheduleBackgroundUpdateCheck(
+                context = ctx,
+                enabled = enabled,
+                forceReschedule = true
+            )
+        }
+        val isGreek = _uiState.value.language == AppLanguage.GREEK
+        _uiState.update {
+            it.copy(
+                backgroundUpdateCheckEnabled = enabled,
+                statusBanner = if (enabled) {
+                    if (isGreek) "Αυτόματος έλεγχος ενημερώσεων στο παρασκήνιο ενεργός (κάθε 6 ώρες)"
+                    else "Background update search enabled (checks every 6h)"
+                } else {
+                    if (isGreek) "Ο έλεγχος ενημερώσεων στο παρασκήνιο τέθηκε σε παύση"
+                    else "Background update search paused"
+                }
+            )
+        }
+    }
+
+    fun openWhatsNewDialog() {
+        _uiState.update { it.copy(showWhatsNewDialog = true) }
+    }
+
+    fun dismissWhatsNewDialog() {
+        preferences?.saveLastSeenAppVersionCode(CURRENT_APP_BUILD_NUMBER)
+        _uiState.update { it.copy(showWhatsNewDialog = false) }
     }
 
     fun togglePinCity(city: SavedCityEntity) {
@@ -2387,19 +2566,73 @@ class WeatherViewModel(
         loadWeatherForCity(gpsCity, forceRefresh = true, showRefreshConfirmation = false)
     }
 
+    fun refreshTownWebcams() {
+        val bundle = _uiState.value.primaryBundle ?: return
+        loadWebcamsForCity(
+            cityName = bundle.cityName,
+            latitude = bundle.latitude,
+            longitude = bundle.longitude,
+            forceRefresh = true
+        )
+    }
+
+    private fun loadWebcamsForCity(
+        cityName: String,
+        latitude: Double,
+        longitude: Double,
+        forceRefresh: Boolean = false
+    ) {
+        val langCode = _uiState.value.language.code
+        webcamLoadJob?.cancel()
+        webcamLoadJob = viewModelScope.launch {
+            if (!webcamRepository.isApiKeyConfigured()) {
+                _uiState.update {
+                    it.copy(
+                        townWebcamsState = com.example.data.TownWebcamsUiState.ApiKeyNotConfigured(
+                            cityName = cityName,
+                            latitude = latitude,
+                            longitude = longitude
+                        )
+                    )
+                }
+                return@launch
+            }
+            if (forceRefresh || _uiState.value.townWebcamsState !is com.example.data.TownWebcamsUiState.Ready) {
+                _uiState.update {
+                    it.copy(townWebcamsState = com.example.data.TownWebcamsUiState.Loading(cityName))
+                }
+            }
+            val result = webcamRepository.fetchNearbyWebcams(
+                cityName = cityName,
+                latitude = latitude,
+                longitude = longitude,
+                languageCode = langCode,
+                forceRefresh = forceRefresh
+            )
+            _uiState.update { state ->
+                val activeCityName = state.primaryBundle?.cityName
+                if (activeCityName != null && !activeCityName.equals(cityName, ignoreCase = true)) {
+                    state
+                } else {
+                    state.copy(townWebcamsState = result)
+                }
+            }
+        }
+    }
+
     companion object {
         const val FEEDBACK_RECIPIENT_EMAIL = ""
-        const val CURRENT_APP_VERSION_TAG = "v1.4.8"
-        const val CURRENT_APP_BUILD_NUMBER = 23
-        const val CURRENT_APP_VERSION_LABEL = "v1.4.8 (Build 23)"
-        const val CURRENT_APK_FILENAME = "ZephyrWeather.1.4.8.apk"
+        const val CURRENT_APP_VERSION_TAG = "v1.5.0"
+        const val CURRENT_APP_BUILD_NUMBER = 24
+        const val CURRENT_APP_VERSION_LABEL = "v1.5.0 (Build 24)"
+        const val CURRENT_APK_FILENAME = "ZephyrWeather.1.5.0.apk"
         private const val GITHUB_SYNC_THROTTLE_MS = 12L * 60L * 60L * 1000L
         private const val RESUME_REFRESH_MIN_GAP_MS = 3L * 60L * 1000L
         private const val OTHER_CITIES_REFRESH_THROTTLE_MS = 15L * 60L * 1000L
         private val STRICT_SEMVER_TAG_REGEX = Regex("""^v\d+\.\d+\.\d+$""")
 
         fun extractSemanticVersionToken(raw: String): String? {
-            // Matches version numbers like "v1.2", "1.2", "1.4.8", or "ZephyrWeather.1.4.8.apk"
+            // Matches version numbers like "v1.2", "1.2", "1.5.0", or "ZephyrWeather.1.5.0.apk"
             val regex = Regex("""(?:v|V|ZephyrWeather[._-]?)?(\d+\.\d+(?:\.\d+)?)(?:\.apk|\b)""")
             val match = regex.find(raw) ?: return null
             val digits = match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
