@@ -87,19 +87,19 @@ object SatelliteTileLoader {
             .build()
     }
 
-    // KB-bounded caches: max 6 MB opaque base maps + 4 MB transparent radar overlays (down from ~72 MB)
-    private val bitmapCache = object : LruCache<String, Bitmap>(6 * 1024) {
+    // KB-bounded caches: max 4 MB opaque base maps + 2.5 MB transparent radar overlays for ultra-low RAM
+    private val bitmapCache = object : LruCache<String, Bitmap>(4 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int =
             (value.allocationByteCount / 1024).coerceAtLeast(1)
     }
-    private val radarOverlayCache = object : LruCache<String, Bitmap>(4 * 1024) {
+    private val radarOverlayCache = object : LruCache<String, Bitmap>(2560) {
         override fun sizeOf(key: String, value: Bitmap): Int =
             (value.allocationByteCount / 1024).coerceAtLeast(1)
     }
 
     fun trimMemoryCaches() {
-        bitmapCache.trimToSize(2 * 1024)
-        radarOverlayCache.trimToSize(1 * 1024)
+        bitmapCache.trimToSize(1024)
+        radarOverlayCache.trimToSize(512)
     }
 
     fun clearMemoryCaches() {
@@ -564,24 +564,35 @@ object SatelliteTileLoader {
     }
 
     private fun downloadValidTile(url: String): Bitmap? {
-        val firstTry = downloadTile(url)
+        val firstTry = downloadTile(url, preferRgb565 = true)
         if (isValidTileBitmap(firstTry)) return firstTry
-        val retry = downloadTile(url)
-        return if (isValidTileBitmap(retry)) retry else null
+        firstTry?.recycle()
+        val retry = downloadTile(url, preferRgb565 = true)
+        return if (isValidTileBitmap(retry)) {
+            retry
+        } else {
+            retry?.recycle()
+            null
+        }
     }
 
-    private fun downloadTile(url: String): Bitmap? {
+    private fun downloadTile(url: String, preferRgb565: Boolean = false): Bitmap? {
         return runCatching {
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.4 (Android)")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.1 (Android)")
                 .header("Accept", "image/png,image/jpeg,image/*")
                 .build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use null
                 val bytes = response.body?.bytes() ?: return@use null
                 if (bytes.isEmpty()) return@use null
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                val opts = if (preferRgb565) {
+                    BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
+                } else {
+                    null
+                }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
             }
         }.getOrNull()
     }

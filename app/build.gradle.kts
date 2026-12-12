@@ -114,6 +114,10 @@ android {
         "META-INF/LGPL2.1",
         "META-INF/*.version",
         "META-INF/androidx/**",
+        "META-INF/proguard/**",
+        "META-INF/com.android.tools/**",
+        "META-INF/DEPENDENCIES",
+        "META-INF/INDEX.LIST",
         "kotlin-tooling-metadata.json",
         "DebugProbesKt.bin"
       )

@@ -1808,5 +1808,307 @@ object WeatherIcons {
             close()
         }
     }
+
+    // --- Split Vector Sub-Layers for Genuine Multi-Part Live Icon Animations (exact original artwork) ---
+
+    val RainCloudBase: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "RainCloudBase",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color(0xFFCBD5E1))) {
+                moveTo(18.8f, 8.8f)
+                curveTo(18.1f, 5.7f, 15.3f, 3.4f, 12f, 3.4f)
+                curveTo(9.3f, 3.4f, 7.0f, 4.9f, 5.9f, 7.2f)
+                curveTo(3.4f, 7.5f, 1.5f, 9.6f, 1.5f, 12.2f)
+                curveTo(1.5f, 15.0f, 3.7f, 17.2f, 6.5f, 17.2f)
+                horizontalLineTo(18.5f)
+                curveTo(21.0f, 17.2f, 23.0f, 15.2f, 23.0f, 12.7f)
+                curveTo(23.0f, 10.4f, 21.1f, 8.9f, 18.8f, 8.8f)
+                close()
+            }
+            path(fill = SolidColor(Color.White)) {
+                moveTo(18.6f, 8.2f)
+                curveTo(17.9f, 5.2f, 15.2f, 3.0f, 12f, 3.0f)
+                curveTo(9.4f, 3.0f, 7.1f, 4.5f, 6.0f, 6.7f)
+                curveTo(3.6f, 7.0f, 1.8f, 9.0f, 1.8f, 11.5f)
+                curveTo(1.8f, 14.1f, 3.9f, 16.1f, 6.5f, 16.1f)
+                horizontalLineTo(18.3f)
+                curveTo(20.7f, 16.1f, 22.6f, 14.3f, 22.6f, 12.0f)
+                curveTo(22.6f, 9.8f, 20.8f, 8.3f, 18.6f, 8.2f)
+                close()
+            }
+        }.build()
+    }
+
+    val SnowCloudBase: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "SnowCloudBase",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color(0xFFBAE6FD))) {
+                moveTo(18.8f, 8.6f)
+                curveTo(18.1f, 5.5f, 15.3f, 3.2f, 12f, 3.2f)
+                curveTo(9.3f, 3.2f, 7.0f, 4.7f, 5.9f, 7.0f)
+                curveTo(3.4f, 7.3f, 1.5f, 9.4f, 1.5f, 12.0f)
+                curveTo(1.5f, 14.7f, 3.7f, 16.8f, 6.5f, 16.8f)
+                horizontalLineTo(18.5f)
+                curveTo(21.0f, 16.8f, 23.0f, 14.9f, 23.0f, 12.4f)
+                curveTo(23.0f, 10.1f, 21.1f, 8.7f, 18.8f, 8.6f)
+                close()
+            }
+            path(fill = SolidColor(Color.White)) {
+                moveTo(18.6f, 8.0f)
+                curveTo(17.9f, 5.0f, 15.2f, 2.8f, 12f, 2.8f)
+                curveTo(9.4f, 2.8f, 7.1f, 4.3f, 6.0f, 6.5f)
+                curveTo(3.6f, 6.8f, 1.8f, 8.8f, 1.8f, 11.3f)
+                curveTo(1.8f, 13.8f, 3.9f, 15.7f, 6.5f, 15.7f)
+                horizontalLineTo(18.3f)
+                curveTo(20.7f, 15.7f, 22.6f, 14.0f, 22.6f, 11.7f)
+                curveTo(22.6f, 9.6f, 20.8f, 8.1f, 18.6f, 8.0f)
+                close()
+            }
+        }.build()
+    }
+
+    val StormCloudBase: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "StormCloudBase",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color(0xFF94A3B8))) {
+                moveTo(18.5f, 7.8f)
+                curveTo(17.9f, 4.8f, 15.2f, 2.6f, 12f, 2.6f)
+                curveTo(9.5f, 2.6f, 7.3f, 4.0f, 6.2f, 6.1f)
+                curveTo(3.7f, 6.4f, 1.8f, 8.5f, 1.8f, 11.1f)
+                curveTo(1.8f, 13.9f, 4.1f, 16.2f, 6.9f, 16.2f)
+                horizontalLineTo(18.2f)
+                curveTo(20.6f, 16.2f, 22.5f, 14.3f, 22.5f, 11.9f)
+                curveTo(22.5f, 9.7f, 20.7f, 7.9f, 18.5f, 7.8f)
+                close()
+            }
+            path(fill = SolidColor(Color(0xFFF1F5F9))) {
+                moveTo(18.3f, 7.2f)
+                curveTo(17.7f, 4.3f, 15.1f, 2.2f, 12f, 2.2f)
+                curveTo(9.5f, 2.2f, 7.4f, 3.6f, 6.3f, 5.6f)
+                curveTo(3.9f, 5.9f, 2.1f, 7.9f, 2.1f, 10.4f)
+                curveTo(2.1f, 13.0f, 4.2f, 15.1f, 6.8f, 15.1f)
+                horizontalLineTo(18.0f)
+                curveTo(20.3f, 15.1f, 22.1f, 13.3f, 22.1f, 11.1f)
+                curveTo(22.1f, 9.0f, 20.4f, 7.3f, 18.3f, 7.2f)
+                close()
+            }
+        }.build()
+    }
+
+    val ThunderBoltLayer: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ThunderBoltLayer",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color(0xFFFDE047))) {
+                moveTo(13.4f, 13.4f)
+                lineTo(9.2f, 19.0f)
+                horizontalLineTo(12.1f)
+                lineTo(10.6f, 23.6f)
+                lineTo(15.8f, 17.6f)
+                horizontalLineTo(12.9f)
+                lineTo(13.4f, 13.4f)
+                close()
+            }
+        }.build()
+    }
+
+    val PartlySunLayer: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "PartlySunLayer",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color(0xFFF59E0B).copy(alpha = 0.28f))) {
+                moveTo(8.4f, 2.2f)
+                curveTo(5.09f, 2.2f, 2.4f, 4.89f, 2.4f, 8.2f)
+                curveTo(2.4f, 11.51f, 5.09f, 14.2f, 8.4f, 14.2f)
+                curveTo(11.71f, 14.2f, 14.4f, 11.51f, 14.4f, 8.2f)
+                curveTo(14.4f, 4.89f, 11.71f, 2.2f, 8.4f, 2.2f)
+                close()
+            }
+            path(
+                stroke = SolidColor(Color(0xFFF59E0B)),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(8.4f, 1.3f); lineTo(8.4f, 3.0f)
+                moveTo(1.3f, 8.2f); lineTo(3.0f, 8.2f)
+                moveTo(3.35f, 3.25f); lineTo(4.65f, 4.55f)
+                moveTo(13.45f, 3.25f); lineTo(12.15f, 4.55f)
+                moveTo(3.35f, 13.15f); lineTo(4.65f, 11.85f)
+            }
+            path(fill = SolidColor(Color(0xFFF59E0B))) {
+                moveTo(8.4f, 4.1f)
+                curveTo(6.14f, 4.1f, 4.3f, 5.94f, 4.3f, 8.2f)
+                curveTo(4.3f, 10.46f, 6.14f, 12.3f, 8.4f, 12.3f)
+                curveTo(10.66f, 12.3f, 12.5f, 10.46f, 12.5f, 8.2f)
+                curveTo(12.5f, 5.94f, 10.66f, 4.1f, 8.4f, 4.1f)
+                close()
+            }
+            path(fill = SolidColor(Color(0xFFFEF08A))) {
+                moveTo(8.0f, 5.1f)
+                curveTo(6.56f, 5.1f, 5.4f, 6.26f, 5.4f, 7.7f)
+                curveTo(5.4f, 9.14f, 6.56f, 10.3f, 8.0f, 10.3f)
+                curveTo(9.44f, 10.3f, 10.6f, 9.14f, 10.6f, 7.7f)
+                curveTo(10.6f, 6.26f, 9.44f, 5.1f, 8.0f, 5.1f)
+                close()
+            }
+        }.build()
+    }
+
+    val PartlyCloudLayer: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "PartlyCloudLayer",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color(0xFF94A3B8))) {
+                moveTo(19.5f, 13.8f)
+                curveTo(18.9f, 10.8f, 16.4f, 8.7f, 13.3f, 8.7f)
+                curveTo(10.8f, 8.7f, 8.6f, 10.1f, 7.5f, 12.2f)
+                curveTo(5.1f, 12.5f, 3.3f, 14.5f, 3.3f, 17.0f)
+                curveTo(3.3f, 19.8f, 5.5f, 22.0f, 8.3f, 22.0f)
+                horizontalLineTo(19.2f)
+                curveTo(21.6f, 22.0f, 23.5f, 20.1f, 23.5f, 17.7f)
+                curveTo(23.5f, 15.5f, 21.7f, 13.9f, 19.5f, 13.8f)
+                close()
+            }
+            path(fill = SolidColor(Color(0xFFE2E8F0))) {
+                moveTo(19.3f, 13.3f)
+                curveTo(18.7f, 10.4f, 16.3f, 8.4f, 13.3f, 8.4f)
+                curveTo(10.8f, 8.4f, 8.7f, 9.8f, 7.6f, 11.9f)
+                curveTo(5.2f, 12.2f, 3.5f, 14.1f, 3.5f, 16.6f)
+                curveTo(3.5f, 19.2f, 5.6f, 21.2f, 8.3f, 21.2f)
+                horizontalLineTo(19.0f)
+                curveTo(21.4f, 21.2f, 23.2f, 19.4f, 23.2f, 17.1f)
+                curveTo(23.2f, 14.9f, 21.5f, 13.4f, 19.3f, 13.3f)
+                close()
+            }
+            path(fill = SolidColor(Color.White)) {
+                moveTo(19.0f, 12.8f)
+                curveTo(18.4f, 10.0f, 16.1f, 8.1f, 13.3f, 8.1f)
+                curveTo(10.9f, 8.1f, 8.8f, 9.4f, 7.8f, 11.4f)
+                curveTo(5.6f, 11.7f, 3.9f, 13.5f, 3.9f, 15.9f)
+                curveTo(3.9f, 18.3f, 5.8f, 20.1f, 8.3f, 20.1f)
+                horizontalLineTo(18.8f)
+                curveTo(21.0f, 20.1f, 22.8f, 18.4f, 22.8f, 16.3f)
+                curveTo(22.8f, 14.3f, 21.1f, 12.9f, 19.0f, 12.8f)
+                close()
+            }
+        }.build()
+    }
+
+    val MoonCrescentOnly: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "MoonCrescentOnly",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color(0xFFFACC15))) {
+                moveTo(12.6f, 3.0f)
+                curveTo(8.0f, 3.6f, 4.5f, 7.5f, 4.5f, 12.2f)
+                curveTo(4.5f, 17.3f, 8.7f, 21.5f, 13.8f, 21.5f)
+                curveTo(17.3f, 21.5f, 20.3f, 19.6f, 21.8f, 16.7f)
+                curveTo(21.0f, 17.0f, 20.1f, 17.1f, 19.2f, 17.1f)
+                curveTo(14.5f, 17.1f, 10.7f, 13.3f, 10.7f, 8.6f)
+                curveTo(10.7f, 6.5f, 11.4f, 4.6f, 12.6f, 3.0f)
+                close()
+            }
+            path(fill = SolidColor(Color(0xFFFEF9C3))) {
+                moveTo(10.8f, 5.2f)
+                curveTo(7.9f, 6.4f, 6.0f, 9.1f, 6.0f, 12.2f)
+                curveTo(6.0f, 16.3f, 9.3f, 19.6f, 13.4f, 19.6f)
+                curveTo(15.4f, 19.6f, 17.2f, 18.8f, 18.5f, 17.5f)
+                curveTo(14.2f, 17.0f, 10.5f, 13.4f, 10.5f, 8.8f)
+                curveTo(10.5f, 7.5f, 10.6f, 6.3f, 10.8f, 5.2f)
+                close()
+            }
+        }.build()
+    }
+
+    val FogCloudBase: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "FogCloudBase",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color(0xFFF59E0B).copy(alpha = 0.32f))) {
+                moveTo(7.4f, 1.4f)
+                curveTo(4.75f, 1.4f, 2.6f, 3.55f, 2.6f, 6.2f)
+                curveTo(2.6f, 8.85f, 4.75f, 11.0f, 7.4f, 11.0f)
+                curveTo(10.05f, 11.0f, 12.2f, 8.85f, 12.2f, 6.2f)
+                curveTo(12.2f, 3.55f, 10.05f, 1.4f, 7.4f, 1.4f)
+                close()
+            }
+            path(fill = SolidColor(Color(0xFFFBBF24))) {
+                moveTo(7.4f, 2.7f)
+                curveTo(5.47f, 2.7f, 3.9f, 4.27f, 3.9f, 6.2f)
+                curveTo(3.9f, 8.13f, 5.47f, 9.7f, 7.4f, 9.7f)
+                curveTo(9.33f, 9.7f, 10.9f, 8.13f, 10.9f, 6.2f)
+                curveTo(10.9f, 4.27f, 9.33f, 2.7f, 7.4f, 2.7f)
+                close()
+            }
+            path(fill = SolidColor(Color(0xFF94A3B8))) {
+                moveTo(18.6f, 8.4f)
+                curveTo(17.9f, 5.5f, 15.3f, 3.4f, 12.1f, 3.4f)
+                curveTo(9.5f, 3.4f, 7.2f, 4.8f, 6.1f, 7.0f)
+                curveTo(3.8f, 7.3f, 2.1f, 9.2f, 2.1f, 11.5f)
+                curveTo(2.1f, 13.0f, 3.3f, 14.2f, 4.9f, 14.2f)
+                horizontalLineTo(18.8f)
+                curveTo(20.6f, 14.2f, 22.0f, 12.8f, 22.0f, 11.1f)
+                curveTo(22.0f, 9.5f, 20.5f, 8.5f, 18.6f, 8.4f)
+                close()
+            }
+            path(fill = SolidColor(Color(0xFFE2E8F0))) {
+                moveTo(18.4f, 7.9f)
+                curveTo(17.7f, 5.1f, 15.2f, 3.1f, 12.1f, 3.1f)
+                curveTo(9.6f, 3.1f, 7.4f, 4.4f, 6.3f, 6.5f)
+                curveTo(4.1f, 6.8f, 2.5f, 8.6f, 2.5f, 10.8f)
+                curveTo(2.5f, 12.2f, 3.6f, 13.4f, 5.1f, 13.4f)
+                horizontalLineTo(18.5f)
+                curveTo(20.2f, 13.4f, 21.5f, 12.1f, 21.5f, 10.5f)
+                curveTo(21.5f, 9.0f, 20.1f, 8.0f, 18.4f, 7.9f)
+                close()
+            }
+            path(fill = SolidColor(Color.White)) {
+                moveTo(18.1f, 7.5f)
+                curveTo(17.5f, 4.9f, 15.1f, 3.0f, 12.1f, 3.0f)
+                curveTo(9.7f, 3.0f, 7.6f, 4.2f, 6.5f, 6.2f)
+                curveTo(4.4f, 6.5f, 2.9f, 8.2f, 2.9f, 10.3f)
+                curveTo(2.9f, 11.6f, 3.9f, 12.7f, 5.3f, 12.7f)
+                horizontalLineTo(18.2f)
+                curveTo(19.8f, 12.7f, 21.0f, 11.5f, 21.0f, 10.0f)
+                curveTo(21.0f, 8.6f, 19.7f, 7.6f, 18.1f, 7.5f)
+                close()
+            }
+        }.build()
+    }
 }
 

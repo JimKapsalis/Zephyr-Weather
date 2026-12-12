@@ -18,14 +18,22 @@ import okhttp3.Request
 object WebcamImageLoader {
     private data class CachedSnapshot(
         val bitmap: ImageBitmap,
+        val sizeKb: Int,
         val fetchedAtMs: Long
     )
 
     // Auto-refresh live cameras every 60 seconds; expire cached frame just before next tick
     private const val SNAPSHOT_TTL_MS = 55 * 1000L
-    private const val MAX_DECODED_WIDTH_PX = 800
+    private const val MAX_DECODED_WIDTH_PX = 640
+    private const val MAX_CACHE_KB = 4 * 1024 // Hard 4 MB RAM ceiling for webcam snapshots
 
-    private val cache = object : LruCache<String, CachedSnapshot>(48) {}
+    private val cache = object : LruCache<String, CachedSnapshot>(MAX_CACHE_KB) {
+        override fun sizeOf(key: String, value: CachedSnapshot): Int = value.sizeKb
+    }
+
+    fun trimCache() {
+        cache.trimToSize(1024)
+    }
 
     fun clearCache() {
         cache.evictAll()
@@ -77,8 +85,9 @@ object WebcamImageLoader {
                 }
                 val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
                     ?: return@use null
+                val sizeKb = (decoded.allocationByteCount / 1024).coerceAtLeast(1)
                 val imageBitmap = decoded.asImageBitmap()
-                cache.put(url, CachedSnapshot(imageBitmap, System.currentTimeMillis()))
+                cache.put(url, CachedSnapshot(imageBitmap, sizeKb, System.currentTimeMillis()))
                 imageBitmap
             }
         }.getOrNull()

@@ -682,6 +682,14 @@ class ExampleRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val drawable = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.img_sky_clear_day)
         assertTrue("Optimized sky backdrop drawable should exist", drawable != null)
+        com.example.model.SkyParticleEffect.entries.forEach { effect ->
+            assertTrue(
+                "Particle field should populate for $effect",
+                com.example.ui.components.buildParticlesForEffect(effect, isCompactOverlay = false).isNotEmpty()
+            )
+        }
+        com.example.util.WebcamImageLoader.trimCache()
+        com.example.util.WebcamImageLoader.clearCache()
         com.example.util.SatelliteTileLoader.trimMemoryCaches()
         com.example.util.SatelliteTileLoader.clearMemoryCaches()
 

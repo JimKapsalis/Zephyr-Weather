@@ -20,3 +20,8 @@
     public static int d(...);
     public static int i(...);
 }
+
+# Compact DEX package tables and enable aggressive method inlining for minimal APK size
+-allowaccessmodification
+-repackageclasses ''
+
