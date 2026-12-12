@@ -169,11 +169,17 @@ class WebcamRepository(
                 ready
             }
         }.getOrElse { error ->
+            val httpCode = (error as? retrofit2.HttpException)?.code()
+            val friendlyMessage = when (httpCode) {
+                401, 403 -> "Windy API key was rejected (HTTP $httpCode). Check WINDY_WEBCAMS_API_KEY in Secrets."
+                429 -> "Windy Webcams rate limit reached (HTTP 429). Please try again shortly."
+                else -> error.localizedMessage ?: "Unable to load nearby cameras"
+            }
             TownWebcamsUiState.Error(
                 cityName = cityName,
                 latitude = latitude,
                 longitude = longitude,
-                message = error.localizedMessage ?: "Unable to load nearby cameras"
+                message = friendlyMessage
             )
         }
     }
@@ -229,12 +235,18 @@ class WebcamRepository(
             ?: return null
         val preview = dto.images?.current?.preview?.takeIf { it.isNotBlank() }
             ?: dto.images?.current?.full?.takeIf { it.isNotBlank() }
+            ?: dto.images?.current?.toDay?.takeIf { it.isNotBlank() }
+            ?: dto.images?.current?.thumbnail?.takeIf { it.isNotBlank() }
             ?: dto.images?.daylight?.preview?.takeIf { it.isNotBlank() }
+            ?: dto.images?.daylight?.full?.takeIf { it.isNotBlank() }
+            ?: dto.images?.current?.icon?.takeIf { it.isNotBlank() }
             ?: return null
         val full = dto.images?.current?.full?.takeIf { it.isNotBlank() }
+            ?: dto.images?.current?.preview?.takeIf { it.isNotBlank() }
             ?: preview
         val daylight = dto.images?.daylight?.full?.takeIf { it.isNotBlank() }
             ?: dto.images?.daylight?.preview?.takeIf { it.isNotBlank() }
+            ?: dto.images?.current?.toDay?.takeIf { it.isNotBlank() }
         val camLat = dto.location?.latitude ?: originLat
         val camLon = dto.location?.longitude ?: originLon
         val distanceKm = haversineDistanceKm(originLat, originLon, camLat, camLon)

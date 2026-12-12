@@ -1,7 +1,12 @@
 package com.example.network
 
+import com.squareup.moshi.FromJson
 import com.squareup.moshi.Json
+import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.JsonClass
+import com.squareup.moshi.JsonReader
+import com.squareup.moshi.JsonWriter
+import com.squareup.moshi.ToJson
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.GET
@@ -24,8 +29,92 @@ interface WindyWebcamApiService {
     ): WindyWebcamsResponse
 }
 
+/**
+ * Resilient Moshi adapter for [WindyWebcamPlayerDto] that safely parses Windy API v3 player fields
+ * whether `live` / `day` / `month` / `year` arrive as a plain String URL OR a nested JSON object
+ * (such as `{"embed": "https://...", "type": "hls"}`).
+ */
+class WindyWebcamPlayerAdapter : JsonAdapter<WindyWebcamPlayerDto>() {
+    @FromJson
+    override fun fromJson(reader: JsonReader): WindyWebcamPlayerDto? {
+        if (reader.peek() == JsonReader.Token.NULL) {
+            reader.nextNull<Unit>()
+            return null
+        }
+        if (reader.peek() != JsonReader.Token.BEGIN_OBJECT) {
+            reader.skipValue()
+            return null
+        }
+        var day: String? = null
+        var month: String? = null
+        var year: String? = null
+        var live: String? = null
+        reader.beginObject()
+        while (reader.hasNext()) {
+            when (reader.nextName()) {
+                "day" -> day = readFlexibleUrl(reader)
+                "month" -> month = readFlexibleUrl(reader)
+                "year" -> year = readFlexibleUrl(reader)
+                "live" -> live = readFlexibleUrl(reader)
+                else -> reader.skipValue()
+            }
+        }
+        reader.endObject()
+        return WindyWebcamPlayerDto(day = day, month = month, year = year, live = live)
+    }
+
+    @ToJson
+    override fun toJson(writer: JsonWriter, value: WindyWebcamPlayerDto?) {
+        if (value == null) {
+            writer.nullValue()
+            return
+        }
+        writer.beginObject()
+        value.day?.let { writer.name("day").value(it) }
+        value.month?.let { writer.name("month").value(it) }
+        value.year?.let { writer.name("year").value(it) }
+        value.live?.let { writer.name("live").value(it) }
+        writer.endObject()
+    }
+
+    private fun readFlexibleUrl(reader: JsonReader): String? {
+        return when (reader.peek()) {
+            JsonReader.Token.NULL -> {
+                reader.nextNull<Unit>()
+                null
+            }
+            JsonReader.Token.STRING, JsonReader.Token.NUMBER -> reader.nextString()
+            JsonReader.Token.BEGIN_OBJECT -> {
+                var extracted: String? = null
+                reader.beginObject()
+                while (reader.hasNext()) {
+                    val key = reader.nextName()
+                    if ((key == "embed" || key == "url" || key == "live" || key == "day") &&
+                        reader.peek() == JsonReader.Token.STRING
+                    ) {
+                        val candidate = reader.nextString()
+                        if (extracted.isNullOrBlank() && candidate.isNotBlank()) {
+                            extracted = candidate
+                        }
+                    } else {
+                        reader.skipValue()
+                    }
+                }
+                reader.endObject()
+                extracted
+            }
+            else -> {
+                reader.skipValue()
+                null
+            }
+        }
+    }
+}
+
 object WindyWebcamNetwork {
-    private val moshi = com.squareup.moshi.Moshi.Builder().build()
+    internal val moshi: com.squareup.moshi.Moshi = com.squareup.moshi.Moshi.Builder()
+        .add(WindyWebcamPlayerDto::class.java, WindyWebcamPlayerAdapter().nullSafe())
+        .build()
 
     val service: WindyWebcamApiService by lazy {
         Retrofit.Builder()
@@ -87,10 +176,10 @@ data class WindyWebcamImageSetDto(
     val icon: String? = null,
     val preview: String? = null,
     val thumbnail: String? = null,
+    val toDay: String? = null,
     val full: String? = null
 )
 
-@JsonClass(generateAdapter = true)
 data class WindyWebcamPlayerDto(
     val day: String? = null,
     val month: String? = null,

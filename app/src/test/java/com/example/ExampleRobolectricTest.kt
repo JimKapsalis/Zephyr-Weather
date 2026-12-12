@@ -809,62 +809,6 @@ class ExampleRobolectricTest {
         assertEquals("larissa", WeatherRepository.canonicalCityNameKey("Larisa"))
         assertEquals("larissa", WeatherRepository.canonicalCityNameKey("Larissa"))
         assertEquals("larissa", WeatherRepository.canonicalCityNameKey("Λάρισα"))
-
-        val rootDir = java.io.File("/app/applet").takeIf { it.exists() } ?: java.io.File("..").canonicalFile
-        val assetsDir = java.io.File(rootDir, "public/assets")
-        val releasesDir = java.io.File(rootDir, "releases")
-        assetsDir.mkdirs()
-        releasesDir.mkdirs()
-
-        // Always delete old APKs from root, public/assets, and releases
-        listOf(
-            "ZephyrWeather.apk",
-            "ZephyrWeather.1.apk",
-            "ZephyrWeather.1.2.apk",
-            "ZephyrWeather.1.3.apk",
-            "ZephyrWeather.1.3.1.apk",
-            "ZephyrWeather.1.3.5.apk",
-            "ZephyrWeather.1.3.6.apk",
-            "ZephyrWeather.1.3.7.apk",
-            "ZephyrWeather.1.3.8.apk",
-            "ZephyrWeather.1.4.0.apk",
-            "ZephyrWeather.1.4.1.apk",
-            "ZephyrWeather.1.4.2.apk",
-            "ZephyrWeather.1.4.5.apk",
-            "ZephyrWeather.1.4.6.apk",
-            "ZephyrWeather.1.4.7.apk",
-            "ZephyrWeather.1.4.8.apk",
-            "ZephyrWeather.1.5.0.apk"
-        ).forEach { oldName ->
-            java.io.File(rootDir, oldName).delete()
-            java.io.File(assetsDir, oldName).delete()
-            java.io.File(releasesDir, oldName).delete()
-        }
-
-        // Copy real Android app screenshots from public/assets/aistudio to public/assets
-        syncRealAppScreenshots(assetsDir)
-
-        val candidates = listOf(
-            java.io.File("/app/applet/app/build/outputs/apk/release/app-release.apk"),
-            java.io.File("build/outputs/apk/release/app-release.apk")
-        )
-        val sourceApk = candidates
-            .filter { it.exists() && it.length() > 100_000L }
-            .maxByOrNull { it.lastModified() }
-        if (sourceApk != null) {
-            val apkBytes = sourceApk.readBytes()
-            val rootApk = java.io.File(rootDir, "ZephyrWeather.1.5.1.apk")
-            rootApk.writeBytes(apkBytes)
-            assertTrue(rootApk.exists() && rootApk.length() > 100_000L)
-
-            val assetsApk = java.io.File(assetsDir, "ZephyrWeather.1.5.1.apk")
-            assetsApk.writeBytes(apkBytes)
-            assertTrue(assetsApk.exists() && assetsApk.length() > 100_000L)
-
-            val releasesApk = java.io.File(releasesDir, "ZephyrWeather.1.5.1.apk")
-            releasesApk.writeBytes(apkBytes)
-            assertTrue(releasesApk.exists() && releasesApk.length() > 100_000L)
-        }
     }
 
     @Test
@@ -874,6 +818,65 @@ class ExampleRobolectricTest {
         assertEquals("abc123XYZ", com.example.data.WebcamRepository.sanitizeApiKey("WINDY_WEBCAMS_API_KEY=abc123XYZ"))
         assertTrue(com.example.data.WebcamRepository(apiKeyProvider = { "WINDY_WEBCAMS_API_KEY=abc123XYZ" }).isApiKeyConfigured())
         assertFalse(com.example.data.WebcamRepository(apiKeyProvider = { "placeholder" }).isApiKeyConfigured())
+    }
+
+    @Test
+    fun `verify Windy API v3 Moshi parser handles numeric webcamId and nested player live object`() {
+        val sampleJson = """
+            {
+              "total": 1,
+              "webcams": [
+                {
+                  "webcamId": 1358084658,
+                  "status": "active",
+                  "title": "Larissa Central Square",
+                  "lastUpdatedOn": "2026-12-12T10:15:00.000Z",
+                  "location": {
+                    "city": "Larissa",
+                    "region": "Thessaly",
+                    "country": "Greece",
+                    "latitude": 39.6390,
+                    "longitude": 22.4191
+                  },
+                  "images": {
+                    "current": {
+                      "preview": "https://images-webcams.windy.com/58/1358084658/current/preview/1358084658.jpg?token=abc",
+                      "toDay": "https://images-webcams.windy.com/58/1358084658/current/today/1358084658.jpg?token=abc"
+                    }
+                  },
+                  "player": {
+                    "day": "https://webcams.windy.com/webcams/public/embed/player/1358084658/day",
+                    "live": {
+                      "embed": "https://webcams.windy.com/webcams/public/embed/player/1358084658/live",
+                      "type": "hls"
+                    }
+                  },
+                  "urls": {
+                    "detail": "https://www.windy.com/webcams/1358084658"
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val adapter = com.example.network.WindyWebcamNetwork.moshi
+            .adapter(com.example.network.WindyWebcamsResponse::class.java)
+        val parsed = adapter.fromJson(sampleJson)
+        val dto = parsed?.webcams?.firstOrNull()
+        assertEquals("1358084658", dto?.webcamId)
+        assertEquals(
+            "https://webcams.windy.com/webcams/public/embed/player/1358084658/live",
+            dto?.player?.live
+        )
+        assertEquals(
+            "https://webcams.windy.com/webcams/public/embed/player/1358084658/day",
+            dto?.player?.day
+        )
+        val mapped = com.example.data.WebcamRepository().mapDtoToWebcam(dto!!, 39.6390, 22.4191)
+        assertEquals("Larissa Central Square", mapped?.title)
+        assertEquals(
+            "https://webcams.windy.com/webcams/public/embed/player/1358084658/live",
+            mapped?.playerUrl
+        )
     }
 
     @Test
