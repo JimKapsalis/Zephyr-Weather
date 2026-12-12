@@ -6,7 +6,7 @@
 
 ### Live Town Cameras, Interactive Weather Radar, Photorealistic Skies & Fast Android Forecasts
 
-[![Download APK](https://img.shields.io/badge/⬇_Download_APK-v1.5.1_(Build_26)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.1.apk)
+[![Download APK](https://img.shields.io/badge/⬇_Download_APK-v1.5.5_(Build_27)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.5.apk)
 [![Total Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=github&label=Downloads&color=0EA5E9)](https://github.com/JimKapsalis/Zephyr-Weather/releases)
 [![Latest Release](https://img.shields.io/github/v/release/JimKapsalis/Zephyr-Weather?style=for-the-badge&logo=tag&label=Release&color=38BDF8)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 [![Build APK](https://img.shields.io/github/actions/workflow/status/JimKapsalis/Zephyr-Weather/build-apk.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20Build)](https://github.com/JimKapsalis/Zephyr-Weather/actions/workflows/build-apk.yml)
@@ -14,14 +14,14 @@
 [![Android](https://img.shields.io/badge/Android-7.0%20–%2018%2B%20(API%2024%2B)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Live Cameras](https://img.shields.io/badge/Cameras-Live_Worldwide_Webcams-A78BFA?style=flat-square&logo=googleearth&logoColor=white)](#-whats-new-in-v151-build-26)
+[![Live Cameras](https://img.shields.io/badge/Cameras-Live_Worldwide_Webcams-A78BFA?style=flat-square&logo=googleearth&logoColor=white)](#-whats-new-in-v155-build-27)
 [![Live Radar](https://img.shields.io/badge/Radar-Live_Doppler_%26_Satellite-0EA5E9?style=flat-square&logo=googleearth&logoColor=white)](#-multi-model-meteorological-engine)
 [![Zero Ads](https://img.shields.io/badge/Privacy-Zero_Ads_%26_No_Tracking-06B6D4?style=flat-square&logo=shield&logoColor=white)](#privacy--permissions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square&logo=opensourceinitiative&logoColor=white)](./LICENSE)
 
 <p align="center">
-  <a href="#-download--install-v151--build-26">Download APK</a> •
-  <a href="#-whats-new-in-v151-build-26">What's New</a> •
+  <a href="#-download--install-v155--build-27">Download APK</a> •
+  <a href="#-whats-new-in-v155-build-27">What's New</a> •
   <a href="#-in-app-screenshots">Screenshots</a> •
   <a href="#-multi-model-meteorological-engine">Forecast Models</a> •
   <a href="#-home-screen-widgets">Widgets</a> •
@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <b>Zephyr Weather v1.5.1 (Build 26)</b> (<code>com.jimkapsalis.zephyrweather</code>) is a fast, ultra-slim, zero-ad Android weather application crafted with <b>Kotlin</b> and <b>Jetpack Compose (Material 3)</b>.<br/>
+  <b>Zephyr Weather v1.5.5 (Build 27)</b> (<code>com.jimkapsalis.zephyrweather</code>) is a fast, ultra-slim, zero-ad Android weather application crafted with <b>Kotlin</b> and <b>Jetpack Compose (Material 3)</b>.<br/>
   Featuring a redesigned <b>5-Tab Liquid Glass Floating Navigation Dock</b>, a dedicated <b>Live Town Cameras</b> section (always-working interactive Windy Webcams Map + Windy API v3 HD snapshots), an interactive Live Weather Radar Map (ArcGIS Satellite/Dark/Streets + RainViewer Doppler), a <b>Doze-Friendly Background GitHub Releases Auto-Updater</b> with automatic post-update <b>What's New</b> changelogs, unified cross-device forecasts, photorealistic WebP skies, bilingual <b>English & Greek (Ελληνικά)</b> support, and 4 Liquid Glass home-screen widgets.
 </p>
 
@@ -38,21 +38,21 @@
 
 ---
 
-## 📲 Download & Install (`v1.5.1 • Build 26`)
+## 📲 Download & Install (`v1.5.5 • Build 27`)
 
 | Package | App ID | Version | Build | Direct Download |
 | :--- | :--- | :---: | :---: | :---: |
-| **`ZephyrWeather.1.5.1.apk`** | `com.jimkapsalis.zephyrweather` | `v1.5.1` | `Build 26` (`versionCode 26`) | [**⬇ Download `ZephyrWeather.1.5.1.apk`**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.1.apk) |
+| **`ZephyrWeather.1.5.5.apk`** | `com.jimkapsalis.zephyrweather` | `v1.5.5` | `Build 27` (`versionCode 27`) | [**⬇ Download `ZephyrWeather.1.5.5.apk`**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.5.apk) |
 
 - **Official GitHub Releases**: [`https://github.com/JimKapsalis/Zephyr-Weather/releases/latest`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
-- **Release Notes & Changelog**: [`releases/RELEASE_NOTES_v1.5.1.md`](./releases/RELEASE_NOTES_v1.5.1.md) • [`CHANGELOG.md`](./CHANGELOG.md)
+- **Release Notes & Changelog**: [`releases/RELEASE_NOTES_v1.5.5.md`](./releases/RELEASE_NOTES_v1.5.5.md) • [`CHANGELOG.md`](./CHANGELOG.md)
 - **Background & In-App Updates**: Zephyr automatically checks GitHub Releases every 6 hours in the background (with reboot persistence & instant foreground sync) and alerts you when a new APK is live, or check manually anytime in **Settings → GitHub Releases App Updater**.
 
 ---
 
-## ✨ What's New in `v1.5.1 (Build 26)`
+## ✨ What's New in `v1.5.5 (Build 27)`
 
-> Full release notes: [`releases/RELEASE_NOTES_v1.5.1.md`](./releases/RELEASE_NOTES_v1.5.1.md) • Complete history: [`CHANGELOG.md`](./CHANGELOG.md)
+> Full release notes: [`releases/RELEASE_NOTES_v1.5.5.md`](./releases/RELEASE_NOTES_v1.5.5.md) • Complete history: [`CHANGELOG.md`](./CHANGELOG.md)
 
 ### 📷 Dedicated Worldwide Live Cameras Tab (`Cameras` / `Κάμερες`)
 - **All Available Cameras Worldwide (`25 / 75 / 250 km`)**: Powered by **Windy Webcams API v3** pagination (up to 250 cameras per query) with instant search for any town or city worldwide (Athens, Piraeus, suburbs/communities, Larissa, and everywhere globally), automatic community filter chips, Haversine distance badges, fullscreen HD & timelapse viewer, and **automatic 1-minute silent live refreshes** (*Webcams provided by Windy.com*).
@@ -145,7 +145,7 @@ Zephyr Weather ships with **4 brand-new weather-reactive Liquid Glass Home Scree
 # 1. Run all unit & Robolectric verification tests
 ./gradlew :app:testDebugUnitTest
 
-# 2. Build the R8-minified ARM-only Release APK (exports ZephyrWeather.1.5.1.apk)
+# 2. Build the R8-minified ARM-only Release APK (exports ZephyrWeather.1.5.5.apk)
 ./gradlew :app:assembleRelease
 ```
 

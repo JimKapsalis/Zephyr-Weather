@@ -580,7 +580,7 @@ object SatelliteTileLoader {
         return runCatching {
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.1 (Android)")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.5 (Android)")
                 .header("Accept", "image/png,image/jpeg,image/*")
                 .build()
             httpClient.newCall(request).execute().use { response ->

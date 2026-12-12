@@ -4,7 +4,20 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.5.1] — Build 26 (Latest Official Release)
+## [v1.5.5] — Build 27 (Latest Official Release)
+
+### 📦 Release Assets
+- **Package ID**: `com.jimkapsalis.zephyrweather`
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.5.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.5.apk)
+
+### 📷 Worldwide Live Cameras Fix, Classic Animated Icons & Memory/APK Optimization
+- **Fixed Windy Webcams API v3 Parsing & GitHub Release Builds**: Added resilient JSON parsing for nested Windy API v3 `player` payloads and upgraded GitHub Actions to JDK 21 + Gradle 9.3.1 so official `ZephyrWeather.1.5.5.apk` releases build and publish with live cameras ready out of the box.
+- **Classic Animated Vector Icons & Photorealistic Skies**: Preserved the original crisp animated vector weather icons and photorealistic WebP sky backdrops with seamless loops and zero-allocation animation caching.
+- **Lower RAM & Smaller Release APK**: Tightened webcam & radar tile memory caches (`RGB_565` decoding + KB-bounded LRU ceilings + background memory trims) and enabled stronger R8 DEX shrinking.
+
+---
+
+## [v1.5.1] — Build 26
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`

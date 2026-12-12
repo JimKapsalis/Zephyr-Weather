@@ -106,10 +106,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.5.1 (Build 26)",
+    appVersionLabel: String = "v1.5.5 (Build 27)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.5.1",
+    latestReleaseTag: String = "v1.5.5",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
@@ -1092,20 +1092,20 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.5.1 Build 26)
+        // Section 8: GitHub Releases App Updater (v1.5.5 Build 27)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## 🌤️ Zephyr Weather v1.5.1 (Build 26) — Επίσημη Έκδοση\n" +
-                        "• Ζωντανές Κάμερες Παγκοσμίως με Ανανέωση Κάθε Λεπτό: Διόρθωση ενσωμάτωσης κλειδιού Windy Webcams στα GitHub Release APK & αυτόματη ενημέρωση κάθε 60 δευτερόλεπτα.\n" +
-                        "• Ομαλότερη Κύλιση & Συνεχόμενα Weather Animations: Εξάλειψη κολλημάτων κατά το scroll σε όλες τις καρτέλες και πιο ζωντανά εφέ καιρού.\n" +
-                        "• Ένα Παράθυρο Αλλαγών ανά Έκδοση: Το What's New εμφανίζεται αυστηρά μία φορά μετά από κάθε νέα ενημέρωση."
+                    "## 🌤️ Zephyr Weather v1.5.5 (Build 27) — Επίσημη Έκδοση\n" +
+                        "• Ζωντανές Κάμερες Παγκοσμίως με Ανανέωση Κάθε Λεπτό: Διόρθωση ανάλυσης Windy Webcams API v3 & αυτόματη ενημέρωση κάθε 60 δευτερόλεπτα.\n" +
+                        "• Κλασικά Κινούμενα Εικονίδια & Φωτορεαλιστικοί Ουρανοί: Επαναφορά των αυθεντικών animated vector εικονιδίων και WebP ουρανών με εξοικονόμηση RAM.\n" +
+                        "• Μικρότερο APK & Ομαλότερη Απόδοση: Καλύτερη συμπίεση R8 και αυστηρά όρια μνήμης για ομαλή λειτουργία σε κάθε συσκευή."
                 } else {
-                    "## 🌤️ Zephyr Weather v1.5.1 (Build 26) — Official Release\n" +
-                        "• Worldwide Live Cameras with 1-Minute Auto-Refresh: Hardened Windy Webcams API secret injection for GitHub Release APKs & automatic 60-second live updates.\n" +
-                        "• Silky-Smooth Scrolling & Continuous Weather Animations: Eliminated scroll frame jank across all 5 tabs and upgraded continuous weather animations.\n" +
-                        "• Once-Per-Update Changelog: What's New dialog now appears strictly once after each app upgrade."
+                    "## 🌤️ Zephyr Weather v1.5.5 (Build 27) — Official Release\n" +
+                        "• Worldwide Live Cameras Fixed: Hardened Windy Webcams API v3 JSON parsing & GitHub Release secret injection with 1-minute auto-refresh.\n" +
+                        "• Classic Animated Icons & Photorealistic Skies: Restored signature animated vector weather icons and original WebP sky backdrops.\n" +
+                        "• Lower RAM & Smaller APK: Tighter webcam/radar memory caps, zero-allocation animation caching, and stronger R8 APK shrinking."
                 }
             }
 
