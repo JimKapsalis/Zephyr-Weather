@@ -105,10 +105,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.5.6 (Build 28)",
+    appVersionLabel: String = "v1.5.7 (Build 29)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.5.6",
+    latestReleaseTag: String = "v1.5.7",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 4991,
@@ -1068,20 +1068,20 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.5.6 Build 28)
+        // Section 8: GitHub Releases App Updater (v1.5.7 Build 29)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## 🛠️ Zephyr Weather v1.5.6 (Build 28) — Ενημέρωση Διορθώσεων\n" +
-                        "• Διόρθωση Ώρας Καμερών (-2 ώρες UTC): Μετατροπή ώρας Windy από UTC σε τοπική ώρα συσκευής με ένδειξη φρεσκάδας (π.χ. 12:24 • πριν 2 λ.).\n" +
-                        "• Πραγματική Ανανέωση Καμερών Κάθε 1 Λεπτό: Άμεση ανανέωση ληγμένων tokens κατά την επιστροφή στην εφαρμογή, παράκαμψη παλιάς cache και αυτόματη ενημέρωση ακόμα και σε πλήρη οθόνη.\n" +
-                        "• Σταθερότητα & Ταχύτητα: Αξιόπιστες κεφαλίδες no-cache στις κλήσεις Windy API και ομαλότερη εναλλαγή καρέ χωρίς αναβοσβήματα."
+                    "## ✨ Zephyr Weather v1.5.7 (Build 29) — Απόδοση, Ακρίβεια & Διάφανη Πλοήγηση\n" +
+                        "• Διάφανη Liquid Glass Μπάρα Πλοήγησης: Χωρίς μαύρο φόντο, με ελαστική κίνηση επιλογής και ξεχωριστές μικρο-κινήσεις σε κάθε καρτέλα.\n" +
+                        "• 4-Agency Super-Ensemble + Ζωντανοί Σταθμοί METAR & Πραγματικό Ραντάρ EUMETSAT/RainViewer.\n" +
+                        "• Ελάχιστη RAM, Μπαταρία & Αποθηκευτικός Χώρος (GZIP cache ~85% μικρότερη, άμεση αποδέσμευση στο παρασκήνιο) + σίγουρη ανανέωση καμερών κάθε 60 δευτερόλεπτα."
                 } else {
-                    "## 🛠️ Zephyr Weather v1.5.6 (Build 28) — Bug Fix Release\n" +
-                        "• Fixed 2-Hour Camera Time Offset: Converted Windy UTC capture timestamps to your local clock with live relative freshness (e.g. 12:24 • 2m ago).\n" +
-                        "• Reliable 1-Minute Auto-Refresh & Resume Sync: Cameras now refresh expired Windy tokens immediately on app resume, bypass stale HTTP/image caches, and keep updating every 60s in fullscreen.\n" +
-                        "• Seamless Frame Updates: Epoch-aware image caching prevents stale frames on manual or silent refreshes without flashing loading spinners."
+                    "## ✨ Zephyr Weather v1.5.7 (Build 29) — Ultra-Low Footprint, Real Radar & Transparent Dock\n" +
+                        "• Crystal-Clear Transparent Liquid Glass Dock: Zero black backdrop with spring-gliding capsule and custom per-tab micro-animations.\n" +
+                        "• 4-Agency Ensemble + Live Airport METAR Calibration & 100% Real EUMETSAT Satellite / Wind / Thermal / RainViewer Radar.\n" +
+                        "• Minimal Background RAM, Battery & Storage (GZIP disk cache ~85% smaller, instant background cache & socket eviction) + guaranteed 60-second live camera refresh."
                 }
             }
 
