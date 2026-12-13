@@ -462,7 +462,7 @@ private fun SavedCityWeatherCard(
                 Text(
                     text = "${city.regionName}, ${city.countryName}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.68f),
+                    color = Color.White.copy(alpha = 0.78f),
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
@@ -514,31 +514,31 @@ private fun SavedCityWeatherCard(
 
                 Spacer(modifier = Modifier.width(6.dp))
 
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     IconButton(
                         onClick = onTogglePin,
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .testTag("pin_city_${city.id}")
                     ) {
                         Icon(
                             imageVector = if (city.isPinned) WeatherIcons.PushPin else WeatherIcons.PushPinOutlined,
                             contentDescription = "Pin station",
-                            tint = if (city.isPinned) AmberSol else Color.White.copy(alpha = 0.45f),
-                            modifier = Modifier.size(18.dp)
+                            tint = if (city.isPinned) AmberSol else Color.White.copy(alpha = 0.68f),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                     IconButton(
                         onClick = onRemove,
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .testTag("delete_city_${city.id}")
                     ) {
                         Icon(
                             imageVector = WeatherIcons.DeleteOutline,
                             contentDescription = "Remove station",
-                            tint = Color.White.copy(alpha = 0.45f),
-                            modifier = Modifier.size(18.dp)
+                            tint = Color.White.copy(alpha = 0.68f),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }

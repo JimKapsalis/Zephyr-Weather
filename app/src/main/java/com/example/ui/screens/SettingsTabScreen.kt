@@ -70,7 +70,6 @@ import com.example.ui.theme.CoralWarmth
 import com.example.ui.theme.CyanGlow
 import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
-import com.example.ui.components.HomeScreenWidgetsGalleryCard
 import com.example.ui.theme.WeatherIcons
 import com.example.ui.theme.ZephyrGlassCard
 import com.example.ui.theme.ZephyrIconBadge
@@ -835,29 +834,6 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 6b: Home Screen Widgets Studio (4 Brand-New Liquid Glass Widgets)
-        item(key = "settings_widget_studio", contentType = "widget_studio") {
-            Column(
-                modifier = Modifier.zephyrSmoothReveal(
-                    revealKey = "settings_widget_studio",
-                    revealedKeys = revealedSettingsKeys,
-                    delayMillis = 20
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SettingSectionHeader(
-                    icon = WeatherIcons.AutoAwesome,
-                    title = if (isGreek) "Widgets Αρχικής Οθόνης (4 Νέα)" else "Home Screen Widgets (4 New)",
-                    subtitle = if (isGreek) "Ολοκαίνουργια weather-reactive Liquid Glass widgets με ζωντανές προεπισκοπήσεις & προσθήκη με 1 πάτημα" else "Brand-new weather-reactive Liquid Glass widgets with live previews & one-tap pinning"
-                )
-                HomeScreenWidgetsGalleryCard(
-                    bundle = bundle,
-                    units = units,
-                    language = language
-                )
-            }
-        }
-
         // Section 7: App Feedback & Support (matching Screenshot 3)
         item(key = "settings_feedback", contentType = "feedback") {
             var selectedCategory by remember { mutableStateOf("General") }
@@ -1148,11 +1124,22 @@ fun SettingsTabScreen(
                                     color = Color.White
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
+                                val formattedDownloads = remember(totalApkDownloads) {
+                                    java.text.NumberFormat.getIntegerInstance().format(totalApkDownloads)
+                                }
                                 Text(
-                                    text = if (isGreek) {
-                                        "GitHub Release: $latestReleaseTag • $totalApkDownloads Συνολικές Λήψεις APK"
+                                    text = if (totalApkDownloads > 0) {
+                                        if (isGreek) {
+                                            "GitHub Release: $latestReleaseTag • $formattedDownloads Συνολικές Λήψεις APK"
+                                        } else {
+                                            "GitHub Release: $latestReleaseTag • $formattedDownloads Total APK Downloads"
+                                        }
                                     } else {
-                                        "GitHub Release: $latestReleaseTag • $totalApkDownloads Total APK Downloads"
+                                        if (isGreek) {
+                                            "GitHub Release: $latestReleaseTag • Συγχρονισμός λήψεων…"
+                                        } else {
+                                            "GitHub Release: $latestReleaseTag • Syncing live downloads…"
+                                        }
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = CyanGlow

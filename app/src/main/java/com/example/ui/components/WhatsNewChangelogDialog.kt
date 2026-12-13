@@ -76,36 +76,36 @@ fun WhatsNewChangelogDialog(
     val defaultHighlights = remember {
         listOf(
             ChangelogHighlight(
-                icon = WeatherIcons.Videocam,
-                accent = CyanGlow,
-                titleEn = "Fixed 2-Hour Camera Timestamp Offset",
-                titleEl = "Διόρθωση Διαφοράς 2 Ωρών στις Κάμερες",
-                bodyEn = "Windy webcam timestamps are now converted from UTC to your exact local clock with live relative freshness (e.g. 12:24 • 2m ago) plus the last sync time.",
-                bodyEl = "Οι ώρες λήψης των καμερών μετατρέπονται πλέον από UTC στη δική σας τοπική ώρα με ένδειξη φρεσκάδας (π.χ. 12:24 • πριν 2 λ.) και ώρα τελευταίου ελέγχου."
+                icon = WeatherIcons.NavRadarActive,
+                accent = CyanZephyr,
+                titleEn = "100% Real Live Satellite, Wind & Thermal Radar",
+                titleEl = "Πραγματικό Ραντάρ Δορυφόρου, Ανέμων & Θερμοκρασίας",
+                bodyEn = "Live EUMETSAT IR satellite clouds, curved regional wind streamlines, real spatial thermal maps with probes, and RainViewer Doppler radar—all aligned to the map.",
+                bodyEl = "Ζωντανά δορυφορικά σύννεφα EUMETSAT IR, πραγματικές καμπύλες ροής ανέμου, θερμικοί χάρτες με τοπικές μετρήσεις και ζωντανό Doppler RainViewer."
             ),
             ChangelogHighlight(
-                icon = WeatherIcons.Refresh,
+                icon = WeatherIcons.AutoAwesome,
                 accent = EmeraldBreeze,
-                titleEn = "Instant Resume Sync & True 1-Min Refresh",
-                titleEl = "Άμεσος Συγχρονισμός & Ανανέωση Κάθε 1 Λεπτό",
-                bodyEn = "Returning to the app now immediately refreshes expired Windy tokens and bypasses stale HTTP/image caches, keeping both cards and fullscreen live every 60 seconds.",
-                bodyEl = "Με την επιστροφή στην εφαρμογή ανανεώνονται άμεσα τα tokens του Windy χωρίς παλιά cache, κρατώντας ζωντανές τόσο τις κάρτες όσο και την πλήρη οθόνη κάθε 60 δευτερόλεπτα."
+                titleEn = "4-Agency Ensemble + Live METAR Station Calibration",
+                titleEl = "Συνδυασμός 4 Μοντέλων + Ζωντανοί Σταθμοί METAR",
+                bodyEn = "Fuses HR-LAM, ECMWF, DWD ICON, and regional super-models (AROME / HRRR / JMA) calibrated against nearby airport METAR thermometers, barometers, and rain sensors.",
+                bodyEl = "Συνδυάζει HR-LAM, ECMWF, DWD ICON και τοπικά υπερ-μοντέλα (AROME / HRRR / JMA) με βαθμονόμηση από ζωντανούς μετεωρολογικούς σταθμούς αεροδρομίων METAR."
             ),
             ChangelogHighlight(
                 icon = WeatherIcons.WbSunny,
                 accent = AmberSol,
-                titleEn = "Seamless Frame Swaps Without Flicker",
-                titleEl = "Ομαλή Ενημέρωση Καρέ Χωρίς Αναβοσβήματα",
-                bodyEn = "Epoch-aware image caching ensures manual and silent camera refreshes always fetch the newest frame while keeping the previous frame smoothly visible until ready.",
-                bodyEl = "Η αναβαθμισμένη διαχείριση cache εξασφαλίζει ότι κάθε ανανέωση φέρνει πάντα το πιο πρόσφατο καρέ χωρίς να εξαφανίζεται η προηγούμενη εικόνα."
+                titleEn = "Transparent Liquid Glass Dock & Tab Micro-Animations",
+                titleEl = "Διάφανη Μπάρα Πλοήγησης & Μικρο-Κινήσεις",
+                bodyEn = "Zero-black crystal-clear floating navigation bar with a spring-gliding liquid glass pill, traveling caustic highlight, haptic clicks, and unique icon animations on every tab.",
+                bodyEl = "Διάφανη αιωρούμενη μπάρα Liquid Glass χωρίς μαύρο φόντο, με ελαστική κίνηση επιλογής, φωτεινή αντανάκλαση και ξεχωριστές κινήσεις σε κάθε καρτέλα."
             ),
             ChangelogHighlight(
-                icon = WeatherIcons.AutoAwesome,
-                accent = CyanZephyr,
-                titleEn = "Classic Icons, Photorealistic Skies & Low RAM",
-                titleEl = "Κλασικά Εικονίδια, Ουρανοί & Χαμηλή Μνήμη RAM",
-                bodyEn = "Preserves the animated vector weather icons and photorealistic WebP skies with tight memory ceilings and R8 APK optimization across every Android device.",
-                bodyEl = "Διατηρεί τα κλασικά κινούμενα vector εικονίδια και τους φωτορεαλιστικούς ουρανούς με χαμηλή κατανάλωση RAM και μικρό μέγεθος APK."
+                icon = WeatherIcons.Videocam,
+                accent = CyanGlow,
+                titleEn = "Ultra-Low Background RAM, Battery, Storage & 1-Min Cameras",
+                titleEl = "Ελάχιστη RAM, Μπαταρία, Αποθηκευτικός Χώρος & Κάμερες 1 Λεπτού",
+                bodyEn = "Immediate background bitmap/socket eviction, Doze-batched sync, GZIP-compressed disk cache (~85% smaller storage), zero-lag animations, and guaranteed 60-second live camera updates.",
+                bodyEl = "Άμεση αποδέσμευση RAM και sockets στο παρασκήνιο, συμπιεσμένη GZIP cache (~85% μικρότερος χώρος), μηδενικό lag και σίγουρη ανανέωση καμερών κάθε 60 δευτερόλεπτα."
             )
         )
     }
@@ -114,7 +114,7 @@ fun WhatsNewChangelogDialog(
         parseMarkdownReleaseHighlights(remoteReleaseNotes)
     }
     val highlights = remember(parsedRemoteHighlights, defaultHighlights, isUpcomingUpdatePreview) {
-        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.6"))) {
+        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.7"))) {
             parsedRemoteHighlights
         } else {
             defaultHighlights

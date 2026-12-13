@@ -128,6 +128,7 @@ import com.example.ui.WeatherViewModel
 import com.example.ui.components.LocalWeatherAnimationsPaused
 import com.example.ui.components.ProvideSharedWeatherIconAnimation
 import com.example.ui.components.SetupAboutAndCreatorCard
+import com.example.ui.components.ZephyrBottomNavBar
 import com.example.ui.components.SetupContinueArrowButton
 import com.example.ui.components.SetupStepProgressPills
 import com.example.ui.components.WeatherSkyBackdrop
@@ -225,12 +226,14 @@ fun fetchCurrentCoordinatesWithFusedClient(
         }.maxByOrNull { it.time }
     }.getOrNull()
 
-    if (fastCachedLoc != null && (System.currentTimeMillis() - fastCachedLoc.time) < 12 * 60 * 60 * 1000L) {
+    if (fastCachedLoc != null && (System.currentTimeMillis() - fastCachedLoc.time) < 24 * 60 * 60 * 1000L) {
+        val fixAgeMs = System.currentTimeMillis() - fastCachedLoc.time
         viewModel.onGpsCoordinatesResolved(
             context = context,
             latitude = fastCachedLoc.latitude,
             longitude = fastCachedLoc.longitude,
-            altitude = fastCachedLoc.altitude
+            altitude = fastCachedLoc.altitude,
+            shouldRefineInBackground = fixAgeMs > 10 * 60 * 1000L
         )
         return
     }
@@ -297,36 +300,38 @@ fun ZephyrWeatherApp(
         }
     }
 
-    val triggerTestAlertWithPermission: () -> Unit = {
-        val hasNotifPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
-        val canPostNow = SevereWeatherNotifier.canPostNotifications(context)
-        if (hasNotifPerm && canPostNow) {
-            viewModel.triggerLiveSevereWeatherAlertTest(context)
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPerm) {
-            pendingTestAlertAfterNotifPermission = true
-            runCatching {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }.onFailure {
-                pendingTestAlertAfterNotifPermission = false
-                viewModel.triggerLiveSevereWeatherAlertTest(context)
+    val triggerTestAlertWithPermission: () -> Unit = remember(context, viewModel, notificationPermissionLauncher) {
+        {
+            val hasNotifPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            } else {
+                true
             }
-        } else {
-            // Permission granted at manifest level, but disabled in Android system notification settings
-            viewModel.triggerLiveSevereWeatherAlertTest(context)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val canPostNow = SevereWeatherNotifier.canPostNotifications(context)
+            if (hasNotifPerm && canPostNow) {
+                viewModel.triggerLiveSevereWeatherAlertTest(context)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPerm) {
+                pendingTestAlertAfterNotifPermission = true
                 runCatching {
-                    val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }.onFailure {
+                    pendingTestAlertAfterNotifPermission = false
+                    viewModel.triggerLiveSevereWeatherAlertTest(context)
+                }
+            } else {
+                // Permission granted at manifest level, but disabled in Android system notification settings
+                viewModel.triggerLiveSevereWeatherAlertTest(context)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    runCatching {
+                        val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(settingsIntent)
                     }
-                    context.startActivity(settingsIntent)
                 }
             }
         }
@@ -359,30 +364,32 @@ fun ZephyrWeatherApp(
         }
     }
 
-    val triggerGpsLocate: () -> Unit = {
-        val hasFine = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        val hasCoarse = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        if (hasFine || hasCoarse) {
-            fetchCurrentCoordinatesWithFusedClient(
-                context = context,
-                fusedLocationClient = resolveFusedClient(),
-                viewModel = viewModel
-            )
-        } else {
-            runCatching {
-                val perms = arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
+    val triggerGpsLocate: () -> Unit = remember(context, viewModel, resolveFusedClient, locationPermissionLauncher) {
+        {
+            val hasFine = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            val hasCoarse = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasFine || hasCoarse) {
+                fetchCurrentCoordinatesWithFusedClient(
+                    context = context,
+                    fusedLocationClient = resolveFusedClient(),
+                    viewModel = viewModel
                 )
-                locationPermissionLauncher.launch(perms)
-            }.onFailure {
-                viewModel.onLocationPermissionDenied()
+            } else {
+                runCatching {
+                    val perms = arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                    locationPermissionLauncher.launch(perms)
+                }.onFailure {
+                    viewModel.onLocationPermissionDenied()
+                }
             }
         }
     }
@@ -760,21 +767,11 @@ fun ZephyrWeatherApp(
                         ProvideSharedWeatherIconAnimation(
                             enabled = state.activeTab == WeatherNavTab.FORECAST || state.activeTab == WeatherNavTab.CITIES
                         ) {
-                        val tabEasing = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
                         AnimatedContent(
                             targetState = state.activeTab,
                             transitionSpec = {
-                                val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
-                                (fadeIn(animationSpec = tween(durationMillis = 220, easing = tabEasing)) +
-                                    slideInHorizontally(
-                                        animationSpec = tween(durationMillis = 240, easing = tabEasing),
-                                        initialOffsetX = { fullWidth -> direction * (fullWidth / 18) }
-                                    ) +
-                                    scaleIn(
-                                        initialScale = 0.988f,
-                                        animationSpec = tween(durationMillis = 240, easing = tabEasing)
-                                    )) togetherWith
-                                    fadeOut(animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing))
+                                fadeIn(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)) togetherWith
+                                    fadeOut(animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing))
                             },
                             label = "mainTabFluidTransition"
                         ) { targetTab ->
@@ -1233,306 +1230,7 @@ fun ZephyrWeatherApp(
     }
 }
 
-@Composable
-fun ZephyrBottomNavBar(
-    activeTab: WeatherNavTab,
-    language: AppLanguage = AppLanguage.ENGLISH,
-    hasAppUpdateAvailable: Boolean = false,
-    onSelectTab: (WeatherNavTab) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val items = remember(language) {
-        listOf(
-            NavigationItemData(
-                tab = WeatherNavTab.FORECAST,
-                label = if (language == AppLanguage.GREEK) "Καιρός" else "Forecast",
-                activeIcon = WeatherIcons.PartlySunny,
-                inactiveIcon = WeatherIcons.PartlySunny,
-                tag = "nav_tab_forecast",
-                multiColorWhenActive = true
-            ),
-            NavigationItemData(
-                tab = WeatherNavTab.RADAR,
-                label = if (language == AppLanguage.GREEK) "Ραντάρ" else "Radar",
-                activeIcon = WeatherIcons.NavRadarActive,
-                inactiveIcon = WeatherIcons.NavRadarActive,
-                tag = "nav_tab_radar",
-                multiColorWhenActive = true
-            ),
-            NavigationItemData(
-                tab = WeatherNavTab.CAMERAS,
-                label = if (language == AppLanguage.GREEK) "Κάμερες" else "Cameras",
-                activeIcon = WeatherIcons.NavCamerasActive,
-                inactiveIcon = WeatherIcons.NavCamerasActive,
-                tag = "nav_tab_cameras",
-                multiColorWhenActive = true
-            ),
-            NavigationItemData(
-                tab = WeatherNavTab.CITIES,
-                label = if (language == AppLanguage.GREEK) "Πόλεις" else "Cities",
-                activeIcon = WeatherIcons.NavCitiesActive,
-                inactiveIcon = WeatherIcons.NavCitiesActive,
-                tag = "nav_tab_cities",
-                multiColorWhenActive = true
-            ),
-            NavigationItemData(
-                tab = WeatherNavTab.SETTINGS,
-                label = if (language == AppLanguage.GREEK) "Ρυθμίσεις" else "Settings",
-                activeIcon = WeatherIcons.NavSettingsActive,
-                inactiveIcon = WeatherIcons.NavSettingsActive,
-                tag = "nav_tab_settings",
-                multiColorWhenActive = true
-            )
-        )
-    }
 
-    // Luminous chromatic crystal glass outer rim
-    val barOuterBorder = remember {
-        BorderStroke(
-            width = 1.25.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    AmberSol.copy(alpha = 0.60f),
-                    CyanGlow.copy(alpha = 0.60f),
-                    VioletStorm.copy(alpha = 0.54f),
-                    EmeraldBreeze.copy(alpha = 0.60f)
-                )
-            )
-        )
-    }
-    // Layered vertical Liquid Glass sheen + crisp deep obsidian frost (zero bleed-through)
-    val barGlassSheen = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.14f),
-                Color(0xFF0B1F3B).copy(alpha = 0.72f),
-                Color(0xFF040D1B).copy(alpha = 0.86f)
-            )
-        )
-    }
-    val topCausticHighlight = remember {
-        Brush.horizontalGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color.White.copy(alpha = 0.50f),
-                CyanGlow.copy(alpha = 0.62f),
-                Color.White.copy(alpha = 0.44f),
-                Color.Transparent
-            )
-        )
-    }
-    val bottomBarBackdropBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color(0xFF030B17).copy(alpha = 0.82f),
-                Color(0xFF020813).copy(alpha = 0.96f)
-            )
-        )
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(bottomBarBackdropBrush)
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .testTag("weather_bottom_bar")
-    ) {
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = Color(0xFF06152B).copy(alpha = 0.95f),
-            border = barOuterBorder,
-            shadowElevation = 14.dp,
-            tonalElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(barGlassSheen)
-            ) {
-                // Specular top caustic rim glint across the floating glass capsule
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .height(1.dp)
-                        .align(Alignment.TopCenter)
-                        .background(topCausticHighlight)
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 5.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items.forEach { item ->
-                        val isSelected = activeTab == item.tab
-                        val activeIndicatorBrush = remember(item.tab) {
-                            when (item.tab) {
-                                WeatherNavTab.FORECAST -> Brush.horizontalGradient(listOf(AmberSol, CyanZephyr))
-                                WeatherNavTab.RADAR -> Brush.horizontalGradient(listOf(CyanZephyr, EmeraldBreeze))
-                                WeatherNavTab.CAMERAS -> Brush.horizontalGradient(listOf(CyanZephyr, VioletStorm))
-                                WeatherNavTab.CITIES -> Brush.horizontalGradient(listOf(EmeraldBreeze, AmberSol))
-                                WeatherNavTab.SETTINGS -> Brush.horizontalGradient(listOf(CyanGlow, VioletStorm))
-                            }
-                        }
-                        val glowTint = when (item.tab) {
-                            WeatherNavTab.FORECAST -> AmberSol
-                            WeatherNavTab.RADAR -> CyanZephyr
-                            WeatherNavTab.CAMERAS -> VioletStorm
-                            WeatherNavTab.CITIES -> EmeraldBreeze
-                            WeatherNavTab.SETTINGS -> CyanGlow
-                        }
-                        val activeCapsuleBorder = remember(item.tab) {
-                            BorderStroke(
-                                width = 1.0.dp,
-                                brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        glowTint.copy(alpha = 0.72f),
-                                        Color.White.copy(alpha = 0.34f),
-                                        CyanZephyr.copy(alpha = 0.55f)
-                                    )
-                                )
-                            )
-                        }
-                        val activeCapsuleFill = remember(item.tab) {
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    glowTint.copy(alpha = 0.24f),
-                                    Color.White.copy(alpha = 0.08f)
-                                )
-                            )
-                        }
-                        val indicatorWidth by animateDpAsState(
-                            targetValue = if (isSelected) 20.dp else 0.dp,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
-                            label = "navTabIndicator_${item.tab.name}"
-                        )
-                        val selectionScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.12f else 0.94f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
-                            label = "navTabIconScale_${item.tab.name}"
-                        )
-                        val iconLiftPx by animateFloatAsState(
-                            targetValue = if (isSelected) -3.5f else 0f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
-                            label = "navTabLift_${item.tab.name}"
-                        )
-
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = Color.Transparent,
-                            border = if (isSelected) activeCapsuleBorder else null,
-                            shadowElevation = 0.dp,
-                            tonalElevation = 0.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(24.dp))
-                                .then(
-                                    if (isSelected) Modifier.background(activeCapsuleFill) else Modifier
-                                )
-                                .clickable { onSelectTab(item.tab) }
-                                .testTag(item.tag)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 7.dp, horizontal = 2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier.size(28.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (isSelected) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(27.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    Brush.radialGradient(
-                                                        colors = listOf(
-                                                            glowTint.copy(alpha = 0.36f),
-                                                            Color.Transparent
-                                                        )
-                                                    )
-                                                )
-                                        )
-                                    }
-                                    Icon(
-                                        imageVector = if (isSelected) item.activeIcon else item.inactiveIcon,
-                                        contentDescription = item.label,
-                                        tint = Color.Unspecified,
-                                        modifier = Modifier
-                                            .size(23.dp)
-                                            .graphicsLayer {
-                                                scaleX = selectionScale
-                                                scaleY = selectionScale
-                                                translationY = iconLiftPx
-                                                alpha = if (isSelected) 1f else 0.84f
-                                            }
-                                    )
-                                    // Subtle glowing update badge on Settings when a newer GitHub Release is available
-                                    if (item.tab == WeatherNavTab.SETTINGS && hasAppUpdateAvailable) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .align(Alignment.TopEnd)
-                                                .clip(CircleShape)
-                                                .background(EmeraldBreeze)
-                                                .border(1.dp, Color(0xFF06152B), CircleShape)
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = item.label,
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                    letterSpacing = (-0.2).sp,
-                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.78f),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .width(indicatorWidth)
-                                        .height(3.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(activeIndicatorBrush)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private data class NavigationItemData(
-    val tab: WeatherNavTab,
-    val label: String,
-    val activeIcon: ImageVector,
-    val inactiveIcon: ImageVector,
-    val tag: String,
-    val multiColorWhenActive: Boolean = false
-)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1731,7 +1429,7 @@ fun LocationSetupSearchingScreen(
                     )
                 }
             } else {
-                // STEP 2: GPS Location Detection, Search, and Popular Destinations
+                // STEP 2: Instant GPS Location Detection & Global Search
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1741,7 +1439,7 @@ fun LocationSetupSearchingScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-        // 1. Atmospheric Hero Onboarding Card
+        // 1. Atmospheric Hero Onboarding Card (Airy Transparent Liquid Glass)
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1753,16 +1451,16 @@ fun LocationSetupSearchingScreen(
                 ),
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(
-                containerColor = Color(0xFF0C1829).copy(alpha = 0.66f)
+                containerColor = Color.White.copy(alpha = 0.12f)
             ),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Image(
                     painter = painterResource(id = R.drawable.img_sky_clear_day),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    alpha = 0.22f,
+                    alpha = 0.28f,
                     modifier = Modifier
                         .matchParentSize()
                         .clip(RoundedCornerShape(28.dp))
@@ -1773,9 +1471,9 @@ fun LocationSetupSearchingScreen(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.06f),
-                                    Color(0xFF0E294B).copy(alpha = 0.34f),
-                                    Color(0xFF081426).copy(alpha = 0.62f)
+                                    Color.White.copy(alpha = 0.10f),
+                                    com.example.ui.theme.GlassSurfaceTop.copy(alpha = 0.24f),
+                                    com.example.ui.theme.GlassSurfaceBottom.copy(alpha = 0.34f)
                                 )
                             )
                         )
@@ -2114,136 +1812,6 @@ fun LocationSetupSearchingScreen(
                                         tint = EmeraldBreeze,
                                         modifier = Modifier.size(22.dp)
                                     )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 4. Popular Locations (Rich Interactive Cards with Weather Icons & Elevation)
-        if (suggestedCities.isNotEmpty()) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .zephyrSmoothReveal(
-                        revealKey = "setup_popular_card",
-                        revealedKeys = revealedSetupKeys,
-                        delayMillis = 170,
-                        slideDistanceDp = 16.dp
-                    ),
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color(0xFF0E2138).copy(alpha = 0.46f)
-                ),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isGreek) {
-                                "Δημοφιλείς Προορισμοί (Άμεση Επιλογή)"
-                            } else {
-                                "Popular Destinations (Quick Select)"
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            color = CyanGlow,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = if (isGreek) "Πατήστε για επιλογή" else "Tap to open",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.58f)
-                        )
-                    }
-
-                    suggestedCities.forEach { city ->
-                        val spec = WmoWeatherMapper.resolve(city.cachedWeatherCode, city.cachedIsDay)
-                        val elevBadge = if (city.elevationMeters > 0.0) {
-                            if (isGreek) " • Υψόμετρο ${city.elevationMeters.toInt()} m" else " • Elev ${city.elevationMeters.toInt()} m"
-                        } else ""
-
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = Color(0xFF132B49).copy(alpha = 0.46f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable { onSelectCity(city) }
-                                .testTag("setup_quick_city_${city.id}")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = Color(0xFF0B1A2E),
-                                        border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.35f)),
-                                        modifier = Modifier.size(40.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = spec.icon,
-                                                contentDescription = null,
-                                                tint = Color.Unspecified,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = city.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = Color.White,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                        Text(
-                                            text = "${city.regionName}, ${city.countryName}$elevBadge",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White.copy(alpha = 0.72f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = CyanZephyr.copy(alpha = 0.16f),
-                                        border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.35f))
-                                    ) {
-                                        Text(
-                                            text = if (isGreek) "Επιλογή" else "Select",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = CyanGlow,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                        )
-                                    }
                                 }
                             }
                         }

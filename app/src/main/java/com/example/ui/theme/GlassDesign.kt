@@ -24,12 +24,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -46,8 +48,17 @@ import kotlinx.coroutines.delay
 private val GLASS_TOP_SHEEN_BRUSH = Brush.horizontalGradient(
     colors = listOf(
         Color.Transparent,
-        Color.White.copy(alpha = 0.24f),
-        Color.White.copy(alpha = 0.24f),
+        Color.White.copy(alpha = 0.28f),
+        CyanGlow.copy(alpha = 0.34f),
+        Color.White.copy(alpha = 0.28f),
+        Color.Transparent
+    )
+)
+
+private val GLASS_BOTTOM_RIM_BRUSH = Brush.horizontalGradient(
+    colors = listOf(
+        Color.Transparent,
+        Color.White.copy(alpha = 0.10f),
         Color.Transparent
     )
 )
@@ -60,26 +71,32 @@ fun ZephyrGlassCard(
     cornerRadius: Dp = 28.dp,
     accentColor: Color? = null,
     elevated: Boolean = false,
-    borderWidth: Dp = 1.0.dp,
+    borderWidth: Dp = 1.05.dp,
+    shimmerEnabled: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val sharedPhase = if (shimmerEnabled) {
+        com.example.ui.components.LocalSharedWeatherIconPhase.current
+    } else {
+        null
+    }
 
     val borderStroke = remember(accentColor, borderWidth) {
         val borderBrush = if (accentColor != null) {
             Brush.verticalGradient(
                 colors = listOf(
-                    accentColor.copy(alpha = 0.56f),
-                    GlassRimSpecular.copy(alpha = 0.22f),
-                    accentColor.copy(alpha = 0.14f)
+                    accentColor.copy(alpha = 0.68f),
+                    GlassRimSpecular.copy(alpha = 0.30f),
+                    accentColor.copy(alpha = 0.22f)
                 )
             )
         } else {
             Brush.verticalGradient(
                 colors = listOf(
-                    GlassRimSpecular.copy(alpha = 0.30f),
-                    GlassRimSpecular.copy(alpha = 0.12f),
-                    GlassRimSpecular.copy(alpha = 0.06f)
+                    GlassRimSpecular.copy(alpha = 0.44f),
+                    GlassRimSpecular.copy(alpha = 0.20f),
+                    GlassRimSpecular.copy(alpha = 0.24f)
                 )
             )
         }
@@ -88,17 +105,22 @@ fun ZephyrGlassCard(
 
     val fillBrush = remember(elevated) {
         val topFill = if (elevated) {
-            GlassSurfaceElevatedTop.copy(alpha = 0.76f)
+            Color.White.copy(alpha = 0.17f)
         } else {
-            GlassSurfaceTop.copy(alpha = 0.68f)
+            Color.White.copy(alpha = 0.13f)
+        }
+        val midFill = if (elevated) {
+            GlassSurfaceElevatedTop.copy(alpha = 0.30f)
+        } else {
+            GlassSurfaceTop.copy(alpha = 0.23f)
         }
         val bottomFill = if (elevated) {
-            GlassSurfaceElevatedBottom.copy(alpha = 0.86f)
+            GlassSurfaceElevatedBottom.copy(alpha = 0.38f)
         } else {
-            GlassSurfaceBottom.copy(alpha = 0.78f)
+            GlassSurfaceBottom.copy(alpha = 0.30f)
         }
         Brush.verticalGradient(
-            colors = listOf(topFill, bottomFill)
+            colors = listOf(topFill, midFill, bottomFill)
         )
     }
 
@@ -112,16 +134,57 @@ fun ZephyrGlassCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(fillBrush)
-                .drawBehind {
+                .drawWithCache {
                     val w = size.width
+                    val h = size.height
                     val inset = cornerRadius.toPx().coerceAtMost(w * 0.25f)
-                    drawLine(
-                        brush = GLASS_TOP_SHEEN_BRUSH,
-                        start = Offset(inset, 0.8.dp.toPx()),
-                        end = Offset(w - inset, 0.8.dp.toPx()),
-                        strokeWidth = 0.9.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
+                    val topY = 0.9.dp.toPx()
+                    val topStroke = 1.1.dp.toPx()
+                    val bottomY = h - 0.8.dp.toPx()
+                    val bottomStroke = 0.85.dp.toPx()
+                    val bandW = (w * 0.34f).coerceAtLeast(1f)
+                    // Pre-compile the shimmer gradient ONCE per card size change (0 per-frame Skia shader allocs)
+                    val cachedGlintBrush = if (shimmerEnabled && w > 0f && h > 0f) {
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.08f),
+                                CyanGlow.copy(alpha = 0.10f),
+                                Color.Transparent
+                            ),
+                            start = Offset(-bandW, 0f),
+                            end = Offset(bandW, h * 0.65f)
+                        )
+                    } else {
+                        null
+                    }
+                    onDrawBehind {
+                        drawLine(
+                            brush = GLASS_TOP_SHEEN_BRUSH,
+                            start = Offset(inset, topY),
+                            end = Offset(w - inset, topY),
+                            strokeWidth = topStroke,
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            brush = GLASS_BOTTOM_RIM_BRUSH,
+                            start = Offset(inset, bottomY),
+                            end = Offset(w - inset, bottomY),
+                            strokeWidth = bottomStroke,
+                            cap = StrokeCap.Round
+                        )
+                        val phaseVal = sharedPhase?.value
+                        if (cachedGlintBrush != null && phaseVal != null) {
+                            val sweepX = (-0.35f + phaseVal * 1.7f) * w
+                            translate(left = sweepX) {
+                                drawRect(
+                                    brush = cachedGlintBrush,
+                                    topLeft = Offset(-bandW, 0f),
+                                    size = Size(bandW * 2f, h)
+                                )
+                            }
+                        }
+                    }
                 },
             content = content
         )
@@ -216,8 +279,8 @@ fun ZephyrTelemetryBar(
         val dotX = (size.width * clamped).coerceIn(barHeight, size.width - barHeight)
         val dotY = size.height / 2f
         drawCircle(
-            color = Color(0xFF071324).copy(alpha = 0.88f),
-            radius = 4.6.dp.toPx(),
+            color = CyanGlow.copy(alpha = 0.42f),
+            radius = 5.2.dp.toPx(),
             center = Offset(dotX, dotY)
         )
         drawCircle(

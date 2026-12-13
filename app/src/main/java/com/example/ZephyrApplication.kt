@@ -2,13 +2,16 @@ package com.example
 
 import android.app.Application
 import android.content.ComponentCallbacks2
+import com.example.network.NetworkModule
 import com.example.ui.components.clearSkyBitmapCache
+import com.example.util.LiveWeatherGridLoader
+import com.example.util.MetarStationCalibrator
 import com.example.util.SatelliteTileLoader
 import com.example.util.WebcamImageLoader
 
 /**
  * Lightweight Application subclass that proactively releases sky backdrop, radar tile,
- * and webcam snapshot bitmap caches whenever the app moves to the background or Android
+ * webcam snapshot, and idle socket caches whenever the app moves to the background or Android
  * signals memory pressure, keeping steady-state and background RAM minimal.
  */
 class ZephyrApplication : Application() {
@@ -27,20 +30,22 @@ class ZephyrApplication : Application() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-            SatelliteTileLoader.trimMemoryCaches()
-            WebcamImageLoader.trimCache()
-        }
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             SatelliteTileLoader.clearMemoryCaches()
+            LiveWeatherGridLoader.clearMemoryCaches()
+            MetarStationCalibrator.clearMemoryCaches()
             WebcamImageLoader.clearCache()
             clearSkyBitmapCache()
+            runCatching { NetworkModule.sharedOkHttpClient.connectionPool.evictAll() }
         }
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
         SatelliteTileLoader.clearMemoryCaches()
+        LiveWeatherGridLoader.clearMemoryCaches()
+        MetarStationCalibrator.clearMemoryCaches()
         WebcamImageLoader.clearCache()
         clearSkyBitmapCache()
+        runCatching { NetworkModule.sharedOkHttpClient.connectionPool.evictAll() }
     }
 }

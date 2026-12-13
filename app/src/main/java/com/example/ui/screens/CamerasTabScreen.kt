@@ -136,18 +136,23 @@ fun CamerasTabScreen(
     val latestAutoRefresh by rememberUpdatedState(onAutoRefreshWebcams)
     val latestRefreshEpoch by rememberUpdatedState(cameraRefreshEpoch)
     var relativeClockMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    var lastMinuteTickMs by remember { mutableStateOf(0L) }
+    val effectiveRefreshEpoch = maxOf(cameraRefreshEpoch, lastMinuteTickMs)
 
-    // Automatically refresh all live cameras immediately if stale on resume, then every 60 seconds
+    // Automatically refresh all live cameras immediately if stale on resume, then strictly every 60 seconds
     LaunchedEffect(isAppResumed, displayCityName, cameraSearchRadiusKm) {
         if (!isAppResumed) return@LaunchedEffect
         val now = System.currentTimeMillis()
         relativeClockMs = now
         if (latestRefreshEpoch > 0L && (now - latestRefreshEpoch) >= 55_000L) {
+            lastMinuteTickMs = now
             latestAutoRefresh()
         }
         while (isActive) {
             delay(60_000L)
-            relativeClockMs = System.currentTimeMillis()
+            val tickNow = System.currentTimeMillis()
+            relativeClockMs = tickNow
+            lastMinuteTickMs = tickNow
             latestAutoRefresh()
         }
     }
@@ -505,7 +510,7 @@ fun CamerasTabScreen(
                                         }
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.72f),
+                                    color = Color.White.copy(alpha = 0.82f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -515,23 +520,23 @@ fun CamerasTabScreen(
                         IconButton(
                             onClick = onRefreshWebcams,
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(48.dp)
                                 .testTag("cameras_refresh_button")
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.10f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f))
+                                color = Color.White.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
                             ) {
                                 Box(
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier.size(38.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = WeatherIcons.Refresh,
                                         contentDescription = if (isGreek) "Ανανέωση καμερών" else "Refresh cameras",
                                         tint = CyanGlow,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
                             }
@@ -649,7 +654,7 @@ fun CamerasTabScreen(
                 ) { index, webcam ->
                     FullWidthLiveCameraCard(
                         webcam = webcam,
-                        refreshEpoch = cameraRefreshEpoch,
+                        refreshEpoch = effectiveRefreshEpoch,
                         relativeClockMs = relativeClockMs,
                         isGreek = isGreek,
                         onClick = { selectedFullscreenWebcamId = webcam.id },
@@ -813,7 +818,7 @@ fun CamerasTabScreen(
     selectedFullscreenWebcam?.let { webcam ->
         TownWebcamFullscreenDialog(
             camera = webcam,
-            refreshEpoch = cameraRefreshEpoch,
+            refreshEpoch = effectiveRefreshEpoch,
             isGreek = isGreek,
             onRefreshRequested = onRefreshWebcams,
             onSilentRefreshRequested = onAutoRefreshWebcams,
@@ -928,6 +933,10 @@ private fun CommunityFilterChip(
     }
 }
 
+private val CAMERA_BOTTOM_SCRIM_BRUSH = Brush.verticalGradient(
+    listOf(Color.Transparent, Color(0xD8040C18))
+)
+
 @Composable
 private fun FullWidthLiveCameraCard(
     webcam: TownWebcam,
@@ -962,7 +971,7 @@ private fun FullWidthLiveCameraCard(
             }
             val fresh = WebcamImageLoader.loadSnapshot(
                 url = webcam.previewImageUrl,
-                forceRefresh = isSilentRefresh,
+                forceRefresh = isSilentRefresh || lastLoadedEpoch != refreshEpoch,
                 minFetchedAtMs = refreshEpoch
             )
             if (fresh != null) {
@@ -1015,11 +1024,7 @@ private fun FullWidthLiveCameraCard(
                         .fillMaxWidth()
                         .height(68.dp)
                         .align(Alignment.BottomCenter)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0xD8040C18))
-                            )
-                        )
+                        .background(CAMERA_BOTTOM_SCRIM_BRUSH)
                 )
 
                 // Top-left LIVE indicator pill

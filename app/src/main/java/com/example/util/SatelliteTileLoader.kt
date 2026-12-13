@@ -87,19 +87,19 @@ object SatelliteTileLoader {
             .build()
     }
 
-    // KB-bounded caches: max 4 MB opaque base maps + 2.5 MB transparent radar overlays for ultra-low RAM
-    private val bitmapCache = object : LruCache<String, Bitmap>(4 * 1024) {
+    // KB-bounded caches: max 2.5 MB opaque base maps + 1.5 MB transparent radar overlays for ultra-low RAM
+    private val bitmapCache = object : LruCache<String, Bitmap>(2560) {
         override fun sizeOf(key: String, value: Bitmap): Int =
             (value.allocationByteCount / 1024).coerceAtLeast(1)
     }
-    private val radarOverlayCache = object : LruCache<String, Bitmap>(2560) {
+    private val radarOverlayCache = object : LruCache<String, Bitmap>(1536) {
         override fun sizeOf(key: String, value: Bitmap): Int =
             (value.allocationByteCount / 1024).coerceAtLeast(1)
     }
 
     fun trimMemoryCaches() {
-        bitmapCache.trimToSize(1024)
-        radarOverlayCache.trimToSize(512)
+        bitmapCache.trimToSize(512)
+        radarOverlayCache.trimToSize(256)
     }
 
     fun clearMemoryCaches() {
@@ -155,10 +155,15 @@ object SatelliteTileLoader {
             }
 
             runCatching {
-                val request = Request.Builder()
+                val requestBuilder = Request.Builder()
                     .url(RAINVIEWER_API_URL)
-                    .header("User-Agent", "ZephyrWeatherAndroid/1.4")
-                    .build()
+                    .header("User-Agent", "ZephyrWeatherAndroid/1.5.6")
+                if (forceRefresh) {
+                    requestBuilder
+                        .cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
+                        .header("Cache-Control", "no-cache")
+                }
+                val request = requestBuilder.build()
                 httpClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) return@use null
                     val body = response.body?.string()?.takeIf { it.isNotBlank() } ?: return@use null

@@ -184,10 +184,10 @@ fun HomeCitySearchAndQuickSwitchCard(
                     }
                 },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF091629).copy(alpha = 0.78f),
-                    unfocusedContainerColor = Color(0xFF0A182D).copy(alpha = 0.64f),
-                    focusedBorderColor = CyanZephyr.copy(alpha = 0.85f),
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.24f),
+                    focusedContainerColor = Color(0xFF071528).copy(alpha = 0.86f),
+                    unfocusedContainerColor = Color(0xFF091930).copy(alpha = 0.76f),
+                    focusedBorderColor = CyanZephyr.copy(alpha = 0.90f),
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.28f),
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
                     cursorColor = CyanZephyr

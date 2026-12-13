@@ -25,14 +25,14 @@ object WebcamImageLoader {
     // Auto-refresh live cameras every 60 seconds; expire cached frame just before next tick
     private const val SNAPSHOT_TTL_MS = 55 * 1000L
     private const val MAX_DECODED_WIDTH_PX = 640
-    private const val MAX_CACHE_KB = 4 * 1024 // Hard 4 MB RAM ceiling for webcam snapshots
+    private const val MAX_CACHE_KB = 2560 // Tight 2.5 MB RAM ceiling for webcam snapshots
 
     private val cache = object : LruCache<String, CachedSnapshot>(MAX_CACHE_KB) {
         override fun sizeOf(key: String, value: CachedSnapshot): Int = value.sizeKb
     }
 
     fun trimCache() {
-        cache.trimToSize(1024)
+        cache.trimToSize(512)
     }
 
     fun clearCache() {
@@ -61,11 +61,13 @@ object WebcamImageLoader {
         if (url.isBlank()) return@withContext null
         if (!forceRefresh) {
             getCached(url, minFetchedAtMs = minFetchedAtMs)?.let { return@withContext it }
+        } else {
+            cache.remove(url)
         }
         runCatching {
             val requestBuilder = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.6")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.7")
             if (forceRefresh) {
                 requestBuilder
                     .cacheControl(CacheControl.FORCE_NETWORK)

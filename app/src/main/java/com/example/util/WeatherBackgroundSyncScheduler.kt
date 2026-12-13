@@ -52,11 +52,11 @@ object WeatherBackgroundSyncScheduler {
     private const val JOB_ID_WEATHER_SYNC = 4901
     private const val ALARM_REQUEST_CODE = 4902
     const val JOB_ID_APP_UPDATE_CHECK = 4903
-    private const val MIN_BACKGROUND_FETCH_GAP_MS = 12 * 60 * 1000L
-    // Background app update checks run every 6 hours (with 1h flex) and piggyback at most once every 4 hours
-    private const val APP_UPDATE_PERIODIC_INTERVAL_MS = 6 * 60 * 60 * 1000L
-    private const val APP_UPDATE_FLEX_INTERVAL_MS = 60 * 60 * 1000L
-    private const val MIN_BACKGROUND_UPDATE_GAP_MS = 4 * 60 * 60 * 1000L
+    private const val MIN_BACKGROUND_FETCH_GAP_MS = 14 * 60 * 1000L
+    // Background app update checks run every 12 hours (with 2h flex) and piggyback at most once every 6 hours
+    private const val APP_UPDATE_PERIODIC_INTERVAL_MS = 12 * 60 * 60 * 1000L
+    private const val APP_UPDATE_FLEX_INTERVAL_MS = 2 * 60 * 60 * 1000L
+    private const val MIN_BACKGROUND_UPDATE_GAP_MS = 6 * 60 * 60 * 1000L
 
     fun scheduleBackgroundSync(
         context: Context,
@@ -74,15 +74,15 @@ object WeatherBackgroundSyncScheduler {
             requestedInterval.coerceAtLeast(15 * 60 * 1000L)
         }
         val flexMs = if (batterySaverOn) {
-            10 * 60 * 1000L
+            15 * 60 * 1000L
         } else {
-            5 * 60 * 1000L
+            10 * 60 * 1000L
         }
 
         // 1. Always cancel any legacy AlarmManager wakeup alarms so the phone never holds CPU wakelocks
         cancelLegacyWakeupAlarms(appContext)
 
-        // 2. Schedule Doze-batched JobScheduler Periodic Sync with flex interval so Android coalesces radio wakes
+        // 2. Schedule Doze-batched JobScheduler Periodic Sync with generous flex interval so Android coalesces radio wakes
         runCatching {
             val jobScheduler = appContext.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler
                 ?: return@runCatching
@@ -99,7 +99,7 @@ object WeatherBackgroundSyncScheduler {
                 .setPeriodic(effectiveIntervalMs, flexMs)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                builder.setRequiresBatteryNotLow(batterySaverOn)
+                builder.setRequiresBatteryNotLow(true)
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -228,12 +228,12 @@ object WeatherBackgroundSyncScheduler {
                 }
 
                 prefs.saveLastGitHubSyncEpochMs(checkedAt)
-                val cachedDownloadsFloor = prefs.loadCachedGitHubUpdateInfo()?.totalDownloads?.coerceAtLeast(1803) ?: 1803
+                val cachedDownloadsFallback = prefs.loadCachedGitHubUpdateInfo()?.totalDownloads ?: 0
                 val resolvedInfo = WeatherViewModel.resolveBestGitHubRelease(
                     releases = releases,
                     owner = owner,
                     repo = repo,
-                    fallbackDownloadFloor = cachedDownloadsFloor
+                    fallbackDownloadFloor = cachedDownloadsFallback
                 ) ?: return@runCatching BackgroundUpdateCheckResult(checked = true, hasNewerRelease = false)
 
                 prefs.saveCachedGitHubUpdateInfo(
@@ -378,9 +378,13 @@ object WeatherBackgroundSyncScheduler {
             }.getOrDefault(false)
         } ?: false
 
-        // Piggyback a throttled (4h) GitHub Releases check while network is warm
+        // Piggyback a throttled (6h) GitHub Releases check while network is warm
         runCatching {
             performBackgroundAppUpdateCheck(context = appContext, forceCheck = false)
+        }
+        // Immediately drop idle TLS connections so the background process releases modem & native memory
+        runCatching {
+            NetworkModule.sharedOkHttpClient.connectionPool.evictAll()
         }
         return weatherOk
     }
@@ -444,6 +448,7 @@ class AppUpdateBackgroundJobService : JobService() {
                     forceCheck = false
                 )
             } finally {
+                runCatching { NetworkModule.sharedOkHttpClient.connectionPool.evictAll() }
                 activeJob = null
                 jobFinished(params, false)
             }

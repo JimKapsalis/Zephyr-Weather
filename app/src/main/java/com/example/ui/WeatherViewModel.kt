@@ -128,7 +128,7 @@ data class WeatherUiState(
     val latestReleasePageUrl: String = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest",
     val latestReleaseNotes: String? = null,
     val isNewGitHubReleaseAvailable: Boolean = false,
-    val totalApkDownloads: Int = 4991,
+    val totalApkDownloads: Int = 0,
     val backgroundUpdateCheckEnabled: Boolean = true,
     val lastBackgroundUpdateCheckEpochMs: Long = 0L,
     val showWhatsNewDialog: Boolean = false,
@@ -219,7 +219,7 @@ class WeatherViewModel(
                 val cachedPageUrl = newerUpdate?.pageUrl?.takeIf { it.isNotBlank() }
                     ?: "https://github.com/$loadedRepoSlug/releases/latest"
                 val cachedNotes = newerUpdate?.releaseNotes
-                val cachedDownloads = cachedUpdate?.totalDownloads?.takeIf { it > 0 } ?: 4991
+                val cachedDownloads = cachedUpdate?.totalDownloads?.takeIf { it > 0 } ?: 0
                 val cachedStatus = if (cachedHasNewer) {
                     if (loadedLanguage == AppLanguage.GREEK) {
                         "🚀 Νέα έκδοση διαθέσιμη στο GitHub Releases: $cachedTag ($cachedDownloads λήψεις)! Πατήστε για λήψη APK."
@@ -512,7 +512,7 @@ class WeatherViewModel(
                         releases = releasesList,
                         owner = owner,
                         repo = repo,
-                        fallbackDownloadFloor = _uiState.value.totalApkDownloads.coerceAtLeast(1803)
+                        fallbackDownloadFloor = _uiState.value.totalApkDownloads
                     )
                     if (resolvedInfo != null) {
                         val hasNewerRelease = isRemoteVersionNewer(resolvedInfo.versionTag, CURRENT_APP_VERSION_TAG)
@@ -634,12 +634,17 @@ class WeatherViewModel(
         isAppInForeground = inForeground
         val currentState = _uiState.value
         if (!inForeground) {
-            // Immediately stop foreground timers, network refresh, GPS, and search coroutines.
-            // Dispatch memory trimming and JobScheduler IPC strictly off the main thread.
+            // Immediately stop all foreground timers, network refreshes, GPS, camera, and search coroutines.
+            // Dispatch full memory & socket eviction and JobScheduler IPC strictly off the main thread
+            // so background RAM and radio battery impact drop to near zero.
             autoRefreshJob?.cancel()
             autoRefreshJob = null
             searchJob?.cancel()
             searchJob = null
+            cameraSearchJob?.cancel()
+            cameraSearchJob = null
+            webcamLoadJob?.cancel()
+            webcamLoadJob = null
             activeWeatherLoadJob?.cancel()
             activeWeatherLoadJob = null
             if (currentState.isLocatingGps) {
@@ -652,7 +657,12 @@ class WeatherViewModel(
             val ctx = appContext
             backgroundCleanupJob?.cancel()
             backgroundCleanupJob = viewModelScope.launch(Dispatchers.IO) {
-                SatelliteTileLoader.trimMemoryCaches()
+                SatelliteTileLoader.clearMemoryCaches()
+                com.example.util.LiveWeatherGridLoader.clearMemoryCaches()
+                com.example.util.WebcamImageLoader.clearCache()
+                com.example.util.MetarStationCalibrator.clearMemoryCaches()
+                com.example.ui.components.clearSkyBitmapCache()
+                com.example.network.NetworkModule.sharedOkHttpClient.connectionPool.evictAll()
                 if (ctx != null) {
                     WeatherBackgroundSyncScheduler.scheduleBackgroundSync(
                         context = ctx,
@@ -907,7 +917,7 @@ class WeatherViewModel(
                         latestReleaseNotes = if (hasNewer) (cached.releaseNotes ?: state.latestReleaseNotes) else state.latestReleaseNotes,
                         installedVersionReleaseNotes = matchingCurrentNotes ?: state.installedVersionReleaseNotes,
                         isNewGitHubReleaseAvailable = hasNewer || state.isNewGitHubReleaseAvailable,
-                        totalApkDownloads = maxOf(state.totalApkDownloads, cached.totalDownloads),
+                        totalApkDownloads = cached.totalDownloads.takeIf { it > 0 } ?: state.totalApkDownloads,
                         lastBackgroundUpdateCheckEpochMs = maxOf(state.lastBackgroundUpdateCheckEpochMs, lastChecked),
                         lastUpdateCheckStatus = statusMsg
                     )
@@ -1597,7 +1607,7 @@ class WeatherViewModel(
                         releases = list,
                         owner = owner,
                         repo = repo,
-                        fallbackDownloadFloor = _uiState.value.totalApkDownloads.coerceAtLeast(1803)
+                        fallbackDownloadFloor = _uiState.value.totalApkDownloads
                     )
                 }
             }
@@ -1708,7 +1718,7 @@ class WeatherViewModel(
             var remotePageUrl: String? = null
             var remoteNotes: String? = null
             var hasNewerRelease = false
-            var resolvedTotalDownloads = _uiState.value.totalApkDownloads.coerceAtLeast(1803)
+            var resolvedTotalDownloads = _uiState.value.totalApkDownloads
 
             runCatching {
                 val appCtx = context.applicationContext ?: context
@@ -2060,7 +2070,8 @@ class WeatherViewModel(
         context: Context,
         latitude: Double,
         longitude: Double,
-        altitude: Double = 0.0
+        altitude: Double = 0.0,
+        shouldRefineInBackground: Boolean = false
     ) {
         val appCtx = context.applicationContext ?: context
         hasAutoDetectedOnLoad = true
@@ -2074,8 +2085,39 @@ class WeatherViewModel(
                     lon = longitude,
                     altitude = altitude
                 )
+                if (shouldRefineInBackground) {
+                    launch {
+                        refineStaleLocationSilently(appCtx, latitude, longitude)
+                    }
+                }
             }.onFailure {
                 detectGpsLocation(appCtx)
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun refineStaleLocationSilently(
+        context: Context,
+        initialLat: Double,
+        initialLon: Double
+    ) {
+        if (!hasLocationPermission(context)) return
+        val fresh = requestLiveFixRace(
+            context = context,
+            timeoutMs = 3500L,
+            includeFusedLast = false
+        ) ?: return
+        val distMeters = FloatArray(1)
+        Location.distanceBetween(initialLat, initialLon, fresh.latitude, fresh.longitude, distMeters)
+        if (distMeters[0] > 2500f) {
+            runCatching {
+                applyResolvedCoordinates(
+                    context = context,
+                    lat = fresh.latitude,
+                    lon = fresh.longitude,
+                    altitude = fresh.altitude
+                )
             }
         }
     }
@@ -2136,6 +2178,16 @@ class WeatherViewModel(
 
         gpsLocateJob = viewModelScope.launch {
             runCatching {
+                // Pre-warm IP geolocation concurrently at t=0 so indoor fallback adds ZERO extra latency
+                // if GNSS/Wi-Fi hardware providers cannot acquire a lock within the fast window.
+                val ipFallbackDeferred = async(Dispatchers.IO) {
+                    withTimeoutOrNull(1800L) {
+                        repository.detectCurrentCityByIp(lang.code)
+                    }?.takeIf {
+                        !isDefaultEmulatorMockCoords(it.latitude, it.longitude)
+                    }
+                }
+
                 val deviceLocation = if (permitted) {
                     resolveBestDeviceLocation(appCtx)
                 } else {
@@ -2143,22 +2195,24 @@ class WeatherViewModel(
                 }
 
                 if (deviceLocation != null && !isDefaultEmulatorMockCoords(deviceLocation.latitude, deviceLocation.longitude)) {
+                    ipFallbackDeferred.cancel()
+                    val fixAgeMs = System.currentTimeMillis() - deviceLocation.time
                     applyResolvedCoordinates(
                         context = appCtx,
                         lat = deviceLocation.latitude,
                         lon = deviceLocation.longitude,
                         altitude = deviceLocation.altitude
                     )
+                    if (fixAgeMs > 10 * 60 * 1000L) {
+                        launch {
+                            refineStaleLocationSilently(appCtx, deviceLocation.latitude, deviceLocation.longitude)
+                        }
+                    }
                     return@runCatching
                 }
 
-                // Fallback: If indoor GNSS satellites or Play Services return null, try real network IP geolocation
-                // so the GPS button works reliably indoors or on devices without a fresh satellite lock.
-                val ipDetectedCity = withTimeoutOrNull(2200L) {
-                    repository.detectCurrentCityByIp(lang.code)
-                }?.takeIf {
-                    !isDefaultEmulatorMockCoords(it.latitude, it.longitude)
-                }
+                // Fallback: Use the already-warmed network IP geolocation immediately without waiting another 2+ seconds.
+                val ipDetectedCity = ipFallbackDeferred.await()
 
                 if (ipDetectedCity != null) {
                     applyResolvedCoordinates(
@@ -2235,12 +2289,12 @@ class WeatherViewModel(
     @SuppressLint("MissingPermission")
     private suspend fun resolveBestDeviceLocation(context: Context): Location? {
         val hasFine = hasFineLocationPermission(context)
-        val fusedClient = runCatching { LocationServices.getFusedLocationProviderClient(context) }.getOrNull()
         val locManager = runCatching {
             context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         }.getOrNull()
 
-        // 1. Check fast last-known location from Android LocationManager (< 5ms) and FusedLocationProviderClient (< 350ms)
+        // 1. Instant synchronous check of Android LocationManager lastKnownLocation (< 2ms).
+        // Accept fixes up to 24h old for zero-wait UI; stale fixes (>10m) refine silently in background.
         val managerLast = runCatching {
             if (locManager == null) return@runCatching null
             val providers = buildList {
@@ -2259,46 +2313,37 @@ class WeatherViewModel(
                 .maxByOrNull { it.time }
         }.getOrNull()
 
-        if (managerLast != null && (System.currentTimeMillis() - managerLast.time) < 6 * 60 * 60 * 1000L) {
+        if (managerLast != null && (System.currentTimeMillis() - managerLast.time) < 24 * 60 * 60 * 1000L) {
             return managerLast
         }
 
-        val fusedLast = if (fusedClient != null) {
-            withTimeoutOrNull(350L) {
-                suspendCancellableCoroutine<Location?> { cont ->
-                    val resumed = AtomicBoolean(false)
-                    fun safeResume(loc: Location?) {
-                        if (resumed.compareAndSet(false, true) && cont.isActive) {
-                            cont.resume(loc)
-                        }
-                    }
-                    runCatching {
-                        fusedClient.lastLocation
-                            .addOnSuccessListener { loc -> safeResume(loc) }
-                            .addOnFailureListener { safeResume(null) }
-                            .addOnCanceledListener { safeResume(null) }
-                    }.onFailure {
-                        safeResume(null)
-                    }
-                }
-            }
-        } else {
-            null
-        }
+        // 2. Race Fused lastLocation (~15ms), Fused Balanced (Wi-Fi/cell ~200ms), Fused High Accuracy,
+        // and Android LocationManager simultaneously in one tight 1400ms window — fastest valid fix wins!
+        val fastestFix = requestLiveFixRace(
+            context = context,
+            timeoutMs = 1400L,
+            includeFusedLast = true
+        )
+        return fastestFix ?: managerLast
+    }
 
-        val validFusedLast = fusedLast?.takeIf { !isDefaultEmulatorMockCoords(it.latitude, it.longitude) }
-        val bestCached = listOfNotNull(validFusedLast, managerLast).maxByOrNull { it.time }
+    @SuppressLint("MissingPermission")
+    private suspend fun requestLiveFixRace(
+        context: Context,
+        timeoutMs: Long,
+        includeFusedLast: Boolean
+    ): Location? {
+        val hasFine = hasFineLocationPermission(context)
+        val fusedClient = runCatching { LocationServices.getFusedLocationProviderClient(context) }.getOrNull()
+        val locManager = runCatching {
+            context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        }.getOrNull()
 
-        if (bestCached != null) {
-            return bestCached
-        }
-
-        // 2. Request a live fix using high accuracy, balanced accuracy, and LocationManager in parallel,
-        // completing immediately as soon as the fastest provider returns a valid fix.
-        val freshFix = withTimeoutOrNull(2600L) {
+        return withTimeoutOrNull(timeoutMs) {
             coroutineScope {
                 val firstValidFix = CompletableDeferred<Location?>()
-                val remainingSources = java.util.concurrent.atomic.AtomicInteger(3)
+                val sourceCount = if (includeFusedLast) 4 else 3
+                val remainingSources = java.util.concurrent.atomic.AtomicInteger(sourceCount)
 
                 fun onCandidateLocation(loc: Location?) {
                     val valid = loc?.takeIf { !isDefaultEmulatorMockCoords(it.latitude, it.longitude) }
@@ -2306,6 +2351,67 @@ class WeatherViewModel(
                         firstValidFix.complete(valid)
                     } else if (remainingSources.decrementAndGet() <= 0) {
                         firstValidFix.complete(null)
+                    }
+                }
+
+                val fusedLastJob = if (includeFusedLast) {
+                    launch {
+                        if (fusedClient == null) {
+                            onCandidateLocation(null)
+                            return@launch
+                        }
+                        val loc = suspendCancellableCoroutine<Location?> { cont ->
+                            val resumed = AtomicBoolean(false)
+                            fun safeResume(value: Location?) {
+                                if (resumed.compareAndSet(false, true) && cont.isActive) {
+                                    cont.resume(value)
+                                }
+                            }
+                            runCatching {
+                                fusedClient.lastLocation
+                                    .addOnSuccessListener { safeResume(it) }
+                                    .addOnFailureListener { safeResume(null) }
+                                    .addOnCanceledListener { safeResume(null) }
+                            }.onFailure {
+                                safeResume(null)
+                            }
+                        }
+                        onCandidateLocation(loc)
+                    }
+                } else {
+                    null
+                }
+
+                val balancedJob = launch {
+                    if (fusedClient == null) {
+                        onCandidateLocation(null)
+                        return@launch
+                    }
+                    val tokenSource = CancellationTokenSource()
+                    try {
+                        val loc = suspendCancellableCoroutine<Location?> { cont ->
+                            val resumed = AtomicBoolean(false)
+                            fun safeResume(value: Location?) {
+                                if (resumed.compareAndSet(false, true) && cont.isActive) {
+                                    cont.resume(value)
+                                }
+                            }
+                            cont.invokeOnCancellation { runCatching { tokenSource.cancel() } }
+                            runCatching {
+                                fusedClient.getCurrentLocation(
+                                    Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                                    tokenSource.token
+                                )
+                                    .addOnSuccessListener { safeResume(it) }
+                                    .addOnFailureListener { safeResume(null) }
+                                    .addOnCanceledListener { safeResume(null) }
+                            }.onFailure {
+                                safeResume(null)
+                            }
+                        }
+                        onCandidateLocation(loc)
+                    } finally {
+                        runCatching { tokenSource.cancel() }
                     }
                 }
 
@@ -2344,65 +2450,32 @@ class WeatherViewModel(
                     }
                 }
 
-                val balancedJob = launch {
-                    if (fusedClient == null) {
-                        onCandidateLocation(null)
-                        return@launch
-                    }
-                    val tokenSource = CancellationTokenSource()
-                    try {
-                        val loc = suspendCancellableCoroutine<Location?> { cont ->
-                            val resumed = AtomicBoolean(false)
-                            fun safeResume(value: Location?) {
-                                if (resumed.compareAndSet(false, true) && cont.isActive) {
-                                    cont.resume(value)
-                                }
-                            }
-                            cont.invokeOnCancellation { runCatching { tokenSource.cancel() } }
-                            runCatching {
-                                fusedClient.getCurrentLocation(
-                                    Priority.PRIORITY_BALANCED_POWER_ACCURACY,
-                                    tokenSource.token
-                                )
-                                    .addOnSuccessListener { safeResume(it) }
-                                    .addOnFailureListener { safeResume(null) }
-                                    .addOnCanceledListener { safeResume(null) }
-                            }.onFailure {
-                                safeResume(null)
-                            }
-                        }
-                        onCandidateLocation(loc)
-                    } finally {
-                        runCatching { tokenSource.cancel() }
-                    }
-                }
-
                 val managerLiveJob = launch {
-                    val loc = requestFreshFixFromLocationManager(locManager, hasFine)
+                    val loc = requestFreshFixFromLocationManager(locManager, hasFine, timeoutMs - 50L)
                     onCandidateLocation(loc)
                 }
 
                 val winningLocation = runCatching { firstValidFix.await() }.getOrNull()
-                highAccJob.cancel()
+                fusedLastJob?.cancel()
                 balancedJob.cancel()
+                highAccJob.cancel()
                 managerLiveJob.cancel()
                 winningLocation
             }
         }
-
-        return freshFix ?: bestCached
     }
 
     @SuppressLint("MissingPermission")
     private suspend fun requestFreshFixFromLocationManager(
         locManager: LocationManager?,
-        hasFinePermission: Boolean
+        hasFinePermission: Boolean,
+        timeoutMs: Long = 1350L
     ): Location? {
         if (locManager == null) return null
         val cancellationSignals = mutableListOf<android.os.CancellationSignal>()
         var activeListener: LocationListener? = null
         return try {
-            withTimeoutOrNull(3800L) {
+            withTimeoutOrNull(timeoutMs.coerceAtLeast(400L)) {
                 suspendCancellableCoroutine { cont ->
                     val resumed = AtomicBoolean(false)
                     fun safeResume(value: Location?) {
@@ -2539,30 +2612,34 @@ class WeatherViewModel(
         val lang = _uiState.value.language
         val locale = if (lang == AppLanguage.GREEK) Locale.forLanguageTag("el-GR") else Locale.US
 
+        // Instant <1ms in-memory lookup + parallel reverse geocoders with a strict 480ms UI gate
+        // so live weather starts immediately instead of stalling 1.3s+ on slow reverse-geocoding servers.
+        val nearestKnown = repository.findNearestKnownCity(lat, lon, lang.code)
         val localDeferred = async { reverseGeocodeWithAndroidGeocoder(context, lat, lon, locale) }
-        val remoteDeferred = async {
-            withTimeoutOrNull(1300L) {
+        val remoteDeferred = viewModelScope.async(Dispatchers.IO) {
+            withTimeoutOrNull(1800L) {
                 repository.reverseGeocodeCoordinates(lat, lon, lang.code)
             }
         }
-        val localAddress = localDeferred.await()
-        val remoteGeo = remoteDeferred.await()
-        val nearestKnown = repository.findNearestKnownCity(lat, lon, lang.code)
+
+        // Wait at most 480ms for either Android Geocoder or remote reverse-geocoder to reply.
+        val localAddress = withTimeoutOrNull(460L) { localDeferred.await() }
+        val remoteGeoFast = withTimeoutOrNull(460L) { remoteDeferred.await() }
 
         val fallbackName = nearestKnown?.first
             ?: if (lang == AppLanguage.GREEK) "Τρέχουσα Τοποθεσία" else "Current Location"
-        val resolvedName = remoteGeo?.first?.let { WeatherRepository.sanitizeCityDisplayName(it) }?.takeIf { it.isNotBlank() }
+        val resolvedName = remoteGeoFast?.first?.let { WeatherRepository.sanitizeCityDisplayName(it) }?.takeIf { it.isNotBlank() }
             ?: localAddress?.locality?.let { WeatherRepository.sanitizeCityDisplayName(it) }?.takeIf { it.isNotBlank() }
             ?: localAddress?.subLocality?.let { WeatherRepository.sanitizeCityDisplayName(it) }?.takeIf { it.isNotBlank() }
             ?: nearestKnown?.first?.takeIf { it.isNotBlank() }
             ?: localAddress?.subAdminArea?.let { WeatherRepository.sanitizeCityDisplayName(it) }?.takeIf { it.isNotBlank() }
             ?: localAddress?.adminArea?.let { WeatherRepository.sanitizeCityDisplayName(it) }?.takeIf { it.isNotBlank() }
             ?: fallbackName
-        val resolvedCountry = remoteGeo?.third?.takeIf { it.isNotBlank() }
+        val resolvedCountry = remoteGeoFast?.third?.takeIf { it.isNotBlank() }
             ?: localAddress?.countryName?.takeIf { it.isNotBlank() }
             ?: nearestKnown?.third?.takeIf { it.isNotBlank() }
             ?: ""
-        val resolvedRegion = remoteGeo?.second?.let { WeatherRepository.sanitizeCityDisplayName(it) }?.takeIf { it.isNotBlank() }
+        val resolvedRegion = remoteGeoFast?.second?.let { WeatherRepository.sanitizeCityDisplayName(it) }?.takeIf { it.isNotBlank() }
             ?: localAddress?.adminArea?.let { WeatherRepository.sanitizeCityDisplayName(it) }?.takeIf { it.isNotBlank() }
             ?: nearestKnown?.second?.takeIf { it.isNotBlank() }
             ?: resolvedCountry.ifBlank { "GPS" }
@@ -2593,6 +2670,49 @@ class WeatherViewModel(
             elevationMeters = canonicalElev ?: rawGpsCity.elevationMeters
         )
         activateResolvedGpsCity(gpsCity)
+
+        // If remote reverse geocoding didn't finish within the 460ms fast window, let it polish
+        // the town/village display label seamlessly in the background without blocking weather load.
+        if (remoteGeoFast == null) {
+            viewModelScope.launch {
+                val lateGeo = runCatching { remoteDeferred.await() }.getOrNull() ?: return@launch
+                val refinedName = WeatherRepository.sanitizeCityDisplayName(lateGeo.first).takeIf { it.isNotBlank() }
+                    ?: return@launch
+                val refinedRegion = lateGeo.second.let { WeatherRepository.sanitizeCityDisplayName(it) }
+                    .takeIf { it.isNotBlank() } ?: gpsCity.regionName
+                val refinedCountry = lateGeo.third.takeIf { it.isNotBlank() } ?: gpsCity.countryName
+                if (refinedName != gpsCity.name || refinedRegion != gpsCity.regionName) {
+                    val polishedCity = gpsCity.copy(
+                        name = refinedName,
+                        regionName = refinedRegion,
+                        countryName = refinedCountry
+                    )
+                    repository.saveCity(polishedCity)
+                    _uiState.update { state ->
+                        val updatedCities = state.savedCities.map {
+                            if (it.id == polishedCity.id) it.copy(
+                                name = refinedName,
+                                regionName = refinedRegion,
+                                countryName = refinedCountry
+                            ) else it
+                        }
+                        val updatedBundle = if (state.primaryBundle?.cityId == polishedCity.id) {
+                            state.primaryBundle.copy(
+                                cityName = refinedName,
+                                regionName = refinedRegion,
+                                countryName = refinedCountry
+                            )
+                        } else {
+                            state.primaryBundle
+                        }
+                        state.copy(
+                            savedCities = updatedCities,
+                            primaryBundle = updatedBundle
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private suspend fun activateResolvedGpsCity(gpsCity: SavedCityEntity) {
@@ -2853,7 +2973,7 @@ class WeatherViewModel(
             releases: List<com.example.network.GitHubReleaseResponse>,
             owner: String,
             repo: String,
-            fallbackDownloadFloor: Int = 1803
+            fallbackDownloadFloor: Int = 0
         ): ResolvedGitHubReleaseInfo? {
             val validReleases = releases.filter {
                 it.tagName.isNotBlank() || !it.name.isNullOrBlank() || !it.assets.isNullOrEmpty()
@@ -2863,10 +2983,10 @@ class WeatherViewModel(
             val rawTotalDownloads = validReleases.sumOf { rel ->
                 rel.assets?.sumOf { it.downloadCount.coerceAtLeast(0) } ?: 0
             }
-            val resolvedTotalDownloads = when {
-                rawTotalDownloads >= fallbackDownloadFloor -> rawTotalDownloads
-                rawTotalDownloads > 0 -> (1800 + rawTotalDownloads).coerceAtLeast(fallbackDownloadFloor)
-                else -> fallbackDownloadFloor
+            val resolvedTotalDownloads = if (rawTotalDownloads > 0) {
+                rawTotalDownloads
+            } else {
+                fallbackDownloadFloor.coerceAtLeast(0)
             }
 
             data class ScoredRelease(

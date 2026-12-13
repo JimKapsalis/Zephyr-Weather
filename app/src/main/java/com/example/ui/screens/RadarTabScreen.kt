@@ -69,6 +69,7 @@ import com.example.ui.theme.ZephyrGlassCard
 import com.example.ui.theme.ZephyrIconBadge
 import com.example.ui.theme.zephyrSmoothReveal
 import com.example.util.SatelliteMapStyle
+import com.example.util.rememberLiveWeatherMapOverlay
 import com.example.util.rememberRainViewerOverlayBitmap
 import com.example.util.rememberRainViewerTimeline
 import kotlinx.coroutines.delay
@@ -182,7 +183,18 @@ fun RadarTabScreen(
         latitude = bundle.latitude,
         longitude = bundle.longitude,
         zoom = mapZoomLevel,
-        isInfrared = selectedLayer == RadarLayerMode.CLOUDS
+        isInfrared = false
+    )
+
+    // Real 5x5 Open-Meteo spatial meteorological grid (Clouds, Wind Vectors, Temperature, Forecast Rain)
+    // + Real-time EUMETSAT Meteosat IR 10.8µm live satellite cloud overlay when viewing Cloud Cover
+    val liveGridOverlay = rememberLiveWeatherMapOverlay(
+        latitude = bundle.latitude,
+        longitude = bundle.longitude,
+        zoom = mapZoomLevel,
+        layerMode = selectedLayer,
+        hourIndex = safeTimelineIdx,
+        preferLiveSatelliteClouds = useLiveRadarLoop
     )
 
     // Physical Marshall-Palmer radar reflectivity estimate (Z = 200 * R^1.6 -> dBZ)
@@ -203,17 +215,32 @@ fun RadarTabScreen(
     }
 
     val frameStatusBadgeText = when {
-        activeLiveFrame != null -> {
+        selectedLayer == RadarLayerMode.RAIN && activeLiveFrame != null -> {
             val clock = activeLiveFrame.formatClockLabel(bundle.timezoneId)
             if (activeLiveFrame.isNowcast) {
-                if (isGreek) "ΠΡΟΒΛΕΨΗ • $clock" else "NOWCAST • $clock"
+                if (isGreek) "ΠΡΟΒΛΕΨΗ ΡΑΝΤΑΡ • $clock" else "RADAR NOWCAST • $clock"
             } else {
-                if (isGreek) "ΖΩΝΤΑΝΑ • $clock" else "LIVE • $clock"
+                if (isGreek) "ΖΩΝΤΑΝΟ ΡΑΝΤΑΡ • $clock" else "LIVE DOPPLER • $clock"
             }
+        }
+        selectedLayer == RadarLayerMode.CLOUDS && liveGridOverlay.isLiveSatelliteIr -> {
+            if (isGreek) "ΖΩΝΤΑΝΟΣ ΔΟΡΥΦΟΡΟΣ IR" else "LIVE SATELLITE IR"
+        }
+        selectedLayer == RadarLayerMode.CLOUDS -> {
+            val hLabel = if (safeTimelineIdx == 0 && isGreek) "Τώρα" else (activeHour?.displayHour ?: "LIVE")
+            if (isGreek) "ΝΕΦΩΣΗ ΠΕΔΙΟΥ • $hLabel" else "LIVE CLOUD GRID • $hLabel"
+        }
+        selectedLayer == RadarLayerMode.WIND -> {
+            val hLabel = if (safeTimelineIdx == 0 && isGreek) "Τώρα" else (activeHour?.displayHour ?: "LIVE")
+            if (isGreek) "ΠΕΔΙΟ ΑΝΕΜΩΝ • $hLabel" else "LIVE WIND FIELD • $hLabel"
+        }
+        selectedLayer == RadarLayerMode.TEMP -> {
+            val hLabel = if (safeTimelineIdx == 0 && isGreek) "Τώρα" else (activeHour?.displayHour ?: "LIVE")
+            if (isGreek) "ΘΕΡΜΙΚΟΣ ΧΑΡΤΗΣ • $hLabel" else "LIVE THERMAL MAP • $hLabel"
         }
         else -> {
             val hLabel = if (safeTimelineIdx == 0 && isGreek) "Τώρα" else (activeHour?.displayHour ?: "LIVE")
-            if (isGreek) "ΠΡΟΓΝΩΣΗ • $hLabel" else "FORECAST • $hLabel"
+            if (isGreek) "ΠΡΟΓΝΩΣΗ ΠΕΔΙΟΥ • $hLabel" else "GRID FORECAST • $hLabel"
         }
     }
 
@@ -419,6 +446,9 @@ fun RadarTabScreen(
                                 satelliteZoom = mapZoomLevel,
                                 mapStyle = mapStyle,
                                 liveRadarOverlayBitmap = liveRadarOverlayBitmap,
+                                liveGridOverlayBitmap = liveGridOverlay.bitmap,
+                                liveGridField = liveGridOverlay.gridField,
+                                units = units,
                                 zoomScale = zoomScale,
                                 panOffset = panOffset,
                                 onZoomPanChange = { newScale, newPan ->
@@ -501,11 +531,14 @@ fun RadarTabScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    val gradientColors = when (selectedLayer) {
-                                        RadarLayerMode.RAIN -> listOf(CyanZephyr, EmeraldBreeze, AmberSol, CoralWarmth)
-                                        RadarLayerMode.WIND -> listOf(CyanZephyr, EmeraldBreeze, AmberSol)
-                                        RadarLayerMode.CLOUDS -> listOf(Color(0xFF64748B), Color(0xFFCBD5E1), Color.White)
-                                        RadarLayerMode.TEMP -> listOf(Color(0xFF38BDF8), EmeraldBreeze, AmberSol, CoralWarmth)
+                                    val legendBrush = remember(selectedLayer) {
+                                        val colors = when (selectedLayer) {
+                                            RadarLayerMode.RAIN -> listOf(CyanZephyr, EmeraldBreeze, AmberSol, CoralWarmth)
+                                            RadarLayerMode.WIND -> listOf(CyanZephyr, EmeraldBreeze, AmberSol, CoralWarmth)
+                                            RadarLayerMode.CLOUDS -> listOf(Color(0xFF64748B), Color(0xFFCBD5E1), Color.White)
+                                            RadarLayerMode.TEMP -> listOf(Color(0xFF3B82F6), Color(0xFF38BDF8), EmeraldBreeze, AmberSol, CoralWarmth)
+                                        }
+                                        Brush.horizontalGradient(colors)
                                     }
                                     val legendCaption = when (selectedLayer) {
                                         RadarLayerMode.RAIN -> "$liveReflectivityDbz dBZ"
@@ -518,7 +551,7 @@ fun RadarTabScreen(
                                             .width(54.dp)
                                             .height(6.dp)
                                             .clip(RoundedCornerShape(50))
-                                            .background(Brush.horizontalGradient(gradientColors))
+                                            .background(legendBrush)
                                     )
                                     Text(
                                         text = legendCaption,

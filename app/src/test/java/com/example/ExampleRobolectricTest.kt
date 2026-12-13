@@ -717,31 +717,32 @@ class ExampleRobolectricTest {
     @Test
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
-        assertEquals("1.5.6", BuildConfig.VERSION_NAME)
-        assertEquals(28, BuildConfig.VERSION_CODE)
-        assertEquals("v1.5.6", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(28, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.5.6.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.5.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.6.apk"))
+        assertEquals("1.5.7", BuildConfig.VERSION_NAME)
+        assertEquals(29, BuildConfig.VERSION_CODE)
+        assertEquals("v1.5.7", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(29, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.5.7.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.5.7", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.7.apk"))
         assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.6"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.6", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.6"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.6"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.7"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.7", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.7"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.7"))
 
         // Verify reworked radar layer titles and dark radar map style
         assertEquals("Precipitation", com.example.model.RadarLayerMode.RAIN.localizedTitle(com.example.model.AppLanguage.ENGLISH))
@@ -943,6 +944,33 @@ class ExampleRobolectricTest {
             resolved.downloadUrl
         )
         assertEquals(2240, resolved.totalDownloads)
+        val exactSmallTotal = com.example.ui.WeatherViewModel.resolveBestGitHubRelease(
+            releases = listOf(
+                com.example.network.GitHubReleaseResponse(
+                    tagName = "v1.5.6",
+                    assets = listOf(
+                        com.example.network.GitHubReleaseAssetDto(
+                            name = "ZephyrWeather.1.5.6.apk",
+                            browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.6/ZephyrWeather.1.5.6.apk",
+                            downloadCount = 87
+                        )
+                    )
+                ),
+                com.example.network.GitHubReleaseResponse(
+                    tagName = "v1.5.5",
+                    assets = listOf(
+                        com.example.network.GitHubReleaseAssetDto(
+                            name = "ZephyrWeather.1.5.5.apk",
+                            browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.5/ZephyrWeather.1.5.5.apk",
+                            downloadCount = 38
+                        )
+                    )
+                )
+            ),
+            owner = "JimKapsalis",
+            repo = "Zephyr-Weather"
+        )
+        assertEquals(125, exactSmallTotal?.totalDownloads)
         assertTrue(
             com.example.ui.WeatherViewModel.isRemoteVersionNewer(
                 resolved.versionTag,
@@ -1430,6 +1458,82 @@ class ExampleRobolectricTest {
         )
         org.junit.Assert.assertNotNull(com.example.ui.theme.WeatherIcons.NavCamerasActive)
         org.junit.Assert.assertNotNull(com.example.ui.theme.WeatherIcons.Fullscreen)
+    }
+
+    @Test
+    fun `verify meteorological accuracy upgrades for pressure, UV, drizzle, Beaufort scale, and Golden Hour`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = com.example.data.WeatherDatabase.getInstance(context)
+        val repo = com.example.data.WeatherRepository(db.cityDao())
+
+        // 1. Hypsometric mountain surface pressure -> sea-level pressure reduction (Metsovo ~940m)
+        val mslFromMountain = repo.convertSurfacePressureToMsl(
+            surfacePressureHpa = 908.0,
+            elevationMeters = 940.0,
+            tempC = 12.0
+        )
+        assertTrue(
+            "Mountain surface pressure 908 hPa at 940m must reduce to ~1013-1020 hPa MSL (got $mslFromMountain)",
+            mslFromMountain in 1012.0..1022.0
+        )
+        val mslAtSeaLevel = repo.convertSurfacePressureToMsl(1014.5, 0.0, 20.0)
+        assertEquals(1014.5, mslAtSeaLevel, 0.01)
+
+        // 2. Solar-arc cloud-attenuated UV fallback
+        assertEquals(0.0, repo.estimateSolarUvFallback(0.5f, isDay = false, dailyUvMax = 8.0, cloudCoverPercent = 0), 0.01)
+        assertEquals(0.0, repo.estimateSolarUvFallback(0.0f, isDay = true, dailyUvMax = 8.0, cloudCoverPercent = 0), 0.01)
+        val clearNoonUv = repo.estimateSolarUvFallback(0.5f, isDay = true, dailyUvMax = 8.0, cloudCoverPercent = 0)
+        val overcastNoonUv = repo.estimateSolarUvFallback(0.5f, isDay = true, dailyUvMax = 8.0, cloudCoverPercent = 100)
+        assertEquals(8.0, clearNoonUv, 0.1)
+        assertTrue("Overcast noon UV ($overcastNoonUv) must be strongly attenuated below clear noon UV ($clearNoonUv)", overcastNoonUv in 1.8..2.6)
+
+        // 3. Light drizzle (0.15 mm) preserved while 0.0 mm dry virga is downgraded to cloud cover
+        val preservedDrizzle = repo.resolveBestSnowAndWeatherCode(
+            primaryCode = 51,
+            secondaryCode = 51,
+            tempC = 14.0,
+            precipMm = 0.15,
+            snowfallCm = 0.0,
+            precipProb = 60,
+            windSpeedKmh = 12.0,
+            cloudCover = 90,
+            freezingLevelM = 2500.0,
+            elevationM = 50.0
+        )
+        assertEquals(51, preservedDrizzle)
+
+        val downgradedVirga = repo.resolveBestSnowAndWeatherCode(
+            primaryCode = 61,
+            secondaryCode = 3,
+            tempC = 18.0,
+            precipMm = 0.0,
+            snowfallCm = 0.0,
+            precipProb = 15,
+            windSpeedKmh = 8.0,
+            cloudCover = 85,
+            freezingLevelM = 3000.0,
+            elevationM = 50.0
+        )
+        assertEquals(3, downgradedVirga)
+
+        // 4. Exact WMO Beaufort scale labels
+        fun telemetryWithWind(kmh: Double) = com.example.model.CurrentWeatherTelemetry(
+            tempC = 20.0, feelsLikeC = 20.0, highC = 24.0, lowC = 15.0,
+            weatherCode = 0, isDay = true, humidity = 50, dewPointC = 9.0,
+            windSpeedKmh = kmh, windGustsKmh = kmh, windDirectionDeg = 0,
+            pressureHpa = 1015.0, visibilityKm = 20.0, cloudCoverPercent = 10,
+            uvIndex = 5.0, precipitationMm = 0.0
+        )
+        assertEquals("Calm (Force 0)", telemetryWithWind(0.5).beaufortLabel)
+        assertEquals("Light Air (Force 1)", telemetryWithWind(4.0).beaufortLabel)
+        assertEquals("Gentle Breeze (Force 3)", telemetryWithWind(16.0).beaufortLabel)
+        assertEquals("Fresh Breeze (Force 5)", telemetryWithWind(34.0).beaufortLabel)
+        assertEquals("Near Gale (Force 7)", telemetryWithWind(55.0).beaufortLabel)
+        assertEquals("Storm Force (Force 10+)", telemetryWithWind(95.0).beaufortLabel)
+
+        // 5. Golden Hour evening clock (45 minutes before sunset)
+        assertEquals("18:45", com.example.ui.screens.computeGoldenHourClock("19:30"))
+        assertEquals("17:20", com.example.ui.screens.computeGoldenHourClock("18:05"))
     }
 
     private fun syncRealAppScreenshots(assetsDir: java.io.File) {

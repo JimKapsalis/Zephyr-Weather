@@ -4,11 +4,36 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.5.6] — Build 28 (Latest Official Release)
+## [v1.5.7] — Build 29 (Latest Official Release)
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`
-- **GitHub Releases Asset**: [`ZephyrWeather.1.5.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.6.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.7.apk)
+
+### 🛰️ 100% Real Live Weather Radar Layers
+- **Live EUMETSAT Satellite IR Clouds & 12h Cloud Grids**: Real-time Meteosat IR 10.8µm satellite cloud cover across Europe/Med/Africa plus bilinear 12-hour Open-Meteo spatial cloud grids worldwide.
+- **Real Curved Wind Vector Streamlines & Spatial Thermal Maps**: Runge-Kutta (RK2) curved streamlines computed from real regional `(u, v)` wind fields and live spatial thermal heatmaps with NW/NE/SW/SE temperature probes alongside RainViewer live Doppler precipitation.
+
+### 🎯 4-Agency Super-Ensemble + Live METAR Ground-Station Calibration
+- **4-Agency NWP Fusion**: Activates regional high-resolution 4th super-models (**Météo-France AROME**, **NOAA HRRR/GFS**, **JMA MSM**) alongside **HR-LAM**, **ECMWF IFS 0.25°**, and **DWD ICON**, with exact ISO-timestamp alignment across all models.
+- **Live Airport METAR Calibration**: Assimilates real-time NOAA Aviation Weather Center ground-station thermometers, hygrometers, barometers, anemometers, and rain observations with elevation lapse-rate adjustment and Cressman distance/elevation weighting.
+
+### 🪟 Transparent Animated Navigation Bar & Zero-Lag UI
+- **Crystal-Clear Transparent Liquid Glass Dock**: Removed the dark black bottom backdrop and opaque capsule fill; added a spring-gliding liquid glass indicator pill, traveling top caustic glint, haptic feedback, and distinct per-tab micro-animations.
+- **Zero-Lag GPU Rendering**: Cached shimmer brushes (`drawWithCache`), frame-paced shared animated weather icons, GPU-only chart animations, and scroll-aware animation pausing.
+
+### 🔋 Minimal Background RAM, Battery & Storage + 1-Minute Live Cameras
+- **Aggressive Background Eviction**: Immediately releases all radar, webcam, grid, METAR, and sky bitmap caches plus idle OkHttp sockets when entering the background.
+- **Ultra-Low Battery & GZIP Storage**: Battery-not-low Doze flex scheduling (`10–15m` sync flex, `12h` update checks), post-job socket eviction, and GZIP-compressed disk cache (`.json.gz`, ~85% smaller on-device storage).
+- **Guaranteed 1-Minute Live Camera Refresh**: Explicit 60-second refresh tick + `CacheControl.FORCE_NETWORK` cache eviction keeps both gallery cards and fullscreen HD camera feeds fresh every minute.
+
+---
+
+## [v1.5.6] — Build 28
+
+### 📦 Release Assets
+- **Package ID**: `com.jimkapsalis.zephyrweather`
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.6/ZephyrWeather.1.5.6.apk)
 
 ### 🐛 Bug Fixes & Live Camera Reliability
 - **Fixed 2-Hour Camera Time Offset (UTC → Local Time)**: Properly parsed Windy API v3 ISO-8601 UTC capture timestamps into your local device timezone with bilingual relative freshness labels (e.g. `12:24 • 2m ago` / `12:24 • πριν 2 λ.`) and last sync time in the Cameras header.

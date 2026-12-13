@@ -30,18 +30,30 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.CityWeatherBundle
 import com.example.model.WmoWeatherMapper
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import com.example.ui.theme.AmberSol
 import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
 import com.example.ui.theme.ZephyrGlassCard
 import java.util.Locale
 
-private fun isRainWmoCode(code: Int): Boolean =
-    code in setOf(51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99)
+private val RAIN_WMO_CODES = setOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99)
+private val SNOW_WMO_CODES = setOf(71, 73, 75, 77, 85, 86)
+private val RAIN_BAR_SHAPE = RoundedCornerShape(7.dp)
+private val BOTTOM_SCALE_ORIGIN = TransformOrigin(0.5f, 1f)
+
+private fun isRainWmoCode(code: Int): Boolean = code in RAIN_WMO_CODES
+
+private fun isSnowWmoCode(code: Int): Boolean = code in SNOW_WMO_CODES
+
+private fun isPrecipWmoCode(code: Int): Boolean =
+    isRainWmoCode(code) || isSnowWmoCode(code)
 
 /**
- * Clean frosted-glass "Rain Expected" card showing live precipitation timing,
- * next expected rain window, and a 6-hour rain chance strip with one-tap radar access.
+ * Clean frosted-glass "Precipitation Outlook" card showing live rain/snow timing,
+ * next expected precipitation window, and a 6-hour probability bar strip with one-tap radar access.
  */
 @Composable
 fun RainExpectedCard(
@@ -54,20 +66,24 @@ fun RainExpectedCard(
     val next24Hours = remember(bundle.hourly) { bundle.hourly.take(24) }
     val next6Hours = remember(bundle.hourly) { bundle.hourly.take(6) }
 
-    val isRainingNow = remember(bundle.current.weatherCode, bundle.current.precipitationMm) {
-        bundle.current.precipitationMm >= 0.15 || isRainWmoCode(bundle.current.weatherCode)
+    val isSnowingNow = remember(bundle.current.weatherCode) {
+        isSnowWmoCode(bundle.current.weatherCode)
+    }
+    val isPrecipActiveNow = remember(bundle.current.weatherCode, bundle.current.precipitationMm) {
+        bundle.current.precipitationMm >= 0.12 || isPrecipWmoCode(bundle.current.weatherCode)
     }
 
-    val nextRainHourIndex = remember(next24Hours) {
+    val nextPrecipHourIndex = remember(next24Hours) {
         next24Hours.indexOfFirst { hour ->
-            hour.precipProbability >= 30 || hour.precipMm >= 0.15 || isRainWmoCode(hour.weatherCode)
+            hour.precipProbability >= 30 || hour.precipMm >= 0.12 || isPrecipWmoCode(hour.weatherCode)
         }
     }
-    val nextRainHour = if (nextRainHourIndex >= 0) next24Hours.getOrNull(nextRainHourIndex) else null
+    val nextPrecipHour = if (nextPrecipHourIndex >= 0) next24Hours.getOrNull(nextPrecipHourIndex) else null
+    val nextPrecipIsSnow = nextPrecipHour != null && isSnowWmoCode(nextPrecipHour.weatherCode)
 
-    val nextRainDay = remember(bundle.daily) {
+    val nextPrecipDay = remember(bundle.daily) {
         bundle.daily.drop(1).firstOrNull { day ->
-            day.maxPrecipProb >= 35 || day.precipSumMm >= 0.5
+            day.maxPrecipProb >= 35 || day.precipSumMm >= 0.4 || isPrecipWmoCode(day.weatherCode)
         }
     }
 
@@ -79,54 +95,61 @@ fun RainExpectedCard(
     }
 
     val accentColor = when {
-        isRainingNow -> CyanZephyr
-        nextRainHour != null -> CyanZephyr
-        nextRainDay != null -> AmberSol
+        isPrecipActiveNow -> CyanZephyr
+        nextPrecipHour != null -> CyanZephyr
+        nextPrecipDay != null -> AmberSol
         else -> EmeraldBreeze
     }
 
     val headlineText = when {
-        isRainingNow -> {
+        isPrecipActiveNow -> {
             val rate = bundle.current.precipitationMm.coerceAtLeast(next24Hours.firstOrNull()?.precipMm ?: 0.0)
             if (isGreek) {
+                val noun = if (isSnowingNow) "Χιονόπτωση" else "Βροχή"
                 if (rate >= 0.1) {
-                    "Βροχή σε εξέλιξη τώρα • ${String.format(Locale.US, "%.1f", rate)} mm/h"
+                    "$noun σε εξέλιξη τώρα • ${String.format(Locale.US, "%.1f", rate)} mm/h"
                 } else {
-                    "Βροχή σε εξέλιξη τώρα • ${peakNext24hProb}% πιθανότητα"
+                    "$noun σε εξέλιξη τώρα • ${peakNext24hProb}% πιθανότητα"
                 }
             } else {
+                val noun = if (isSnowingNow) "Snowfall" else "Rain"
                 if (rate >= 0.1) {
-                    "Rain active right now • ${String.format(Locale.US, "%.1f", rate)} mm/h"
+                    "$noun active right now • ${String.format(Locale.US, "%.1f", rate)} mm/h"
                 } else {
-                    "Rain active right now • ${peakNext24hProb}% chance"
+                    "$noun active right now • ${peakNext24hProb}% chance"
                 }
             }
         }
 
-        nextRainHour != null -> {
-            val timeLabel = nextRainHour.displayHour
-            val prob = nextRainHour.precipProbability.coerceIn(0, 100)
+        nextPrecipHour != null -> {
+            val timeLabel = nextPrecipHour.displayHour
+            val prob = nextPrecipHour.precipProbability.coerceIn(0, 100)
             if (isGreek) {
-                if (nextRainHourIndex == 0) {
-                    "Πιθανή βροχή αυτή την ώρα • $prob% πιθανότητα"
+                val noun = if (nextPrecipIsSnow) "χιονόπτωση" else "βροχή"
+                if (nextPrecipHourIndex == 0) {
+                    "Πιθανή $noun αυτή την ώρα • $prob% πιθανότητα"
                 } else {
-                    "Αναμένεται βροχή γύρω στις $timeLabel • $prob% πιθανότητα"
+                    "Αναμένεται $noun γύρω στις $timeLabel • $prob% πιθανότητα"
                 }
             } else {
-                if (nextRainHourIndex == 0) {
-                    "Rain possible this hour • $prob% chance"
+                val noun = if (nextPrecipIsSnow) "Snow" else "Rain"
+                if (nextPrecipHourIndex == 0) {
+                    "$noun possible this hour • $prob% chance"
                 } else {
-                    "Rain expected around $timeLabel • $prob% chance"
+                    "$noun expected around $timeLabel • $prob% chance"
                 }
             }
         }
 
-        nextRainDay != null -> {
-            val dayLabel = nextRainDay.dayLabel
+        nextPrecipDay != null -> {
+            val dayLabel = nextPrecipDay.dayLabel
+            val dayIsSnow = isSnowWmoCode(nextPrecipDay.weatherCode)
             if (isGreek) {
-                "Επόμενη βροχή: $dayLabel • ${nextRainDay.maxPrecipProb}% (${String.format(Locale.US, "%.1f", nextRainDay.precipSumMm)} mm)"
+                val noun = if (dayIsSnow) "χιονόπτωση" else "βροχή"
+                "Επόμενη $noun: $dayLabel • ${nextPrecipDay.maxPrecipProb}% (${String.format(Locale.US, "%.1f", nextPrecipDay.precipSumMm)} mm)"
             } else {
-                "Next rain expected $dayLabel • ${nextRainDay.maxPrecipProb}% (${String.format(Locale.US, "%.1f", nextRainDay.precipSumMm)} mm)"
+                val noun = if (dayIsSnow) "snow" else "rain"
+                "Next $noun expected $dayLabel • ${nextPrecipDay.maxPrecipProb}% (${String.format(Locale.US, "%.1f", nextPrecipDay.precipSumMm)} mm)"
             }
         }
 
@@ -167,7 +190,8 @@ fun RainExpectedCard(
 
     ZephyrGlassCard(
         modifier = modifier.testTag("rain_expected_card"),
-        cornerRadius = 26.dp
+        cornerRadius = 26.dp,
+        accentColor = if (isPrecipActiveNow) CyanZephyr else null
     ) {
         Column(
             modifier = Modifier
@@ -185,24 +209,25 @@ fun RainExpectedCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    val rainBadgeSpec = remember(isRainingNow, peakNext24hProb, bundle.current.weatherCode) {
-                        val rainCode = when {
+                    val precipBadgeSpec = remember(isPrecipActiveNow, isSnowingNow, nextPrecipIsSnow, peakNext24hProb, bundle.current.weatherCode) {
+                        val badgeCode = when {
                             bundle.current.weatherCode in setOf(95, 96, 99) -> 95
-                            isRainingNow && bundle.current.precipitationMm >= 2.5 -> 65
-                            isRainingNow || peakNext24hProb >= 60 -> 63
+                            isSnowingNow || nextPrecipIsSnow -> 73
+                            isPrecipActiveNow && bundle.current.precipitationMm >= 2.5 -> 65
+                            isPrecipActiveNow || peakNext24hProb >= 60 -> 63
                             else -> 51
                         }
-                        WmoWeatherMapper.resolve(code = rainCode, isDay = true)
+                        WmoWeatherMapper.resolve(code = badgeCode, isDay = true)
                     }
                     Surface(
                         shape = CircleShape,
                         color = accentColor.copy(alpha = 0.20f),
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
-                        modifier = Modifier.size(34.dp)
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.50f)),
+                        modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             AnimatedWeatherStatusIcon(
-                                visualSpec = rainBadgeSpec,
+                                visualSpec = precipBadgeSpec,
                                 iconSize = 22.dp,
                                 contentDescription = if (isGreek) "Αναμένεται Βροχή" else "Rain Expected",
                                 animateContinuous = false
@@ -210,7 +235,11 @@ fun RainExpectedCard(
                         }
                     }
                     Text(
-                        text = if (isGreek) "Αναμένεται Βροχή" else "Rain Expected",
+                        text = if (isSnowingNow || nextPrecipIsSnow) {
+                            if (isGreek) "Πρόγνωση Χιονόπτωσης" else "Snow Expected"
+                        } else {
+                            if (isGreek) "Αναμένεται Βροχή" else "Rain Expected"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -221,8 +250,8 @@ fun RainExpectedCard(
 
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = accentColor.copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.50f)),
+                    color = accentColor.copy(alpha = 0.20f),
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .clickable { onNavigateToRadar() }
@@ -230,10 +259,10 @@ fun RainExpectedCard(
                 ) {
                     Text(
                         text = if (isGreek) "Ραντάρ →" else "Radar →",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
             }
@@ -251,68 +280,90 @@ fun RainExpectedCard(
                     text = subCaptionText,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = Color.White.copy(alpha = 0.80f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
             if (next6Hours.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Bottom
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White.copy(alpha = 0.10f),
+                    border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.22f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    next6Hours.forEachIndexed { idx, hour ->
-                        val prob = hour.precipProbability.coerceIn(0, 100)
-                        val barFraction = (prob / 100f).coerceIn(0.10f, 1f)
-                        val barColor = when {
-                            prob >= 60 -> CyanZephyr
-                            prob >= 30 -> CyanZephyr.copy(alpha = 0.78f)
-                            else -> Color.White.copy(alpha = 0.24f)
-                        }
-                        val slotLabel = if (idx == 0) {
-                            if (isGreek) "Τώρα" else "Now"
-                        } else {
-                            hour.displayHour
-                        }
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                text = "$prob%",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (prob >= 30) FontWeight.Bold else FontWeight.Medium,
-                                color = if (prob >= 30) CyanZephyr else Color.White.copy(alpha = 0.70f),
-                                maxLines = 1
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        next6Hours.forEachIndexed { idx, hour ->
+                            val prob = hour.precipProbability.coerceIn(0, 100)
+                            val targetBarFraction = (prob / 100f).coerceIn(0.10f, 1f)
+                            val animatedBarState = androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = targetBarFraction,
+                                animationSpec = androidx.compose.animation.core.tween(
+                                    durationMillis = 360,
+                                    delayMillis = idx * 25,
+                                    easing = androidx.compose.animation.core.FastOutSlowInEasing
+                                ),
+                                label = "rain_bar_$idx"
                             )
-                            Box(
-                                modifier = Modifier
-                                    .width(12.dp)
-                                    .height(32.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color.White.copy(alpha = 0.08f)),
-                                contentAlignment = Alignment.BottomCenter
+                            val isHourSnow = isSnowWmoCode(hour.weatherCode)
+                            val barColor = when {
+                                isHourSnow -> Color(0xFFBAE6FD)
+                                prob >= 60 -> CyanZephyr
+                                prob >= 30 -> CyanZephyr.copy(alpha = 0.86f)
+                                else -> Color.White.copy(alpha = 0.28f)
+                            }
+                            val slotLabel = if (idx == 0) {
+                                if (isGreek) "Τώρα" else "Now"
+                            } else {
+                                hour.displayHour
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
+                                Text(
+                                    text = "$prob%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (prob >= 30) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (prob >= 30) barColor else Color.White.copy(alpha = 0.82f),
+                                    maxLines = 1
+                                )
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height((32f * barFraction).dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(barColor)
+                                        .width(14.dp)
+                                        .height(36.dp)
+                                        .clip(RAIN_BAR_SHAPE)
+                                        .background(Color.White.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.BottomCenter
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer {
+                                                scaleY = animatedBarState.value
+                                                transformOrigin = BOTTOM_SCALE_ORIGIN
+                                            }
+                                            .background(barColor, RAIN_BAR_SHAPE)
+                                    )
+                                }
+                                Text(
+                                    text = slotLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (idx == 0) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (idx == 0) Color.White else Color.White.copy(alpha = 0.88f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Clip
                                 )
                             }
-                            Text(
-                                text = slotLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = Color.White.copy(alpha = 0.78f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Clip
-                            )
                         }
                     }
                 }

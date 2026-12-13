@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -12,6 +13,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -70,11 +74,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -654,13 +661,6 @@ private fun ForecastCityPageColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .zephyrSmoothReveal(
-                            revealKey = "ten_day_row_${bundle.cityId}_${idx}_${day.dateIso}",
-                            revealedKeys = revealedItemKeys,
-                            delayMillis = (idx * 18).coerceAtMost(72),
-                            durationMillis = 220,
-                            slideDistanceDp = 8.dp
-                        )
                 ) {
                     Column(
                         modifier = Modifier
@@ -936,7 +936,7 @@ private fun ForecastCityPageColumn(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(172.dp),
+                            .height(178.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         QuickMetricBentoCard(
@@ -983,7 +983,7 @@ private fun ForecastCityPageColumn(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(172.dp),
+                            .height(178.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         val todayPeakUv = bundle.daily.firstOrNull()?.uvIndexMax ?: bundle.current.uvIndex
@@ -1008,13 +1008,19 @@ private fun ForecastCityPageColumn(
                                 .fillMaxHeight()
                                 .testTag("bento_uv_card")
                         )
+                        val deltaSign = if (bundle.current.pressureDeltaHpa > 0.05) "+" else ""
+                        val deltaText = if (kotlin.math.abs(bundle.current.pressureDeltaHpa) >= 0.1) {
+                            "${deltaSign}${String.format(Locale.US, "%.1f", bundle.current.pressureDeltaHpa)} hPa/3h"
+                        } else {
+                            if (language == AppLanguage.GREEK) "Σταθερή τάση" else "Steady 3h"
+                        }
                         QuickMetricBentoCard(
                             title = if (language == AppLanguage.GREEK) "ΠΙΕΣΗ" else "PRESSURE",
                             primaryValue = units.formatPressure(bundle.current.pressureHpa),
                             subtitle = if (language == AppLanguage.GREEK) {
-                                "Ορατ ${bundle.current.visibilityKm.roundToInt()} km • Νέφη ${bundle.current.cloudCoverPercent}%"
+                                "$deltaText • Ορατ ${bundle.current.visibilityKm.roundToInt()} km"
                             } else {
-                                "Vis ${bundle.current.visibilityKm.roundToInt()} km • Cloud ${bundle.current.cloudCoverPercent}%"
+                                "$deltaText • Vis ${bundle.current.visibilityKm.roundToInt()} km"
                             },
                             icon = WeatherIcons.Speed,
                             accent = CyanGlow,
@@ -1056,16 +1062,18 @@ private fun ForecastCityPageColumn(
 
 private val TEN_DAY_SLICE_FILL = Brush.verticalGradient(
     colors = listOf(
-        GlassSurfaceTop.copy(alpha = 0.72f),
-        GlassSurfaceBottom.copy(alpha = 0.78f)
+        Color.White.copy(alpha = 0.13f),
+        GlassSurfaceTop.copy(alpha = 0.22f),
+        GlassSurfaceBottom.copy(alpha = 0.28f)
     )
 )
 
 private val TEN_DAY_TOP_SHEEN = Brush.horizontalGradient(
     colors = listOf(
         Color.Transparent,
-        Color.White.copy(alpha = 0.24f),
-        Color.White.copy(alpha = 0.24f),
+        Color.White.copy(alpha = 0.36f),
+        CyanGlow.copy(alpha = 0.44f),
+        Color.White.copy(alpha = 0.36f),
         Color.Transparent
     )
 )
@@ -1074,11 +1082,18 @@ private val TEN_DAY_TOP_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28
 private val TEN_DAY_BOTTOM_SHAPE = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
 private val TEN_DAY_FULL_SHAPE = RoundedCornerShape(28.dp)
 private val HOURLY_PILL_SHAPE = RoundedCornerShape(24.dp)
-private val DAILY_ROW_SHAPE = RoundedCornerShape(18.dp)
+private val DAILY_ROW_SHAPE = RoundedCornerShape(20.dp)
 private val TODAY_ROW_BRUSH = Brush.horizontalGradient(
     colors = listOf(
-        CyanZephyr.copy(alpha = 0.14f),
-        CyanZephyr.copy(alpha = 0.04f)
+        Color.White.copy(alpha = 0.14f),
+        CyanZephyr.copy(alpha = 0.18f),
+        Color.White.copy(alpha = 0.08f)
+    )
+)
+private val TODAY_ROW_BORDER_BRUSH = Brush.horizontalGradient(
+    colors = listOf(
+        CyanGlow.copy(alpha = 0.45f),
+        Color.White.copy(alpha = 0.20f)
     )
 )
 private val BENTO_WIND_COLORS = listOf(CyanZephyr, EmeraldBreeze, AmberSol)
@@ -1087,8 +1102,8 @@ private val BENTO_UV_COLORS = listOf(EmeraldBreeze, AmberSol, Color(0xFFFB923C),
 private val BENTO_PRESSURE_COLORS = listOf(CyanZephyr, CyanGlow, AmberSol)
 
 /**
- * Seamless frosted dark-glass card slice that allows the 10-Day Forecast to render as one
- * visually continuous glass card while composing and measuring each day lazily inside LazyColumn.
+ * Seamless crystal-clear transparent glass card slice that allows the 10-Day Forecast to render
+ * as one continuous translucent glass sheet while composing and measuring each day lazily.
  */
 @Composable
 private fun TenDayGlassSlice(
@@ -1103,36 +1118,73 @@ private fun TenDayGlassSlice(
         isLast -> TEN_DAY_BOTTOM_SHAPE
         else -> androidx.compose.ui.graphics.RectangleShape
     }
+    val sharedPhase = if (isFirst) {
+        com.example.ui.components.LocalSharedWeatherIconPhase.current
+    } else {
+        null
+    }
     Column(
         modifier = modifier
             .clip(shape)
             .background(TEN_DAY_SLICE_FILL)
-            .drawBehind {
-                val strokePx = 1.dp.toPx()
-                val sideColor = GlassRimSpecular.copy(alpha = 0.18f)
+            .drawWithCache {
+                val strokePx = 1.05.dp.toPx()
+                val halfStroke = strokePx / 2f
+                val sideColor = GlassRimSpecular.copy(alpha = 0.28f)
+                val bottomRimColor = GlassRimSpecular.copy(alpha = 0.22f)
                 val cornerPx = 28.dp.toPx()
+                val topSheenY = 0.9.dp.toPx()
+                val topSheenStroke = 1.1.dp.toPx()
                 val startY = if (isFirst) cornerPx else 0f
                 val endY = if (isLast) (size.height - cornerPx).coerceAtLeast(startY) else size.height
-                drawLine(sideColor, Offset(strokePx / 2f, startY), Offset(strokePx / 2f, endY), strokePx)
-                drawLine(sideColor, Offset(size.width - strokePx / 2f, startY), Offset(size.width - strokePx / 2f, endY), strokePx)
-                if (isFirst) {
-                    val inset = cornerPx.coerceAtMost(size.width * 0.25f)
-                    drawLine(
-                        brush = TEN_DAY_TOP_SHEEN,
-                        start = Offset(inset, 0.9.dp.toPx()),
-                        end = Offset(size.width - inset, 0.9.dp.toPx()),
-                        strokeWidth = 0.95.dp.toPx(),
-                        cap = StrokeCap.Round
+                val inset = cornerPx.coerceAtMost(size.width * 0.25f)
+                val bandHalfW = (size.width * 0.26f).coerceAtLeast(1f)
+                // Pre-compile header glint brush ONCE per size change (0 per-frame Skia shader allocations)
+                val cachedHeaderGlint = if (isFirst && size.width > 0f) {
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.12f),
+                            CyanGlow.copy(alpha = 0.14f),
+                            Color.Transparent
+                        ),
+                        startX = -bandHalfW,
+                        endX = bandHalfW
                     )
+                } else {
+                    null
                 }
-                if (isLast) {
-                    val inset = cornerPx.coerceAtMost(size.width * 0.25f)
-                    drawLine(
-                        color = GlassRimSpecular.copy(alpha = 0.10f),
-                        start = Offset(inset, size.height - strokePx / 2f),
-                        end = Offset(size.width - inset, size.height - strokePx / 2f),
-                        strokeWidth = strokePx
-                    )
+                onDrawBehind {
+                    drawLine(sideColor, Offset(halfStroke, startY), Offset(halfStroke, endY), strokePx)
+                    drawLine(sideColor, Offset(size.width - halfStroke, startY), Offset(size.width - halfStroke, endY), strokePx)
+                    if (isFirst) {
+                        drawLine(
+                            brush = TEN_DAY_TOP_SHEEN,
+                            start = Offset(inset, topSheenY),
+                            end = Offset(size.width - inset, topSheenY),
+                            strokeWidth = topSheenStroke,
+                            cap = StrokeCap.Round
+                        )
+                        val phaseVal = sharedPhase?.value
+                        if (cachedHeaderGlint != null && phaseVal != null) {
+                            val glintX = (-0.25f + phaseVal * 1.5f) * size.width
+                            translate(left = glintX) {
+                                drawRect(
+                                    brush = cachedHeaderGlint,
+                                    topLeft = Offset(-bandHalfW, 0f),
+                                    size = Size(bandHalfW * 2f, size.height)
+                                )
+                            }
+                        }
+                    }
+                    if (isLast) {
+                        drawLine(
+                            color = bottomRimColor,
+                            start = Offset(inset, size.height - halfStroke),
+                            end = Offset(size.width - inset, size.height - halfStroke),
+                            strokeWidth = strokePx
+                        )
+                    }
                 }
             },
         content = content
@@ -1505,11 +1557,11 @@ fun CircularObservatoryDashboardCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Solar & Lunar Horizon Trajectory Arc Panel
+                // Solar & Lunar Horizon Trajectory Arc Panel (Transparent Liquid Glass)
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFF0A1628).copy(alpha = 0.62f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                    color = Color.White.copy(alpha = 0.09f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -1562,12 +1614,15 @@ fun CircularObservatoryDashboardCard(
                                 border = BorderStroke(1.dp, Color(0xFFFB923C).copy(alpha = 0.28f)),
                                 modifier = Modifier.weight(1f)
                             ) {
+                                val goldenHourClock = remember(sunset) {
+                                    computeGoldenHourClock(sunset)
+                                }
                                 Column(
                                     modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
-                                        text = if (isGreek) "ΛΥΚΟΦΩΣ" else "GOLDEN HOUR",
+                                        text = if (isGreek) "ΧΡΥΣΗ ΩΡΑ" else "GOLDEN HOUR",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White.copy(alpha = 0.90f),
@@ -1575,7 +1630,7 @@ fun CircularObservatoryDashboardCard(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = String.format(Locale.US, "%.1f h", daylightHrs),
+                                        text = goldenHourClock,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color(0xFFFDBA74),
@@ -1615,11 +1670,11 @@ fun CircularObservatoryDashboardCard(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // Dedicated Live Moon Phase, Illumination & Moonrise/Moonset Panel
+                        // Dedicated Live Moon Phase, Illumination & Moonrise/Moonset Panel (Transparent Frost)
                         Surface(
                             shape = RoundedCornerShape(18.dp),
-                            color = Color(0xFF101C36).copy(alpha = 0.68f),
-                            border = BorderStroke(1.dp, Color(0xFFC4B5FD).copy(alpha = 0.28f)),
+                            color = Color.White.copy(alpha = 0.09f),
+                            border = BorderStroke(1.dp, Color(0xFFC4B5FD).copy(alpha = 0.34f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("moon_phase_panel")
@@ -1855,7 +1910,8 @@ fun CurrentWeatherHeroSection(
     ZephyrGlassCard(
         modifier = modifier.testTag("hero_weather_card"),
         cornerRadius = 32.dp,
-        borderWidth = 1.1.dp
+        borderWidth = 1.15.dp,
+        shimmerEnabled = true
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             com.example.ui.components.HeroWeatherSceneOverlay(
@@ -1915,7 +1971,7 @@ fun CurrentWeatherHeroSection(
                     }
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = GlassInnerDeep.copy(alpha = 0.78f),
+                        color = Color.White.copy(alpha = 0.14f),
                         border = clockBorderStroke,
                         modifier = Modifier.testTag("hero_live_clock_badge")
                     ) {
@@ -1961,14 +2017,29 @@ fun CurrentWeatherHeroSection(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = temperatureDisplay,
-                            style = heroTempStyle,
-                            color = Color.White,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.testTag("hero_temperature_text")
-                        )
+                        AnimatedContent(
+                            targetState = temperatureDisplay,
+                            transitionSpec = {
+                                (slideInVertically(
+                                    animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                                    initialOffsetY = { it / 3 }
+                                ) + fadeIn(animationSpec = tween(220))) togetherWith
+                                    (slideOutVertically(
+                                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                        targetOffsetY = { -it / 3 }
+                                    ) + fadeOut(animationSpec = tween(160)))
+                            },
+                            label = "hero_temp_roll"
+                        ) { animatedTemp ->
+                            Text(
+                                text = animatedTemp,
+                                style = heroTempStyle,
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.testTag("hero_temperature_text")
+                            )
+                        }
                     }
 
                     Column(
@@ -2113,33 +2184,92 @@ fun CurrentWeatherHeroSection(
                     modifier = Modifier.testTag("hero_condition_description")
                 )
 
-                if (bundle != null && bundle.rainOutlook.hasRainInNext48h) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = CyanZephyr.copy(alpha = 0.16f),
-                        border = BorderStroke(0.9.dp, CyanZephyr.copy(alpha = 0.42f))
+                if (bundle != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        val isMultiModel = bundle.activeModelCount >= 2
+                        val consensusTint = if (isMultiModel) EmeraldBreeze else CyanGlow
+                        val spreadLabel = if (isMultiModel && bundle.ensembleSpreadTempC > 0.0) {
+                            val spreadVal = if (units.useFahrenheit) {
+                                bundle.ensembleSpreadTempC * 1.8
+                            } else {
+                                bundle.ensembleSpreadTempC
+                            }
+                            " • ±${String.format(Locale.US, "%.1f", spreadVal)}°"
+                        } else {
+                            ""
+                        }
+                        val modelLabel = if (isMultiModel) {
+                            if (language == AppLanguage.GREEK) {
+                                "${bundle.activeModelCount} Μοντέλα (ECMWF+ICON)$spreadLabel"
+                            } else {
+                                "${bundle.activeModelCount}-Model Consensus$spreadLabel"
+                            }
+                        } else {
+                            selectedProvider.displayName.substringBefore(" (")
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = consensusTint.copy(alpha = 0.14f),
+                            border = BorderStroke(0.8.dp, consensusTint.copy(alpha = 0.42f)),
+                            modifier = Modifier.testTag("hero_model_accuracy_badge")
                         ) {
-                            Icon(
-                                imageVector = WeatherIcons.WaterDrop,
-                                contentDescription = null,
-                                tint = CyanZephyr,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = bundle.rainOutlook.nextRainOnsetLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = CyanGlow,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(consensusTint)
+                                )
+                                Text(
+                                    text = modelLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White.copy(alpha = 0.94f),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        if (bundle.rainOutlook.hasRainInNext48h) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = CyanZephyr.copy(alpha = 0.16f),
+                                border = BorderStroke(0.8.dp, CyanZephyr.copy(alpha = 0.45f)),
+                                modifier = Modifier.weight(1f, fill = false)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = WeatherIcons.WaterDrop,
+                                        contentDescription = null,
+                                        tint = CyanZephyr,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = bundle.rainOutlook.nextRainOnsetLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = CyanGlow,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -2421,57 +2551,110 @@ private fun DailyRangeRow(
     val showRainPercent = rainPercent >= 10 || day.weatherCode >= 51
     val localizedDay = localizeDayLabel(day.dayLabel, language)
 
+    val sharedPhase = if (isToday) com.example.ui.components.LocalSharedWeatherIconPhase.current else null
+    // Read animation states strictly in draw/layer phase -> ZERO row recompositions during expand/collapse
+    val chevronRotationState = animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "ten_day_chevron_rotation"
+    )
+    val rowHighlightColorState = animateColorAsState(
+        targetValue = if (isExpanded) Color.White.copy(alpha = 0.12f) else Color.Transparent,
+        animationSpec = tween(durationMillis = 200),
+        label = "ten_day_row_tint"
+    )
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(DAILY_ROW_SHAPE)
-            .then(if (isToday) Modifier.background(TODAY_ROW_BRUSH) else Modifier)
+            .then(
+                if (isToday) {
+                    Modifier
+                        .background(TODAY_ROW_BRUSH)
+                        .border(
+                            width = 0.9.dp,
+                            brush = TODAY_ROW_BORDER_BRUSH,
+                            shape = DAILY_ROW_SHAPE
+                        )
+                } else {
+                    Modifier.drawBehind { drawRect(rowHighlightColorState.value) }
+                }
+            )
             .clickable(onClick = onToggleExpand)
-            .padding(vertical = 9.dp, horizontal = 8.dp)
+            .padding(vertical = 10.dp, horizontal = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.width(60.dp)) {
-                Text(
-                    text = localizedDay,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Bold,
-                    color = if (isToday) CyanGlow else Color.White,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Column(modifier = Modifier.width(66.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (isToday) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .graphicsLayer {
+                                    val p = sharedPhase?.value ?: 0f
+                                    val pulse = 0.78f + 0.32f * kotlin.math.sin(p * 2.0 * kotlin.math.PI * 2.0).toFloat()
+                                    scaleX = pulse
+                                    scaleY = pulse
+                                }
+                                .background(CyanGlow, CircleShape)
+                        )
+                    }
+                    Text(
+                        text = localizedDay,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Bold,
+                        color = if (isToday) CyanGlow else Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
                     text = day.fullDateLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.86f),
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White.copy(alpha = 0.80f),
                     maxLines = 1,
                     softWrap = false
                 )
             }
 
             Row(
-                modifier = Modifier.width(70.dp),
+                modifier = Modifier.width(74.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 AnimatedWeatherStatusIcon(
                     visualSpec = spec,
-                    iconSize = 21.dp,
+                    iconSize = 22.dp,
                     contentDescription = spec.localizedLabel(language)
                 )
                 if (showRainPercent) {
-                    Text(
-                        text = "$rainPercent%",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = CyanGlow,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = CyanZephyr.copy(alpha = 0.18f),
+                        border = BorderStroke(0.7.dp, CyanGlow.copy(alpha = 0.40f))
+                    ) {
+                        Text(
+                            text = "$rainPercent%",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CyanGlow,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                        )
+                    }
                 }
             }
 
@@ -2479,7 +2662,7 @@ private fun DailyRangeRow(
                 text = units.formatTemp(day.minTempC, includeUnit = false),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = Color.White.copy(alpha = 0.90f),
+                color = Color.White.copy(alpha = 0.88f),
                 maxLines = 1,
                 softWrap = false,
                 textAlign = TextAlign.End,
@@ -2511,26 +2694,37 @@ private fun DailyRangeRow(
             Icon(
                 imageVector = WeatherIcons.ExpandMore,
                 contentDescription = if (isExpanded) "Collapse day details" else "Expand day details",
-                tint = if (isExpanded) CyanGlow else Color.White.copy(alpha = 0.82f),
+                tint = if (isExpanded) CyanGlow else Color.White.copy(alpha = 0.86f),
                 modifier = Modifier
                     .size(18.dp)
-                    .graphicsLayer { rotationZ = if (isExpanded) 180f else 0f }
+                    .graphicsLayer { rotationZ = chevronRotationState.value }
             )
         }
 
         AnimatedVisibility(
             visible = isExpanded,
             enter = expandVertically(
-                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) + fadeIn(animationSpec = tween(durationMillis = 200)),
             exit = shrinkVertically(
                 animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(durationMillis = 150))
+            ) + fadeOut(animationSpec = tween(durationMillis = 140))
         ) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = Color.Transparent,
-                border = BorderStroke(1.dp, spec.iconTint.copy(alpha = 0.34f)),
+                border = BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.36f),
+                            spec.iconTint.copy(alpha = 0.28f)
+                        )
+                    )
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 10.dp)
@@ -2541,9 +2735,9 @@ private fun DailyRangeRow(
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    spec.gradientTop.copy(alpha = 0.82f),
-                                    spec.gradientMid.copy(alpha = 0.68f),
-                                    Color(0xFF081426).copy(alpha = 0.92f)
+                                    Color.White.copy(alpha = 0.12f),
+                                    spec.gradientTop.copy(alpha = 0.22f),
+                                    Color.White.copy(alpha = 0.06f)
                                 )
                             )
                         )
@@ -2554,11 +2748,11 @@ private fun DailyRangeRow(
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Compact inner window for the selected day's hourly forecast
+                        // Airy transparent frosted glass hourly window (zero dark/black boxes)
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF061020).copy(alpha = 0.62f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White.copy(alpha = 0.09f),
+                            border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.24f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("daily_expanded_hourly_window")
@@ -2580,7 +2774,7 @@ private fun DailyRangeRow(
                                     ) {
                                         AnimatedWeatherStatusIcon(
                                             visualSpec = spec,
-                                            iconSize = 16.dp,
+                                            iconSize = 17.dp,
                                             contentDescription = spec.localizedLabel(language)
                                         )
                                         Text(
@@ -2590,7 +2784,7 @@ private fun DailyRangeRow(
                                                 "Daily Hourly • $localizedDay"
                                             },
                                             style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = FontWeight.Bold,
                                             color = Color.White
                                         )
                                     }
@@ -2764,11 +2958,12 @@ private fun DayDetailMiniStat(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = Color.White.copy(alpha = 0.06f),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White.copy(alpha = 0.10f),
+        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.20f)),
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
@@ -2802,7 +2997,7 @@ private fun WeatherLoadingSkeletonCard(
     Card(
         modifier = modifier.testTag("weather_loading_skeleton_card"),
         shape = RoundedCornerShape(32.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F223A).copy(alpha = 0.48f)),
+        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.14f)),
         border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.35f))
     ) {
         Column(
@@ -3012,6 +3207,12 @@ private fun parseHourMinuteToMinutes(hhMm: String?): Int? {
     val m = parts[1].take(2).toIntOrNull() ?: return null
     if (h !in 0..23 || m !in 0..59) return null
     return h * 60 + m
+}
+
+internal fun computeGoldenHourClock(sunsetClock: String): String {
+    val sunsetMins = parseHourMinuteToMinutes(sunsetClock) ?: return sunsetClock
+    val goldenMins = (sunsetMins - 45).coerceAtLeast(0)
+    return String.format(Locale.US, "%02d:%02d", goldenMins / 60, goldenMins % 60)
 }
 
 private fun dewPointComfortLabel(dewPointC: Double, language: AppLanguage): String =

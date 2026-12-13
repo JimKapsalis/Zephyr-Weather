@@ -1,158 +1,218 @@
 <div align="center">
 
-<img src="./public/assets/app_icon.png" width="128" height="128" alt="Zephyr Weather App Icon" />
+<img src="./public/assets/app_icon.png" width="136" height="136" alt="Zephyr Weather App Icon" />
 
 # 🌤️ Zephyr Weather
 
-### Live Town Cameras, Interactive Weather Radar, Photorealistic Skies & Fast Android Forecasts
+### Crystal-Clear Liquid Glass • Multi-Model Forecast Precision • Live Worldwide Cameras & Doppler Radar
 
-[![Download APK](https://img.shields.io/badge/⬇_Download_APK-v1.5.6_(Build_28)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.6.apk)
-[![Total Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=github&label=Downloads&color=0EA5E9)](https://github.com/JimKapsalis/Zephyr-Weather/releases)
+[![Download APK](https://img.shields.io/badge/⬇_Download_Latest_APK-v1.5.7_(Build_29)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.7.apk)
+[![Total Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=github&label=Total%20APK%20Downloads&color=0EA5E9)](https://github.com/JimKapsalis/Zephyr-Weather/releases)
 [![Latest Release](https://img.shields.io/github/v/release/JimKapsalis/Zephyr-Weather?style=for-the-badge&logo=tag&label=Release&color=38BDF8)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
-[![Build APK](https://img.shields.io/github/actions/workflow/status/JimKapsalis/Zephyr-Weather/build-apk.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20Build)](https://github.com/JimKapsalis/Zephyr-Weather/actions/workflows/build-apk.yml)
+[![CI Build](https://img.shields.io/github/actions/workflow/status/JimKapsalis/Zephyr-Weather/build-apk.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20Build)](https://github.com/JimKapsalis/Zephyr-Weather/actions/workflows/build-apk.yml)
 
+[![GitHub Stars](https://img.shields.io/github/stars/JimKapsalis/Zephyr-Weather?style=flat-square&logo=github&color=FBBF24)](https://github.com/JimKapsalis/Zephyr-Weather/stargazers)
 [![Android](https://img.shields.io/badge/Android-7.0%20–%2018%2B%20(API%2024%2B)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Live Cameras](https://img.shields.io/badge/Cameras-Live_Worldwide_Webcams-A78BFA?style=flat-square&logo=googleearth&logoColor=white)](#-whats-new-in-v156-build-28)
-[![Live Radar](https://img.shields.io/badge/Radar-Live_Doppler_%26_Satellite-0EA5E9?style=flat-square&logo=googleearth&logoColor=white)](#-multi-model-meteorological-engine)
-[![Zero Ads](https://img.shields.io/badge/Privacy-Zero_Ads_%26_No_Tracking-06B6D4?style=flat-square&logo=shield&logoColor=white)](#privacy--permissions)
+[![Languages](https://img.shields.io/badge/Languages-English_%7C_Ελληνικά-38BDF8?style=flat-square&logo=googletranslate&logoColor=white)](#-highlights)
+[![Zero Ads](https://img.shields.io/badge/Privacy-Zero_Ads_%26_No_Trackers-06B6D4?style=flat-square&logo=shield&logoColor=white)](#-privacy--permissions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square&logo=opensourceinitiative&logoColor=white)](./LICENSE)
 
+<br/>
+
 <p align="center">
-  <a href="#-download--install-v156--build-28">Download APK</a> •
-  <a href="#-whats-new-in-v156-build-28">What's New</a> •
-  <a href="#-in-app-screenshots">Screenshots</a> •
-  <a href="#-multi-model-meteorological-engine">Forecast Models</a> •
-  <a href="#-home-screen-widgets">Widgets</a> •
-  <a href="#-architecture--tech-stack">Architecture</a> •
-  <a href="#-build-from-source">Build</a>
+  <a href="#-download--install"><strong>⬇ Download APK</strong></a> •
+  <a href="#-highlights"><strong>✨ Highlights</strong></a> •
+  <a href="#-screenshots"><strong>📸 Screenshots</strong></a> •
+  <a href="#-multi-model-meteorological-engine"><strong>🌍 Forecast Models</strong></a> •
+  <a href="#-architecture"><strong>🏗️ Architecture</strong></a> •
+  <a href="#-build--verify"><strong>🛠️ Build</strong></a> •
+  <a href="#-contributing"><strong>🤝 Contributing</strong></a>
 </p>
 
 <p align="center">
-  <b>Zephyr Weather v1.5.6 (Build 28)</b> (<code>com.jimkapsalis.zephyrweather</code>) is a fast, ultra-slim, zero-ad Android weather application crafted with <b>Kotlin</b> and <b>Jetpack Compose (Material 3)</b>.<br/>
-  Featuring a redesigned <b>5-Tab Liquid Glass Floating Navigation Dock</b>, a dedicated <b>Live Town Cameras</b> section (always-working interactive Windy Webcams Map + Windy API v3 HD snapshots), an interactive Live Weather Radar Map (ArcGIS Satellite/Dark/Streets + RainViewer Doppler), a <b>Doze-Friendly Background GitHub Releases Auto-Updater</b> with automatic post-update <b>What's New</b> changelogs, unified cross-device forecasts, photorealistic WebP skies, bilingual <b>English & Greek (Ελληνικά)</b> support, and 4 Liquid Glass home-screen widgets.
+  <b>Zephyr Weather</b> (<code>com.jimkapsalis.zephyrweather</code>) is an ultra-fast, zero-ad, open-source Android weather app engineered with <b>Kotlin</b> and <b>Jetpack Compose (Material 3)</b>.<br/>
+  Built around a <b>crystal-clear Transparent Liquid Glass UI</b> with a spring-animated floating dock, photorealistic WebP skies, sub-second parallel GPS location detection, a <b>4-Agency Super-Ensemble + Live METAR Ground-Station Calibration Engine</b>, <b>100% real Satellite IR / Wind / Thermal / Doppler Radar</b>, and live 1-minute worldwide town webcams — engineered for minimal RAM, battery, and storage inside an R8-minified ARM APK.
 </p>
 
 </div>
 
 ---
 
-## 📲 Download & Install (`v1.5.6 • Build 28`)
+## 📲 Download & Install
 
-| Package | App ID | Version | Build | Direct Download |
+> **Official Package**: Always download signed APKs directly from GitHub Releases.
+
+| Asset | Package ID | Version | Build | Direct Link |
 | :--- | :--- | :---: | :---: | :---: |
-| **`ZephyrWeather.1.5.6.apk`** | `com.jimkapsalis.zephyrweather` | `v1.5.6` | `Build 28` (`versionCode 28`) | [**⬇ Download `ZephyrWeather.1.5.6.apk`**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.6.apk) |
+| **`ZephyrWeather.1.5.7.apk`** | `com.jimkapsalis.zephyrweather` | **`v1.5.7`** | `Build 29` (`versionCode 29`) | [**⬇ Download APK**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.7.apk) |
 
-- **Official GitHub Releases**: [`https://github.com/JimKapsalis/Zephyr-Weather/releases/latest`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
-- **Release Notes & Changelog**: [`releases/RELEASE_NOTES_v1.5.6.md`](./releases/RELEASE_NOTES_v1.5.6.md) • [`CHANGELOG.md`](./CHANGELOG.md)
-- **Background & In-App Updates**: Zephyr automatically checks GitHub Releases every 6 hours in the background (with reboot persistence & instant foreground sync) and alerts you when a new APK is live, or check manually anytime in **Settings → GitHub Releases App Updater**.
+- **All Releases & History**: [`GitHub Releases`](https://github.com/JimKapsalis/Zephyr-Weather/releases) • [`v1.5.7 Release Notes`](./releases/RELEASE_NOTES_v1.5.7.md) • [`CHANGELOG.md`](./CHANGELOG.md)
+- **Built-In GitHub Auto-Updater**: Checks GitHub Releases via Doze-batched background sync, displays exact live GitHub APK download stats, and installs updates with one tap in **Settings → GitHub Releases App Updater**.
 
 ---
 
-## ✨ What's New in `v1.5.6 (Build 28)`
+## ✨ Highlights
 
-> Full release notes: [`releases/RELEASE_NOTES_v1.5.6.md`](./releases/RELEASE_NOTES_v1.5.6.md) • Complete history: [`CHANGELOG.md`](./CHANGELOG.md)
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🪟 Transparent Liquid Glass & Zero-Lag Motion</h3>
+      <ul>
+        <li><b>Crystal-Clear Floating Dock</b> — Zero-black transparent Liquid Glass navigation bar with a spring-gliding liquid pill, traveling top caustic glint, haptic ticks, and distinct per-tab micro-animations.</li>
+        <li><b>Airy 10-Day Forecast & Animated Icons</b> — Pulsing live <i>Today</i> badge, GPU-accelerated thermal gradient bars, bouncy spring-expanded hourly windows, and shared-clock animated vector weather icons.</li>
+        <li><b>Minimal RAM, Battery & Storage</b> — Instant background bitmap/socket eviction, Doze-coalesced battery-safe sync, GZIP-compressed disk cache (~85% smaller), and R8 full-mode shrinking.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🎯 4-Agency + Live METAR Accuracy Engine</h3>
+      <ul>
+        <li><b>4-Agency Super-Ensemble</b> — Fuses <b>HR-LAM</b>, <b>ECMWF IFS 0.25°</b>, <b>DWD ICON</b>, and regional high-res models (<b>Météo-France AROME 1.3km</b>, <b>NOAA HRRR/GFS</b>, <b>JMA MSM</b>) with inverse-spread outlier dampening and exact ISO-hour alignment.</li>
+        <li><b>Live Airport METAR Calibration</b> — Assimilates real-time <b>NOAA Aviation Weather Center</b> thermometers, barometers, anemometers, and rain observers using lapse-rate + Cressman distance/elevation weighting.</li>
+        <li><b>Zero-Wait Parallel GPS</b> — Races cached fix, Fused GPS, LocationManager, and pre-warmed IP fallback simultaneously for sub-second city locks.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🛰️ 100% Real Live Weather Radar</h3>
+      <ul>
+        <li><b>Live EUMETSAT Satellite IR + Spatial Clouds</b> — Real-time Meteosat IR 10.8µm cloud imagery across Europe/Med/Africa seamlessly paired with 12-hour Open-Meteo spatial cloud grids worldwide.</li>
+        <li><b>Curved Wind Vectors, Thermal Maps & Doppler</b> — RK2 curved streamlines from real regional <code>(u, v)</code> wind fields, live spatial thermal maps with probes, and RainViewer Doppler radar over Esri Satellite, Dark, or Street maps.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>📷 Live Worldwide Town Cameras (1-Min Refresh)</h3>
+      <ul>
+        <li><b>Guaranteed 60-Second Auto-Refresh</b> — Explicit 1-minute refresh tick, automatic Windy v3 token renewal, <code>FORCE_NETWORK</code> cache eviction, and local-timezone freshness badges (e.g. <code>12:24 • 2m ago</code>).</li>
+        <li><b>Radius Explorer & Fullscreen HD</b> — Scan <code>25 / 75 / 250 km</code> around any city worldwide, filter by community chips, and inspect live HD fullscreen feeds.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
-### 🐛 Live Camera Freshness & Reliability Bug Fixes
-- **Fixed 2-Hour Camera Time Offset (UTC → Local Clock)**: Windy webcam timestamps now convert cleanly from UTC to your device's local timezone with live relative freshness labels (e.g. `12:24 • 2m ago`) and last sync time in the Cameras header.
-- **Instant Resume Sync & True 1-Minute Auto-Refresh**: Returning to the app immediately renews expired Windy tokens and bypasses stale HTTP/image caches across both camera cards and the fullscreen HD viewer without flickering.
-- **Classic Animated Icons, Photorealistic Skies & Low RAM**: Keeps the signature animated vector weather icons and photorealistic WebP skies with tight memory ceilings and R8-minified ARM APK optimization.
+### 5-Tab Transparent Liquid Glass Navigation
 
-| Tab | English / Greek | Core Experience |
+| Tab | English / Greek | Experience |
 | :---: | :--- | :--- |
-| **1** | **Forecast / Καιρός** | Unified live weather, 24-hour curve, Rain Expected, 10-day outlook & Solar Horizon |
-| **2** | **Radar / Ραντάρ** | Interactive Esri ArcGIS Satellite/Dark/Streets + RainViewer Doppler animation & wind streamlines |
-| **3** | **Cameras / Κάμερες** | Worldwide live webcams gallery (`25/75/250 km`), community filters, 1-min auto-refresh & fullscreen HD |
-| **4** | **Cities / Πόλεις** | Saved cities switcher, typo-tolerant Greek & global village search with elevation data |
-| **5** | **Settings / Ρυθμίσεις** | Language (`EN`/`ΕΛ`), NWP model engine, Liquid Glass Widget Studio, Background Auto-Updater & Changelog |
+| **1** | **Forecast / Καιρός** | Animated Hero weather, Rain Expected 6-hour strip, transparent 10-Day outlook, 24-Hour curve, Bento telemetry & Solar/Moon Horizon |
+| **2** | **Radar / Ραντάρ** | Interactive Satellite / Dark / Streets map + live RainViewer Doppler, EUMETSAT IR satellite clouds, curved wind streamlines & thermal probes |
+| **3** | **Cameras / Κάμερες** | Worldwide live webcams gallery (`25 / 75 / 250 km`), local-time freshness badges, guaranteed 1-min auto-refresh & fullscreen HD viewer |
+| **4** | **Cities / Πόλεις** | Saved cities swipe switcher, instant typo-tolerant Greek, Greeklish & global village search with elevation data |
+| **5** | **Settings / Ρυθμίσεις** | Bilingual `EN` / `ΕΛ`, units (`°C/°F`, `km/h`, `mph`, `kn`, `hPa`), 6 NWP model engines, permissions & GitHub Releases Auto-Updater |
 
 ---
 
-## 📸 In-App Screenshots
+## 📸 Screenshots
 
-> Authentic screenshots captured directly from **Zephyr Weather** on Android.
+> Captured directly from **Zephyr Weather** running on Android.
 
-### 1. Live Forecast, 24-Hour Horizon Curve & Solar Horizon
-| Live Forecast & 10-Day Outlook | 24-Hour Horizon Curve & Bento Grid | UV, Pressure & Sunset Solar Horizon |
+### Forecast, 10-Day Outlook, 24-Hour Curve & Solar Horizon
+| Live Forecast & 10-Day Outlook | 24-Hour Curve & Telemetry Grid | UV, Pressure & Solar Horizon |
 | :---: | :---: | :---: |
 | <img src="./public/assets/aistudio/Screenshot_2026-11-28-16-00-59-855_com.example_22412794.jpg" width="265" alt="Live Forecast & 10-Day Outlook" /> | <img src="./public/assets/aistudio/Screenshot_2026-11-28-16-01-04-901_com.example_d505c50a.jpg" width="265" alt="24-Hour Horizon Curve & Bento Cards" /> | <img src="./public/assets/aistudio/Screenshot_2026-11-28-12-49-00-231_com.example_ac65c7f1.jpg" width="265" alt="UV, Pressure & Sunset Solar Horizon" /> |
-| *Hero weather card with pure rain probability (`83%`) & expandable 10-Day forecast* | *Interactive 24-Hour Horizon temperature curve, hourly rain % pills & Wind/Humidity cards* | *UV Radiation, Barometric Pressure, Visibility & Sunset Solar Horizon trajectory arc* |
+| *Hero card with animated weather badge & expandable 10-Day forecast* | *Interactive 24-Hour Horizon curve, rain % pills & Wind/Humidity cards* | *UV Radiation, Sea-Level Pressure, Visibility & Solar/Moon Horizon arc* |
 
-### 2. Settings, Multi-Model NWP Selector & Native GitHub APK Updater
-| Language (EN / ΕΛ), GPS & Units | Multi-Model NWP Engine Selector | In-App Feedback & GitHub APK Updater |
+### Settings, Forecast Engines & Native GitHub Auto-Updater
+| Language (`EN` / `ΕΛ`), GPS & Units | Multi-Model NWP Engine Selector | In-App Feedback & GitHub Updater |
 | :---: | :---: | :---: |
 | <img src="./public/assets/aistudio/Screenshot_2026-11-28-16-01-10-843_com.example_6dc387cc.jpg" width="265" alt="Language, GPS & Units Settings" /> | <img src="./public/assets/aistudio/Screenshot_2026-11-28-16-01-15-161_com.example_0a93aafe.jpg" width="265" alt="Weather Forecast Models" /> | <img src="./public/assets/aistudio/Screenshot_2026-11-28-16-01-18-905_com.example_2b082131.jpg" width="265" alt="Feedback & GitHub Releases App Updater" /> |
-| *One-tap English/Greek switch, live GPS station badge & persistent °C/°F units* | *Switch instantly across 6 meteorological model configurations* | *In-App Feedback & native Android `DownloadManager` GitHub Releases updater* |
+| *Instant English/Greek toggle, live GPS station badge & unit preferences* | *Switch across 6 global & high-resolution regional weather models* | *Direct feedback form & native Android `DownloadManager` APK updater* |
 
 ---
 
-## 🌐 Multi-Model Meteorological Engine
+## 🌍 Multi-Model Meteorological Engine
 
-Zephyr Weather lets you switch forecast models on the fly and automatically calibrates mountain villages and elevated towns using atmospheric lapse-rate physics (`-6.5 °C / 1,000 m`):
+Switch forecast engines anytime without losing cached cities. Every model uses `cell_selection=land` so coastal and island towns never get pulled onto open-ocean grid cells, and **Best Forecast** fuses 4 live numerical agencies with nearby airport **METAR** ground stations:
 
-| Forecast Engine | Resolution | Specialty |
+| Forecast Engine | Grid Resolution | Best For |
 | :--- | :---: | :--- |
-| **Best Forecast (Auto)** | `1–2 km` smart blend | Combines Open-Meteo Best-Match, **ECMWF IFS 0.25°**, **DWD ICON**, **NOAA GFS**, and live precipitation radar |
-| **ECMWF IFS (European Centre)** | `0.25°` global | Gold-standard medium-range European & global synoptic accuracy |
-| **DWD ICON (German Weather Service)** | `2–7 km` | High-resolution European terrain & mountain microclimate detail |
+| **Best Forecast (4-Agency + METAR)** | `1–2 km` smart fusion | Inverse-spread consensus of **HR-LAM**, **ECMWF IFS**, **DWD ICON**, and regional **AROME / HRRR / JMA** calibrated by live **NOAA METAR** ground stations |
+| **ECMWF IFS** | `0.25°` global | Gold-standard European & global medium-range synoptic accuracy |
+| **DWD ICON** | `2–7 km` | Sharp European topography, alpine valleys, and mountain microclimates |
 | **Météo-France AROME / ARPEGE** | `1.3–10 km` | Mediterranean & Aegean convective storms, sea breezes, and local showers |
 | **NOAA GFS + HRRR** | `3–13 km` | Rapid hourly global & North American updates |
-| **UK Met Office (UKMO Seamless)** | `1.5–10 km` | High-precision frontal systems and coastal winds |
+| **UK Met Office (UKMO Seamless)** | `1.5–10 km` | High-precision frontal systems, coastal winds, and drizzle detection |
 
-Additional live telemetry fused into every forecast:
+Additional fused meteorological telemetry:
 - **Air Quality (US & EU AQI)**: Real-time `PM2.5`, `PM10`, `O₃`, `NO₂`, and `CO`.
-- **Live Weather Radar Map**: Keyless Esri ArcGIS Satellite Hybrid, Dark, and Streets tiles paired with real-time RainViewer Doppler precipitation frames, Play/Pause animation, wind flow streamlines, and 12-hour forecast playback.
-- **Greek Village & Elevation Registry**: Instant typo-tolerant Greek & Greeklish search (e.g., *Κάτω Παλαιοκαρυά*, *Άνω Παλαιοκαρυά*, *Μέση Παλαιοκαρυά*, islands, and worldwide cities) with accurate station elevation.
+- **Greek Village & Global Elevation Registry**: Typo-tolerant Greek, Greeklish, and global search with 90m Copernicus DEM elevation calibration.
+- **4 Liquid Glass Home Screen Widgets**: `Zephyr Glance (2×2)`, `Zephyr Chrono (4×2)`, `Zephyr Horizon (4×2)`, and `Zephyr Command (4×3)` available directly from your Android home screen widget picker.
 
 ---
 
-## 🧩 Home Screen Widgets
+## 🏗️ Architecture
 
-Zephyr Weather ships with **4 brand-new weather-reactive Liquid Glass Home Screen Widgets** (with visual live previews and one-tap pinning in **Settings → Liquid Glass Widget Studio**) backed by reliable `goAsync()` background sync:
-1. **Zephyr Glance (`2×2`)** — Weather-reactive liquid glass tile with city, icon, hero temperature, condition, and a frosted bottom capsule with high/low and rain %.
-2. **Zephyr Chrono (`4×2`)** — Live `TextClock` with date & day period paired with current weather and a **5-hour liquid glass strip** with active `Now` capsule.
-3. **Zephyr Horizon (`4×2`)** — Live city header with sunrise/sunset window, specular **US AQI** badge, current temperature, and **5 vertical day capsules** with high/low and rain %.
-4. **Zephyr Command (`4×3`)** — Flagship dashboard with live clock, hero weather, **3 telemetry capsules** (`Feels Like`, `Wind`, `Humidity · AQI`), a **4-hour strip**, and a **4-day compact outlook**.
+```mermaid
+flowchart LR
+    UI["Jetpack Compose UI\nTransparent Liquid Glass • Animated Dock\nShared GPU Animation Clock"]
+    VM["WeatherViewModel\nStateFlow • Parallel GPS Race\nInstant Background RAM/Socket Eviction"]
+    REPO["Weather & Webcam Repositories\n4-Agency Fusion • Live METAR Calibrator\n1-Min Live Cameras • Real Radar Grids"]
+    NET["Retrofit 2 + OkHttp 4 + Moshi KSP\nOpen-Meteo • NOAA METAR • EUMETSAT IR\nRainViewer • ArcGIS • Windy v3 • GitHub"]
+    STORE["Minimal Local Persistence\nRoom DB • GZIP Disk Cache (~85% Smaller)\nDoze Battery-Safe JobScheduler"]
+
+    UI <--> VM
+    VM <--> REPO
+    REPO <--> NET
+    REPO <--> STORE
+    VM <--> STORE
+```
+
+### Tech Stack & Efficiency Benchmarks
+- **Language & UI**: Kotlin 2.1, Jetpack Compose, Material Design 3, zero-allocation custom `Canvas`, frame-paced shared GPU animation clock, bundled `Manrope` & `Inter` fonts.
+- **Networking & Serialization**: Retrofit 2, OkHttp 4 shared connection pool (evicted immediately on backgrounding), Moshi KSP codegen.
+- **Ultra-Lean Storage & RAM**: Room (`SavedCityEntity` / `CityDao`), **GZIP-compressed** `WeatherBundleDiskCache` (max 6 cities, ~20 KB each), tight KB-bounded bitmap LRU caps, R8 full-mode shrinking, and ARM-only native packaging.
+- **Quality & CI**: Automated GitHub Actions signed Release APK + SHA-256 publishing + JUnit 4 / Robolectric / Coroutines unit test suite (`ExampleRobolectricTest`).
 
 ---
 
 ## 🔒 Privacy & Permissions
 
-- **Zero Ads & Zero Analytics**: No pop-up ads, no trackers, no third-party telemetry SDKs.
-- **Strict Permission Transparency**: Real-time `ON_RESUME` verification for `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` and `POST_NOTIFICATIONS`. Declining or dismissing any system dialog is respected honestly with live **Granted / Not Granted** status indicators in Settings.
-- **Local-First Storage**: Saved cities, preferences, and cached forecasts stay 100% on your device via Room & SharedPreferences.
+| Guarantee | Details |
+| :--- | :--- |
+| **Zero Ads & Zero Trackers** | No ad SDKs, no analytics beacons, no hidden background telemetry. |
+| **100% Local-First Data** | Saved cities, preferences, and GZIP-cached forecasts never leave your device. |
+| **Honest Permission Controls** | Location (`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`) and notifications (`POST_NOTIFICATIONS`) are strictly optional and verified live on resume. |
 
 ---
 
-## 🏗️ Architecture & Tech Stack
+## 🛠️ Build & Verify
 
-- **UI & Motion**: Jetpack Compose + Material Design 3 + Custom Zero-Allocation Canvas + Shared GPU Animation Clock (`LocalSharedWeatherIconPhase`) + Local `Manrope` / `Inter` Fonts.
-- **Architecture**: MVVM with `StateFlow`, `ViewModel`, Repository pattern, and Kotlin Coroutines (`Dispatchers.IO` / `Dispatchers.Default`).
-- **Networking**: Retrofit 2 + OkHttp 4 + Moshi KSP codegen (Open-Meteo Forecast, Air Quality, Geocoding, OpenStreetMap Nominatim, GitHub Releases API).
-- **Persistence & Sync**: Room (`SavedCityEntity` / `CityDao`) + SharedPreferences (`WeatherPreferences`) + Doze-safe `JobScheduler` / `AlarmManager` background refresh.
-- **Testing**: JUnit 4 + Robolectric + `kotlinx-coroutines-test` (`ExampleRobolectricTest`).
+### Prerequisites
+- **JDK 17** & **Android SDK (API 35 / compileSdk 35)**
+- Optional: set `WINDY_WEBCAMS_API_KEY` in `.env` (see `.env.example`) for live Windy HD camera snapshots.
 
----
-
-## 🛠️ Build from Source
-
+### Commands
 ```bash
-# 1. Run all unit & Robolectric verification tests
+# 1. Clone the repository
+git clone https://github.com/JimKapsalis/Zephyr-Weather.git
+cd Zephyr-Weather
+
+# 2. Run the full JUnit & Robolectric test suite
 ./gradlew :app:testDebugUnitTest
 
-# 2. Build the R8-minified ARM-only Release APK (exports ZephyrWeather.1.5.6.apk)
+# 3. Build the R8-minified Release APK (outputs ZephyrWeather.1.5.7.apk)
 ./gradlew :app:assembleRelease
 ```
 
 ---
 
-## 📄 License
+## 🤝 Contributing
 
-**Zephyr Weather** is open-source software licensed under the [MIT License](./LICENSE).
+Contributions, bug reports, Greek/English translation tweaks, and forecast accuracy suggestions are always welcome!
+
+1. Fork the repository and create a feature branch (`git checkout -b feat/your-improvement`).
+2. Keep changes clean, low-RAM, and verify with `./gradlew :app:testDebugUnitTest`.
+3. Open a Pull Request or file an issue using our [Bug Report](https://github.com/JimKapsalis/Zephyr-Weather/issues/new?template=bug_report.md) or [Feature Request](https://github.com/JimKapsalis/Zephyr-Weather/issues/new?template=feature_request.md) templates.
 
 ---
 
+## 📄 License
+
+**Zephyr Weather** is free and open-source software licensed under the [MIT License](./LICENSE).
+
 <div align="center">
-  <sub>Built with Kotlin & Jetpack Compose • Licensed under MIT • Official Repository: <a href="https://github.com/JimKapsalis/Zephyr-Weather">JimKapsalis/Zephyr-Weather</a></sub>
+  <br/>
+  <sub>Crafted with ❤️ in Kotlin & Jetpack Compose • <a href="https://github.com/JimKapsalis/Zephyr-Weather/releases">Releases</a> • <a href="https://github.com/JimKapsalis/Zephyr-Weather/issues">Issues</a> • <a href="./CHANGELOG.md">Changelog</a></sub>
 </div>

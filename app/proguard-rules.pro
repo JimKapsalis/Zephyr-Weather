@@ -5,6 +5,7 @@
 -keep class com.example.data.** { *; }
 -keep class com.example.widget.** { *; }
 -keep class com.example.util.WeatherBackgroundJobService { *; }
+-keep class com.example.util.AppUpdateBackgroundJobService { *; }
 -keep class com.example.util.WeatherAlarmReceiver { *; }
 -keep class * extends com.squareup.moshi.JsonAdapter {
     public <init>(com.squareup.moshi.Moshi);

@@ -870,11 +870,17 @@ data class CurrentWeatherTelemetry(
 
     val beaufortLabel: String
         get() = when {
-            windSpeedKmh < 2 -> "Calm (Force 0)"
-            windSpeedKmh < 12 -> "Light Breeze (Force 2)"
-            windSpeedKmh < 29 -> "Moderate Breeze (Force 4)"
-            windSpeedKmh < 50 -> "Fresh Breeze (Force 6)"
-            else -> "Strong Gale (Force 8+)"
+            windSpeedKmh < 1.0 -> "Calm (Force 0)"
+            windSpeedKmh < 6.0 -> "Light Air (Force 1)"
+            windSpeedKmh < 12.0 -> "Light Breeze (Force 2)"
+            windSpeedKmh < 20.0 -> "Gentle Breeze (Force 3)"
+            windSpeedKmh < 29.0 -> "Moderate Breeze (Force 4)"
+            windSpeedKmh < 39.0 -> "Fresh Breeze (Force 5)"
+            windSpeedKmh < 50.0 -> "Strong Breeze (Force 6)"
+            windSpeedKmh < 62.0 -> "Near Gale (Force 7)"
+            windSpeedKmh < 75.0 -> "Gale (Force 8)"
+            windSpeedKmh < 89.0 -> "Strong Gale (Force 9)"
+            else -> "Storm Force (Force 10+)"
         }
 }
 

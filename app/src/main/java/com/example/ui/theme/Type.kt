@@ -48,9 +48,9 @@ val Typography = Typography(
         fontFamily = ZephyrDisplayFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSynthesis = FontSynthesis.All,
-        fontSize = 56.sp,
-        lineHeight = 60.sp,
-        letterSpacing = (-1.4).sp,
+        fontSize = 60.sp,
+        lineHeight = 62.sp,
+        letterSpacing = (-1.8).sp,
         fontFeatureSettings = "tnum",
         shadow = DisplayInkShadow
     ),
