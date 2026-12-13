@@ -78,34 +78,34 @@ fun WhatsNewChangelogDialog(
             ChangelogHighlight(
                 icon = WeatherIcons.Videocam,
                 accent = CyanGlow,
-                titleEn = "Worldwide Live Cameras & 1-Min Auto-Refresh",
-                titleEl = "Ζωντανές Κάμερες Παγκοσμίως • Ανανέωση 1 Λεπτού",
-                bodyEn = "Browse all available live cameras across Athens, Piraeus, Larissa & every town worldwide (25/75/250 km + community filters) with automatic 60-second refreshes and fixed GitHub Release key support.",
-                bodyEl = "Δείτε όλες τις διαθέσιμες ζωντανές κάμερες για Αθήνα, Πειραιά, Λάρισα & κάθε πόλη παγκοσμίως (25/75/250 km & φίλτρα δήμων) με αυτόματη ανανέωση κάθε 60 δευτερόλεπτα."
-            ),
-            ChangelogHighlight(
-                icon = WeatherIcons.WbSunny,
-                accent = AmberSol,
-                titleEn = "Silky-Smooth Scrolling & Continuous Animations",
-                titleEl = "Ομαλή Κύλιση & Συνεχόμενα Animations Καιρού",
-                bodyEn = "Eliminated scroll lag across all 5 tabs and upgraded all sky and weather card animations to loop smoothly without pausing or freezing.",
-                bodyEl = "Εξαλείφθηκαν τα κολλήματα κατά το scroll σε όλες τις 5 καρτέλες και όλα τα weather animations κινούνται πλέον συνεχόμενα και ομαλά."
-            ),
-            ChangelogHighlight(
-                icon = WeatherIcons.AutoAwesome,
-                accent = CyanZephyr,
-                titleEn = "Refreshed 2-Step Welcome & Setup Screen",
-                titleEl = "Ανανεωμένη Οθόνη Καλωσορίσματος 2 Βημάτων",
-                bodyEn = "Reworded the entire Zephyr Weather introduction, feature highlights, creator spotlight, and GPS location setup in English and Greek.",
-                bodyEl = "Ανανεώθηκαν όλα τα κείμενα παρουσίασης του Zephyr Weather, των δυνατοτήτων, του δημιουργού και της ρύθμισης τοποθεσίας."
+                titleEn = "Fixed 2-Hour Camera Timestamp Offset",
+                titleEl = "Διόρθωση Διαφοράς 2 Ωρών στις Κάμερες",
+                bodyEn = "Windy webcam timestamps are now converted from UTC to your exact local clock with live relative freshness (e.g. 12:24 • 2m ago) plus the last sync time.",
+                bodyEl = "Οι ώρες λήψης των καμερών μετατρέπονται πλέον από UTC στη δική σας τοπική ώρα με ένδειξη φρεσκάδας (π.χ. 12:24 • πριν 2 λ.) και ώρα τελευταίου ελέγχου."
             ),
             ChangelogHighlight(
                 icon = WeatherIcons.Refresh,
                 accent = EmeraldBreeze,
-                titleEn = "Once-Per-Update Changelog & Auto-Updater",
-                titleEl = "Ιστορικό Αλλαγών Μία Φορά & Auto-Updater",
-                bodyEn = "What's New now appears strictly once after each new version install, paired with the 6-hour background GitHub Releases updater.",
-                bodyEl = "Το παράθυρο αλλαγών εμφανίζεται πλέον αυστηρά μία φορά μετά από κάθε ενημέρωση, μαζί με τον αυτόματο έλεγχο GitHub Releases κάθε 6 ώρες."
+                titleEn = "Instant Resume Sync & True 1-Min Refresh",
+                titleEl = "Άμεσος Συγχρονισμός & Ανανέωση Κάθε 1 Λεπτό",
+                bodyEn = "Returning to the app now immediately refreshes expired Windy tokens and bypasses stale HTTP/image caches, keeping both cards and fullscreen live every 60 seconds.",
+                bodyEl = "Με την επιστροφή στην εφαρμογή ανανεώνονται άμεσα τα tokens του Windy χωρίς παλιά cache, κρατώντας ζωντανές τόσο τις κάρτες όσο και την πλήρη οθόνη κάθε 60 δευτερόλεπτα."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.WbSunny,
+                accent = AmberSol,
+                titleEn = "Seamless Frame Swaps Without Flicker",
+                titleEl = "Ομαλή Ενημέρωση Καρέ Χωρίς Αναβοσβήματα",
+                bodyEn = "Epoch-aware image caching ensures manual and silent camera refreshes always fetch the newest frame while keeping the previous frame smoothly visible until ready.",
+                bodyEl = "Η αναβαθμισμένη διαχείριση cache εξασφαλίζει ότι κάθε ανανέωση φέρνει πάντα το πιο πρόσφατο καρέ χωρίς να εξαφανίζεται η προηγούμενη εικόνα."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.AutoAwesome,
+                accent = CyanZephyr,
+                titleEn = "Classic Icons, Photorealistic Skies & Low RAM",
+                titleEl = "Κλασικά Εικονίδια, Ουρανοί & Χαμηλή Μνήμη RAM",
+                bodyEn = "Preserves the animated vector weather icons and photorealistic WebP skies with tight memory ceilings and R8 APK optimization across every Android device.",
+                bodyEl = "Διατηρεί τα κλασικά κινούμενα vector εικονίδια και τους φωτορεαλιστικούς ουρανούς με χαμηλή κατανάλωση RAM και μικρό μέγεθος APK."
             )
         )
     }
@@ -114,7 +114,7 @@ fun WhatsNewChangelogDialog(
         parseMarkdownReleaseHighlights(remoteReleaseNotes)
     }
     val highlights = remember(parsedRemoteHighlights, defaultHighlights, isUpcomingUpdatePreview) {
-        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.5"))) {
+        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.6"))) {
             parsedRemoteHighlights
         } else {
             defaultHighlights

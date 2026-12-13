@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,7 +85,12 @@ fun TownWebcamsDashboardSection(
 ) {
     val context = LocalContext.current
     val isGreek = language == AppLanguage.GREEK
-    var selectedCamera by remember { mutableStateOf<TownWebcam?>(null) }
+    var selectedCameraId by remember { mutableStateOf<String?>(null) }
+    val readyState = webcamsState as? TownWebcamsUiState.Ready
+    val refreshEpoch = readyState?.fetchedAtMs ?: 0L
+    val selectedCamera = remember(selectedCameraId, readyState?.cameras) {
+        selectedCameraId?.let { id -> readyState?.cameras?.find { it.id == id } }
+    }
 
     ZephyrGlassCard(
         modifier = modifier
@@ -221,8 +227,9 @@ fun TownWebcamsDashboardSection(
                         ) { camera ->
                             TownWebcamPreviewCard(
                                 camera = camera,
+                                refreshEpoch = refreshEpoch,
                                 isGreek = isGreek,
-                                onClick = { selectedCamera = camera }
+                                onClick = { selectedCameraId = camera.id }
                             )
                         }
                     }
@@ -338,8 +345,9 @@ fun TownWebcamsDashboardSection(
     selectedCamera?.let { camera ->
         TownWebcamFullscreenDialog(
             camera = camera,
+            refreshEpoch = refreshEpoch,
             isGreek = isGreek,
-            onDismiss = { selectedCamera = null },
+            onDismiss = { selectedCameraId = null },
             onRefreshRequested = {
                 onRefreshWebcams()
             }
@@ -350,20 +358,42 @@ fun TownWebcamsDashboardSection(
 @Composable
 private fun TownWebcamPreviewCard(
     camera: TownWebcam,
+    refreshEpoch: Long,
     isGreek: Boolean,
     onClick: () -> Unit
 ) {
-    var snapshot by remember(camera.previewImageUrl) {
-        mutableStateOf<ImageBitmap?>(WebcamImageLoader.getCached(camera.previewImageUrl))
+    var snapshot by remember(camera.id) {
+        mutableStateOf<ImageBitmap?>(
+            WebcamImageLoader.getCached(camera.previewImageUrl, minFetchedAtMs = refreshEpoch)
+                ?: WebcamImageLoader.getCached(camera.previewImageUrl)
+        )
     }
-    var isLoading by remember(camera.previewImageUrl) {
+    var lastLoadedEpoch by remember(camera.id) {
+        mutableStateOf(
+            if (WebcamImageLoader.getCached(camera.previewImageUrl, minFetchedAtMs = refreshEpoch) != null) {
+                refreshEpoch
+            } else {
+                0L
+            }
+        )
+    }
+    var isLoading by remember(camera.id) {
         mutableStateOf(snapshot == null)
     }
 
-    LaunchedEffect(camera.previewImageUrl) {
-        if (snapshot == null) {
-            isLoading = true
-            snapshot = WebcamImageLoader.loadSnapshot(camera.previewImageUrl)
+    LaunchedEffect(camera.previewImageUrl, refreshEpoch) {
+        if (snapshot == null || lastLoadedEpoch != refreshEpoch) {
+            val hadFrame = snapshot != null
+            if (!hadFrame) isLoading = true
+            val fresh = WebcamImageLoader.loadSnapshot(
+                url = camera.previewImageUrl,
+                forceRefresh = hadFrame,
+                minFetchedAtMs = refreshEpoch
+            )
+            if (fresh != null) {
+                snapshot = fresh
+                lastLoadedEpoch = refreshEpoch
+            }
             isLoading = false
         }
     }
@@ -601,7 +631,9 @@ internal fun TownWebcamFullscreenDialog(
     camera: TownWebcam,
     isGreek: Boolean,
     onDismiss: () -> Unit,
-    onRefreshRequested: () -> Unit
+    onRefreshRequested: () -> Unit,
+    refreshEpoch: Long = 0L,
+    onSilentRefreshRequested: () -> Unit = onRefreshRequested
 ) {
     val context = LocalContext.current
     var showDaylight by remember(camera.id) { mutableStateOf(false) }
@@ -611,19 +643,29 @@ internal fun TownWebcamFullscreenDialog(
         camera.fullImageUrl
     }
     var fullBitmap by remember(camera.id, showDaylight) {
-        mutableStateOf<ImageBitmap?>(WebcamImageLoader.getCached(activeUrl))
+        mutableStateOf<ImageBitmap?>(
+            WebcamImageLoader.getCached(activeUrl, minFetchedAtMs = refreshEpoch)
+                ?: WebcamImageLoader.getCached(activeUrl)
+        )
     }
     var isLoading by remember(camera.id, showDaylight) { mutableStateOf(fullBitmap == null) }
     var reloadNonce by remember { mutableStateOf(0) }
+    var relativeClockMs by remember { mutableStateOf(System.currentTimeMillis()) }
     val isResumed = rememberIsAppResumed()
+    val latestSilentRefresh by rememberUpdatedState(onSilentRefreshRequested)
 
-    LaunchedEffect(activeUrl, reloadNonce) {
+    LaunchedEffect(activeUrl, refreshEpoch, reloadNonce) {
         val hadExistingFrame = fullBitmap != null
         if (!hadExistingFrame) isLoading = true
-        val fresh = WebcamImageLoader.loadSnapshot(activeUrl, forceRefresh = reloadNonce > 0 || hadExistingFrame)
+        val fresh = WebcamImageLoader.loadSnapshot(
+            url = activeUrl,
+            forceRefresh = reloadNonce > 0 || hadExistingFrame,
+            minFetchedAtMs = refreshEpoch
+        )
         if (fresh != null) {
             fullBitmap = fresh
         }
+        relativeClockMs = System.currentTimeMillis()
         isLoading = false
     }
 
@@ -631,6 +673,8 @@ internal fun TownWebcamFullscreenDialog(
         if (!isResumed) return@LaunchedEffect
         while (true) {
             kotlinx.coroutines.delay(60_000L)
+            relativeClockMs = System.currentTimeMillis()
+            latestSilentRefresh()
             reloadNonce += 1
         }
     }
@@ -677,9 +721,15 @@ internal fun TownWebcamFullscreenDialog(
                             }
                             if (isNotEmpty()) append(" • ")
                             append(String.format(Locale.US, "%.1f km", camera.distanceKm))
-                            if (camera.lastUpdatedLabel.isNotBlank()) {
+                            val freshness = WebcamRepository.formatCameraFreshnessLabel(
+                                lastUpdatedEpochMs = camera.lastUpdatedEpochMs,
+                                fallbackLabel = camera.lastUpdatedLabel,
+                                isGreek = isGreek,
+                                nowMs = relativeClockMs
+                            )
+                            if (freshness.isNotBlank()) {
                                 append(" • ")
-                                append(camera.lastUpdatedLabel)
+                                append(freshness)
                             }
                         }
                         Text(

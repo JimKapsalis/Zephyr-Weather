@@ -6,6 +6,12 @@ import com.example.network.WindyWebcamDto
 import com.example.network.WindyWebcamNetwork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.atan2
@@ -29,7 +35,8 @@ data class TownWebcam(
     val daylightImageUrl: String?,
     val playerUrl: String?,
     val detailUrl: String,
-    val lastUpdatedLabel: String
+    val lastUpdatedLabel: String,
+    val lastUpdatedEpochMs: Long? = null
 )
 
 sealed class TownWebcamsUiState {
@@ -251,7 +258,8 @@ class WebcamRepository(
         val camLon = dto.location?.longitude ?: originLon
         val distanceKm = haversineDistanceKm(originLat, originLon, camLat, camLon)
         val rawUpdated = dto.lastUpdatedOn ?: dto.updatedAt ?: ""
-        val formattedTime = extractShortTimeLabel(rawUpdated)
+        val updatedEpochMs = parseIsoTimestampToEpochMs(rawUpdated)
+        val formattedTime = formatLocalTimeLabel(rawUpdated)
 
         return TownWebcam(
             id = id,
@@ -270,7 +278,8 @@ class WebcamRepository(
                 ?: dto.player?.day?.takeIf { it.isNotBlank() },
             detailUrl = dto.urls?.detail?.takeIf { it.isNotBlank() }
                 ?: "https://www.windy.com/webcams/$id",
-            lastUpdatedLabel = formattedTime
+            lastUpdatedLabel = formattedTime,
+            lastUpdatedEpochMs = updatedEpochMs
         )
     }
 
@@ -282,7 +291,8 @@ class WebcamRepository(
         private const val PAGE_SIZE = 50
         private const val MAX_PAGES_PER_QUERY = 5
         private const val MAX_CAMERAS_PER_QUERY = 250
-        private const val CACHE_TTL_MS = 60 * 1000L
+        private const val CACHE_TTL_MS = 55 * 1000L
+        private val LOCAL_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
 
         fun buildWindyMapUrl(latitude: Double, longitude: Double, zoom: Int = 10): String {
             val safeZoom = zoom.coerceIn(5, 14)
@@ -324,12 +334,66 @@ class WebcamRepository(
             return cleaned
         }
 
-        private fun extractShortTimeLabel(isoTimestamp: String): String {
+        fun parseIsoTimestampToEpochMs(isoTimestamp: String): Long? {
+            val trimmed = isoTimestamp.trim()
+            if (trimmed.isEmpty()) return null
+            runCatching { return Instant.parse(trimmed).toEpochMilli() }
+            runCatching { return OffsetDateTime.parse(trimmed).toInstant().toEpochMilli() }
+            runCatching {
+                val normalized = trimmed.replace(' ', 'T')
+                return LocalDateTime.parse(normalized).toInstant(ZoneOffset.UTC).toEpochMilli()
+            }
+            return null
+        }
+
+        fun formatLocalTimeLabel(
+            isoTimestamp: String,
+            zoneId: ZoneId = ZoneId.systemDefault()
+        ): String {
+            val epochMs = parseIsoTimestampToEpochMs(isoTimestamp)
+            if (epochMs != null) {
+                return Instant.ofEpochMilli(epochMs).atZone(zoneId).format(LOCAL_TIME_FORMATTER)
+            }
             val tIndex = isoTimestamp.indexOf('T')
             if (tIndex in 0 until isoTimestamp.length - 5) {
-                return isoTimestamp.substring(tIndex + 1, tIndex + 6) + " UTC"
+                return isoTimestamp.substring(tIndex + 1, tIndex + 6)
             }
             return ""
+        }
+
+        fun formatEpochToLocalTime(
+            epochMs: Long,
+            zoneId: ZoneId = ZoneId.systemDefault()
+        ): String {
+            if (epochMs <= 0L) return ""
+            return Instant.ofEpochMilli(epochMs).atZone(zoneId).format(LOCAL_TIME_FORMATTER)
+        }
+
+        fun formatCameraFreshnessLabel(
+            lastUpdatedEpochMs: Long?,
+            fallbackLabel: String,
+            isGreek: Boolean,
+            nowMs: Long = System.currentTimeMillis(),
+            zoneId: ZoneId = ZoneId.systemDefault()
+        ): String {
+            if (lastUpdatedEpochMs == null || lastUpdatedEpochMs <= 0L) {
+                return fallbackLabel
+            }
+            val localTime = formatEpochToLocalTime(lastUpdatedEpochMs, zoneId)
+            val ageMinutes = ((nowMs - lastUpdatedEpochMs).coerceAtLeast(0L) / 60_000L).toInt()
+            val relative = when {
+                ageMinutes < 1 -> if (isGreek) "μόλις τώρα" else "just now"
+                ageMinutes < 60 -> if (isGreek) "πριν $ageMinutes λ." else "${ageMinutes}m ago"
+                ageMinutes < 24 * 60 -> {
+                    val hours = ageMinutes / 60
+                    if (isGreek) "πριν $hours ώ." else "${hours}h ago"
+                }
+                else -> {
+                    val days = ageMinutes / (24 * 60)
+                    if (isGreek) "πριν $days ημ." else "${days}d ago"
+                }
+            }
+            return if (localTime.isNotBlank()) "$localTime • $relative" else relative
         }
     }
 }

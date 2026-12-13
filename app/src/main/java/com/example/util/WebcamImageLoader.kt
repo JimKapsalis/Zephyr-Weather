@@ -39,31 +39,38 @@ object WebcamImageLoader {
         cache.evictAll()
     }
 
-    fun getCached(url: String): ImageBitmap? {
+    fun getCached(url: String, minFetchedAtMs: Long = 0L): ImageBitmap? {
         if (url.isBlank()) return null
         val entry = cache.get(url) ?: return null
-        return if (System.currentTimeMillis() - entry.fetchedAtMs <= SNAPSHOT_TTL_MS) {
+        val ageMs = System.currentTimeMillis() - entry.fetchedAtMs
+        return if (ageMs <= SNAPSHOT_TTL_MS && entry.fetchedAtMs >= minFetchedAtMs) {
             entry.bitmap
         } else {
-            cache.remove(url)
+            if (ageMs > SNAPSHOT_TTL_MS) {
+                cache.remove(url)
+            }
             null
         }
     }
 
     suspend fun loadSnapshot(
         url: String,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        minFetchedAtMs: Long = 0L
     ): ImageBitmap? = withContext(Dispatchers.IO) {
         if (url.isBlank()) return@withContext null
         if (!forceRefresh) {
-            getCached(url)?.let { return@withContext it }
+            getCached(url, minFetchedAtMs = minFetchedAtMs)?.let { return@withContext it }
         }
         runCatching {
             val requestBuilder = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.5")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.6")
             if (forceRefresh) {
-                requestBuilder.cacheControl(CacheControl.FORCE_NETWORK)
+                requestBuilder
+                    .cacheControl(CacheControl.FORCE_NETWORK)
+                    .header("Cache-Control", "no-cache, no-store, max-age=0")
+                    .header("Pragma", "no-cache")
             }
             val request = requestBuilder.build()
             NetworkModule.sharedOkHttpClient.newCall(request).execute().use { response ->

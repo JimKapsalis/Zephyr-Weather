@@ -11,6 +11,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.Headers
 import retrofit2.http.Query
 
 /**
@@ -18,6 +19,7 @@ import retrofit2.http.Query
  * Image URLs returned by the free tier contain short-lived tokens (10 minutes).
  */
 interface WindyWebcamApiService {
+    @Headers("Cache-Control: no-cache", "Pragma: no-cache")
     @GET("webcams/api/v3/webcams")
     suspend fun getNearbyWebcams(
         @Header("x-windy-api-key") apiKey: String,

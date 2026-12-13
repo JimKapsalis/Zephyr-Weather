@@ -4,7 +4,21 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.5.5] — Build 27 (Latest Official Release)
+## [v1.5.6] — Build 28 (Latest Official Release)
+
+### 📦 Release Assets
+- **Package ID**: `com.jimkapsalis.zephyrweather`
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.6.apk)
+
+### 🐛 Bug Fixes & Live Camera Reliability
+- **Fixed 2-Hour Camera Time Offset (UTC → Local Time)**: Properly parsed Windy API v3 ISO-8601 UTC capture timestamps into your local device timezone with bilingual relative freshness labels (e.g. `12:24 • 2m ago` / `12:24 • πριν 2 λ.`) and last sync time in the Cameras header.
+- **Instant Resume Sync & Expired Token Renewal**: Returning from the background now immediately refreshes stale cameras (`>= 55s`) and expired 10-minute Windy image tokens without waiting for the 60-second timer or the 3-minute weather throttle.
+- **True 1-Minute Auto-Refresh & No-Cache Fetching**: Added `Cache-Control: no-cache` headers to Windy API & snapshot refreshes, epoch-aware image cache validation, and 60-second Windy token renewal inside the fullscreen camera dialog.
+- **Flicker-Free Manual & Silent Frame Swaps**: Cleared stale snapshot cache on explicit manual refresh and resolved fullscreen cameras by ID so live cards and dialogs seamlessly swap to fresh frames without blanking out.
+
+---
+
+## [v1.5.5] — Build 27
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`

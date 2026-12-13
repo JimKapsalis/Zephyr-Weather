@@ -675,6 +675,20 @@ class WeatherViewModel(
         if (wasBackground) {
             hydrateCachedGitHubUpdateFromDisk()
             restartAutoRefreshLoop()
+
+            // Immediately refresh live webcams if stale (>= 55s) or expired tokens on foreground resume,
+            // independent of the 3-minute weather fast-path throttle.
+            val camStateOnResume = currentState.townWebcamsState
+            val isCamStaleOnResume = camStateOnResume is com.example.data.TownWebcamsUiState.Ready &&
+                (System.currentTimeMillis() - camStateOnResume.fetchedAtMs) >= 55_000L
+            val shouldRefreshCamsOnResume = isCamStaleOnResume ||
+                (currentState.activeTab == WeatherNavTab.CAMERAS &&
+                    (camStateOnResume is com.example.data.TownWebcamsUiState.Idle ||
+                        camStateOnResume is com.example.data.TownWebcamsUiState.Error))
+            if (shouldRefreshCamsOnResume) {
+                refreshTownWebcams(silent = true)
+            }
+
             if (currentState.isLocatingGps) return
             val existingBundle = currentState.primaryBundle
             val nowMs = System.currentTimeMillis()
@@ -842,7 +856,7 @@ class WeatherViewModel(
             val state = _uiState.value
             val camState = state.townWebcamsState
             val isStaleReady = camState is com.example.data.TownWebcamsUiState.Ready &&
-                (System.currentTimeMillis() - camState.fetchedAtMs) >= 60_000L
+                (System.currentTimeMillis() - camState.fetchedAtMs) >= 55_000L
             val needsLoad = camState is com.example.data.TownWebcamsUiState.Idle ||
                 camState is com.example.data.TownWebcamsUiState.Error ||
                 isStaleReady
@@ -2639,6 +2653,9 @@ class WeatherViewModel(
         val targetName = state.cameraExploreCityName ?: state.primaryBundle?.cityName ?: activeCity?.name ?: return
         val targetLat = state.cameraExploreLat ?: state.primaryBundle?.latitude ?: activeCity?.latitude ?: return
         val targetLon = state.cameraExploreLon ?: state.primaryBundle?.longitude ?: activeCity?.longitude ?: return
+        if (!silent) {
+            com.example.util.WebcamImageLoader.clearCache()
+        }
         loadWebcamsForCity(
             cityName = targetName,
             latitude = targetLat,

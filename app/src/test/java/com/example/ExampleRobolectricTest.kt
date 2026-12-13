@@ -717,30 +717,31 @@ class ExampleRobolectricTest {
     @Test
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
-        assertEquals("1.5.5", BuildConfig.VERSION_NAME)
-        assertEquals(27, BuildConfig.VERSION_CODE)
-        assertEquals("v1.5.5", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(27, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.5.5.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.5.5", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.5.apk"))
+        assertEquals("1.5.6", BuildConfig.VERSION_NAME)
+        assertEquals(28, BuildConfig.VERSION_CODE)
+        assertEquals("v1.5.6", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(28, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.5.6.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.5.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.6.apk"))
         assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.5"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.5", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.5"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.5"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.6"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.6", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.6"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.6"))
 
         // Verify reworked radar layer titles and dark radar map style
         assertEquals("Precipitation", com.example.model.RadarLayerMode.RAIN.localizedTitle(com.example.model.AppLanguage.ENGLISH))
@@ -1253,7 +1254,33 @@ class ExampleRobolectricTest {
         assertEquals(60, ready.cameras.size)
         assertEquals("cam_1", ready.cameras.first().id)
         assertTrue(ready.cameras[0].distanceKm < ready.cameras.last().distanceKm)
-        assertEquals("10:20 UTC", ready.cameras.first().lastUpdatedLabel)
+        org.junit.Assert.assertNotNull(ready.cameras.first().lastUpdatedEpochMs)
+        val athensZone = java.time.ZoneId.of("Europe/Athens")
+        assertEquals(
+            "12:20",
+            com.example.data.WebcamRepository.formatLocalTimeLabel("2026-12-11T10:20:00Z", athensZone)
+        )
+        val capturedEpochMs = ready.cameras.first().lastUpdatedEpochMs!!
+        assertEquals(
+            "12:20 • 2m ago",
+            com.example.data.WebcamRepository.formatCameraFreshnessLabel(
+                lastUpdatedEpochMs = capturedEpochMs,
+                fallbackLabel = "",
+                isGreek = false,
+                nowMs = capturedEpochMs + 120_000L,
+                zoneId = athensZone
+            )
+        )
+        assertEquals(
+            "12:20 • πριν 2 λ.",
+            com.example.data.WebcamRepository.formatCameraFreshnessLabel(
+                lastUpdatedEpochMs = capturedEpochMs,
+                fallbackLabel = "",
+                isGreek = true,
+                nowMs = capturedEpochMs + 120_000L,
+                zoneId = athensZone
+            )
+        )
         assertTrue("Pagination must request offset 50 for page 2", requestedOffsets.contains(50))
 
         // Verify dynamic markdown changelog parser for all future GitHub releases

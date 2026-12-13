@@ -130,12 +130,31 @@ fun CamerasTabScreen(
     val listState = rememberLazyListState()
     val revealedKeys = remember { mutableSetOf<Any>() }
 
-    // Automatically refresh all live cameras every 60 seconds while the Cameras tab is active & resumed
+    val readyState = webcamsState as? TownWebcamsUiState.Ready
+    val allLoadedCameras = readyState?.cameras ?: emptyList()
+    val cameraRefreshEpoch = readyState?.fetchedAtMs ?: 0L
+    val latestAutoRefresh by rememberUpdatedState(onAutoRefreshWebcams)
+    val latestRefreshEpoch by rememberUpdatedState(cameraRefreshEpoch)
+    var relativeClockMs by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    // Automatically refresh all live cameras immediately if stale on resume, then every 60 seconds
     LaunchedEffect(isAppResumed, displayCityName, cameraSearchRadiusKm) {
         if (!isAppResumed) return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        relativeClockMs = now
+        if (latestRefreshEpoch > 0L && (now - latestRefreshEpoch) >= 55_000L) {
+            latestAutoRefresh()
+        }
         while (isActive) {
             delay(60_000L)
-            onAutoRefreshWebcams()
+            relativeClockMs = System.currentTimeMillis()
+            latestAutoRefresh()
+        }
+    }
+
+    LaunchedEffect(cameraRefreshEpoch) {
+        if (cameraRefreshEpoch > 0L) {
+            relativeClockMs = System.currentTimeMillis()
         }
     }
 
@@ -149,9 +168,6 @@ fun CamerasTabScreen(
         onDispose { latestOnScrollingChanged(false) }
     }
 
-    val readyState = webcamsState as? TownWebcamsUiState.Ready
-    val allLoadedCameras = readyState?.cameras ?: emptyList()
-    val cameraRefreshEpoch = readyState?.fetchedAtMs ?: 0L
     val selectedFullscreenWebcam = remember(selectedFullscreenWebcamId, allLoadedCameras) {
         selectedFullscreenWebcamId?.let { id -> allLoadedCameras.find { it.id == id } }
     }
@@ -461,10 +477,21 @@ fun CamerasTabScreen(
                                 }
                                 Text(
                                     text = when (webcamsState) {
-                                        is TownWebcamsUiState.Ready -> if (isGreek) {
-                                            "Ενημέρωση κάθε 1 λεπτό • ${webcamsState.radiusKm} km • Windy.com"
-                                        } else {
-                                            "Auto-updates every 1 min • ${webcamsState.radiusKm} km • Windy.com"
+                                        is TownWebcamsUiState.Ready -> {
+                                            val syncedAt = WebcamRepository.formatEpochToLocalTime(webcamsState.fetchedAtMs)
+                                            if (isGreek) {
+                                                if (syncedAt.isNotBlank()) {
+                                                    "Ανανέωση κάθε 1 λ. • Έλεγχος $syncedAt • ${webcamsState.radiusKm} km"
+                                                } else {
+                                                    "Ενημέρωση κάθε 1 λεπτό • ${webcamsState.radiusKm} km • Windy.com"
+                                                }
+                                            } else {
+                                                if (syncedAt.isNotBlank()) {
+                                                    "Auto-checks every 1m • Synced $syncedAt • ${webcamsState.radiusKm} km"
+                                                } else {
+                                                    "Auto-updates every 1 min • ${webcamsState.radiusKm} km • Windy.com"
+                                                }
+                                            }
                                         }
                                         is TownWebcamsUiState.Loading -> if (isGreek) {
                                             "Αναζήτηση όλων των διαθέσιμων καμερών..."
@@ -623,6 +650,7 @@ fun CamerasTabScreen(
                     FullWidthLiveCameraCard(
                         webcam = webcam,
                         refreshEpoch = cameraRefreshEpoch,
+                        relativeClockMs = relativeClockMs,
                         isGreek = isGreek,
                         onClick = { selectedFullscreenWebcamId = webcam.id },
                         modifier = Modifier
@@ -785,8 +813,10 @@ fun CamerasTabScreen(
     selectedFullscreenWebcam?.let { webcam ->
         TownWebcamFullscreenDialog(
             camera = webcam,
+            refreshEpoch = cameraRefreshEpoch,
             isGreek = isGreek,
             onRefreshRequested = onRefreshWebcams,
+            onSilentRefreshRequested = onAutoRefreshWebcams,
             onDismiss = { selectedFullscreenWebcamId = null }
         )
     }
@@ -902,31 +932,43 @@ private fun CommunityFilterChip(
 private fun FullWidthLiveCameraCard(
     webcam: TownWebcam,
     refreshEpoch: Long,
+    relativeClockMs: Long,
     isGreek: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var imageBitmap by remember(webcam.id) {
-        mutableStateOf<ImageBitmap?>(WebcamImageLoader.getCached(webcam.previewImageUrl))
+        mutableStateOf<ImageBitmap?>(
+            WebcamImageLoader.getCached(webcam.previewImageUrl, minFetchedAtMs = refreshEpoch)
+                ?: WebcamImageLoader.getCached(webcam.previewImageUrl)
+        )
     }
-    var lastLoadedEpoch by remember(webcam.id) { mutableStateOf(0L) }
+    var lastLoadedEpoch by remember(webcam.id) {
+        mutableStateOf(
+            if (WebcamImageLoader.getCached(webcam.previewImageUrl, minFetchedAtMs = refreshEpoch) != null) {
+                refreshEpoch
+            } else {
+                0L
+            }
+        )
+    }
     LaunchedEffect(webcam.previewImageUrl, refreshEpoch) {
-        val isSilentUpdate = imageBitmap != null && refreshEpoch != lastLoadedEpoch && lastLoadedEpoch != 0L
-        if (imageBitmap == null || isSilentUpdate) {
-            if (!isSilentUpdate) {
+        val needsFreshFetch = imageBitmap == null || lastLoadedEpoch != refreshEpoch
+        if (needsFreshFetch) {
+            val isSilentRefresh = imageBitmap != null
+            if (!isSilentRefresh) {
                 // Skip network/decode churn for cards scrolled past during a fast fling
                 delay(80L)
             }
             val fresh = WebcamImageLoader.loadSnapshot(
                 url = webcam.previewImageUrl,
-                forceRefresh = isSilentUpdate
+                forceRefresh = isSilentRefresh,
+                minFetchedAtMs = refreshEpoch
             )
             if (fresh != null) {
                 imageBitmap = fresh
+                lastLoadedEpoch = refreshEpoch
             }
-            lastLoadedEpoch = refreshEpoch
-        } else if (lastLoadedEpoch == 0L) {
-            lastLoadedEpoch = refreshEpoch
         }
     }
 
@@ -1080,13 +1122,19 @@ private fun FullWidthLiveCameraCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (webcam.lastUpdatedLabel.isNotBlank()) {
+                val freshnessLabel = WebcamRepository.formatCameraFreshnessLabel(
+                    lastUpdatedEpochMs = webcam.lastUpdatedEpochMs,
+                    fallbackLabel = webcam.lastUpdatedLabel,
+                    isGreek = isGreek,
+                    nowMs = relativeClockMs
+                )
+                if (freshnessLabel.isNotBlank()) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = webcam.lastUpdatedLabel,
+                        text = freshnessLabel,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = CyanGlow.copy(alpha = 0.85f)
+                        color = CyanGlow.copy(alpha = 0.88f)
                     )
                 }
             }
