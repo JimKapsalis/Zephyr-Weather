@@ -1473,6 +1473,23 @@ fun CircularObservatoryDashboardCard(
             sunsetLabel = sunset
         )
     }
+    val nextSunrise = bundle.daily.getOrNull(1)?.sunriseTime ?: sunrise
+    val liveLocalNowClock = remember(bundle.timezoneId, bundle.currentLocalTimeLabel, bundle.cityId) {
+        runCatching {
+            val tz = java.util.TimeZone.getTimeZone(bundle.timezoneId.ifBlank { "UTC" })
+            val fmt = java.text.SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = tz }
+            fmt.format(java.util.Date())
+        }.getOrDefault(liveClockLabel)
+    }
+    val solarCountdown = remember(liveLocalNowClock, sunrise, sunset, nextSunrise, isGreek) {
+        computeNextSolarCountdown(
+            nowClockLabel = liveLocalNowClock,
+            sunriseClock = sunrise,
+            sunsetClock = sunset,
+            nextSunriseClock = nextSunrise,
+            isGreek = isGreek
+        )
+    }
     val lunar = remember(sunrise, sunset, bundle.timezoneId, bundle.cityId) {
         com.example.util.LunarAstronomy.compute(
             sunriseLabel = sunrise,
@@ -1538,19 +1555,22 @@ fun CircularObservatoryDashboardCard(
                         }
                     }
 
+                    val pillTint = if (solarCountdown.isDaytime) AmberSol else CyanGlow
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = AmberSol.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, AmberSol.copy(alpha = 0.45f))
+                        color = pillTint.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, pillTint.copy(alpha = 0.48f))
                     ) {
                         Text(
-                            text = if (isGreek) "Δύση $sunset" else "Sunset $sunset",
+                            text = solarCountdown.shortBadgeLabel,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = AmberSol,
+                            color = pillTint,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .testTag("solar_countdown_badge")
                         )
                     }
                 }
@@ -1572,6 +1592,46 @@ fun CircularObservatoryDashboardCard(
                             moonProgress = lunar.moonProgressFraction,
                             isMoonAboveHorizon = lunar.isMoonAboveHorizon
                         )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Live Sunshine Remaining / Next Sunrise Countdown Banner
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (solarCountdown.isDaytime) AmberSol.copy(alpha = 0.12f) else CyanGlow.copy(alpha = 0.12f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (solarCountdown.isDaytime) AmberSol.copy(alpha = 0.34f) else CyanGlow.copy(alpha = 0.32f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("solar_countdown_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (solarCountdown.isDaytime) WeatherIcons.WbSunny else WeatherIcons.WbTwilight,
+                                    contentDescription = null,
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = solarCountdown.detailLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(8.dp))
 
@@ -2184,91 +2244,39 @@ fun CurrentWeatherHeroSection(
                     modifier = Modifier.testTag("hero_condition_description")
                 )
 
-                if (bundle != null) {
+                if (bundle != null && bundle.rainOutlook.hasRainInNext48h) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        val isMultiModel = bundle.activeModelCount >= 2
-                        val consensusTint = if (isMultiModel) EmeraldBreeze else CyanGlow
-                        val spreadLabel = if (isMultiModel && bundle.ensembleSpreadTempC > 0.0) {
-                            val spreadVal = if (units.useFahrenheit) {
-                                bundle.ensembleSpreadTempC * 1.8
-                            } else {
-                                bundle.ensembleSpreadTempC
-                            }
-                            " • ±${String.format(Locale.US, "%.1f", spreadVal)}°"
-                        } else {
-                            ""
-                        }
-                        val modelLabel = if (isMultiModel) {
-                            if (language == AppLanguage.GREEK) {
-                                "${bundle.activeModelCount} Μοντέλα (ECMWF+ICON)$spreadLabel"
-                            } else {
-                                "${bundle.activeModelCount}-Model Consensus$spreadLabel"
-                            }
-                        } else {
-                            selectedProvider.displayName.substringBefore(" (")
-                        }
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = consensusTint.copy(alpha = 0.14f),
-                            border = BorderStroke(0.8.dp, consensusTint.copy(alpha = 0.42f)),
-                            modifier = Modifier.testTag("hero_model_accuracy_badge")
+                            color = CyanZephyr.copy(alpha = 0.16f),
+                            border = BorderStroke(0.8.dp, CyanZephyr.copy(alpha = 0.45f)),
+                            modifier = Modifier.weight(1f, fill = false)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(consensusTint)
+                                Icon(
+                                    imageVector = WeatherIcons.WaterDrop,
+                                    contentDescription = null,
+                                    tint = CyanZephyr,
+                                    modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = modelLabel,
+                                    text = bundle.rainOutlook.nextRainOnsetLabel,
                                     style = MaterialTheme.typography.labelSmall,
+                                    color = CyanGlow,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White.copy(alpha = 0.94f),
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                            }
-                        }
-
-                        if (bundle.rainOutlook.hasRainInNext48h) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = CyanZephyr.copy(alpha = 0.16f),
-                                border = BorderStroke(0.8.dp, CyanZephyr.copy(alpha = 0.45f)),
-                                modifier = Modifier.weight(1f, fill = false)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = WeatherIcons.WaterDrop,
-                                        contentDescription = null,
-                                        tint = CyanZephyr,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = bundle.rainOutlook.nextRainOnsetLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = CyanGlow,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                             }
                         }
                     }
@@ -3213,6 +3221,70 @@ internal fun computeGoldenHourClock(sunsetClock: String): String {
     val sunsetMins = parseHourMinuteToMinutes(sunsetClock) ?: return sunsetClock
     val goldenMins = (sunsetMins - 45).coerceAtLeast(0)
     return String.format(Locale.US, "%02d:%02d", goldenMins / 60, goldenMins % 60)
+}
+
+internal data class SolarCountdownInfo(
+    val isDaytime: Boolean,
+    val minutesRemaining: Int,
+    val shortBadgeLabel: String,
+    val detailLabel: String
+)
+
+internal fun computeNextSolarCountdown(
+    nowClockLabel: String,
+    sunriseClock: String,
+    sunsetClock: String,
+    nextSunriseClock: String = sunriseClock,
+    isGreek: Boolean = false
+): SolarCountdownInfo {
+    val nowMin = parseHourMinuteToMinutes(nowClockLabel) ?: 720
+    val riseMin = parseHourMinuteToMinutes(sunriseClock) ?: 402
+    val setMin = parseHourMinuteToMinutes(sunsetClock) ?: 1085
+    val nextRiseMin = parseHourMinuteToMinutes(nextSunriseClock) ?: riseMin
+
+    val isDaytime = setMin > riseMin && nowMin in riseMin until setMin
+    val remainingMinutes = when {
+        isDaytime -> (setMin - nowMin).coerceAtLeast(0)
+        nowMin < riseMin -> (riseMin - nowMin).coerceAtLeast(0)
+        else -> ((1440 - nowMin) + nextRiseMin).coerceAtLeast(0)
+    }
+    val targetClock = when {
+        isDaytime -> sunsetClock
+        nowMin < riseMin -> sunriseClock
+        else -> nextSunriseClock
+    }
+    val hours = remainingMinutes / 60
+    val mins = remainingMinutes % 60
+    val durationText = when {
+        remainingMinutes <= 0 -> if (isGreek) "< 1λ" else "< 1m"
+        hours == 0 -> if (isGreek) "${mins}λ" else "${mins}m"
+        mins == 0 -> if (isGreek) "${hours}ώ" else "${hours}h"
+        else -> if (isGreek) "${hours}ώ ${mins}λ" else "${hours}h ${mins}m"
+    }
+    val shortBadge = if (isDaytime) {
+        if (isGreek) "Δύση σε $durationText" else "Sunset in $durationText"
+    } else {
+        if (isGreek) "Ανατολή σε $durationText" else "Sunrise in $durationText"
+    }
+    val detail = if (isDaytime) {
+        if (isGreek) {
+            "Ήλιος ακόμα $durationText • Δύση στις $targetClock"
+        } else {
+            "Sunshine left: $durationText • Sunset at $targetClock"
+        }
+    } else {
+        if (isGreek) {
+            "Ο ήλιος ανατέλλει σε $durationText • Στις $targetClock"
+        } else {
+            "Sun rises in $durationText • At $targetClock"
+        }
+    }
+    return SolarCountdownInfo(
+        isDaytime = isDaytime,
+        minutesRemaining = remainingMinutes,
+        shortBadgeLabel = shortBadge,
+        detailLabel = detail
+    )
 }
 
 private fun dewPointComfortLabel(dewPointC: Double, language: AppLanguage): String =

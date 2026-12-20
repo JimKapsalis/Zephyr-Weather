@@ -105,13 +105,13 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.5.7 (Build 29)",
+    appVersionLabel: String = "v1.5.8 (Build 30)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.5.7",
+    latestReleaseTag: String = "v1.5.8",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
-    totalApkDownloads: Int = 4991,
+    totalApkDownloads: Int = 0,
     backgroundUpdateCheckEnabled: Boolean = true,
     lastBackgroundUpdateCheckEpochMs: Long = 0L,
     onToggleBackgroundUpdateCheck: (Boolean) -> Unit = {},
@@ -891,9 +891,9 @@ fun SettingsTabScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = if (isGreek) {
-                                        "Μοιραστείτε ιδέες ή αναφορές απευθείας από την εφαρμογή"
+                                        "Αποστολή απευθείας στο ${com.example.ui.WeatherViewModel.FEEDBACK_RECIPIENT_EMAIL}"
                                     } else {
-                                        "Share feature ideas or reports directly from the app"
+                                        "Sent directly to ${com.example.ui.WeatherViewModel.FEEDBACK_RECIPIENT_EMAIL}"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = CyanGlow
@@ -1016,9 +1016,9 @@ fun SettingsTabScreen(
                                     )
                                     Text(
                                         text = if (isGreek) {
-                                            "Τα σχόλιά σας καταχωρήθηκαν επιτυχώς!"
+                                            "Έτοιμο για αποστολή στο ${com.example.ui.WeatherViewModel.FEEDBACK_RECIPIENT_EMAIL}"
                                         } else {
-                                            "Your feedback has been submitted!"
+                                            "Ready to send to ${com.example.ui.WeatherViewModel.FEEDBACK_RECIPIENT_EMAIL}"
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White
@@ -1056,7 +1056,7 @@ fun SettingsTabScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (isGreek) "Υποβολή Σχολίων" else "Submit Feedback",
+                                    text = if (isGreek) "Αποστολή μέσω Email" else "Send Feedback via Email",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
@@ -1068,20 +1068,20 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.5.7 Build 29)
+        // Section 8: GitHub Releases App Updater (v1.5.8 Build 30)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## ✨ Zephyr Weather v1.5.7 (Build 29) — Απόδοση, Ακρίβεια & Διάφανη Πλοήγηση\n" +
-                        "• Διάφανη Liquid Glass Μπάρα Πλοήγησης: Χωρίς μαύρο φόντο, με ελαστική κίνηση επιλογής και ξεχωριστές μικρο-κινήσεις σε κάθε καρτέλα.\n" +
-                        "• 4-Agency Super-Ensemble + Ζωντανοί Σταθμοί METAR & Πραγματικό Ραντάρ EUMETSAT/RainViewer.\n" +
-                        "• Ελάχιστη RAM, Μπαταρία & Αποθηκευτικός Χώρος (GZIP cache ~85% μικρότερη, άμεση αποδέσμευση στο παρασκήνιο) + σίγουρη ανανέωση καμερών κάθε 60 δευτερόλεπτα."
+                    "## ✨ Zephyr Weather v1.5.8 (Build 30) — Νέα Μπάρα Πλοήγησης & Διορθώσεις\n" +
+                        "• Ευκρινής Μπάρα Πλοήγησης & Σύρσιμο Μεταξύ Ενοτήτων: Υψηλότερη αντίθεση για τέλεια αναγνωσιμότητα παντού, σταθερά εικονίδια χωρίς ανατροπές/περιστροφές και ομαλό σύρσιμο (drag-to-scrub) με απτική ανάδραση.\n" +
+                        "• Διόρθωση Αναπαραγωγής Ραντάρ 12 Ωρών: Το κουμπί Play προχωράει πλέον ομαλά σε όλες τις 12 ώρες (Νέφωση, Άνεμος, Θερμοκρασία, Βροχή).\n" +
+                        "• Καθαρότερη Ανανέωση Καμερών & Ρυθμίσεων: Κατάργηση διπλών κλήσεων API σε πλήρη οθόνη, ακριβής μέτρηση λήψεων GitHub και ενημέρωση αποστολής σχολίων απευθείας στο email."
                 } else {
-                    "## ✨ Zephyr Weather v1.5.7 (Build 29) — Ultra-Low Footprint, Real Radar & Transparent Dock\n" +
-                        "• Crystal-Clear Transparent Liquid Glass Dock: Zero black backdrop with spring-gliding capsule and custom per-tab micro-animations.\n" +
-                        "• 4-Agency Ensemble + Live Airport METAR Calibration & 100% Real EUMETSAT Satellite / Wind / Thermal / RainViewer Radar.\n" +
-                        "• Minimal Background RAM, Battery & Storage (GZIP disk cache ~85% smaller, instant background cache & socket eviction) + guaranteed 60-second live camera refresh."
+                    "## ✨ Zephyr Weather v1.5.8 (Build 30) — Draggable Dock & Bug Fixes\n" +
+                        "• High-Visibility Draggable Navigation Bar: Richer frosted glass contrast with shadowed labels, rock-solid upright icons (zero flipping or spinning), and smooth 1:1 drag-to-scrub between tabs with haptic detents.\n" +
+                        "• Fixed 12-Hour Radar Playback Loop: Pressing Play on Clouds, Wind, Temperature, or Forecast Rain now advances smoothly through all 12 hours instead of stalling.\n" +
+                        "• Cleaner Camera & Updater Reliability: Eliminated duplicate 60s API refreshes in fullscreen cameras, removed stale download defaults, and routed in-app feedback directly to email."
                 }
             }
 
@@ -1219,7 +1219,7 @@ fun SettingsTabScreen(
                                     }
                                     Text(
                                         text = if (backgroundUpdateCheckEnabled) {
-                                            val base = if (isGreek) "Έλεγχος κάθε 6 ώρες • Ειδοποίηση για νέο APK" else "Checks every 6h • Notifies on new APK"
+                                            val base = if (isGreek) "Έλεγχος κάθε 6–12 ώρες • Ειδοποίηση για νέο APK" else "Checks every 6–12h • Notifies on new APK"
                                             if (lastCheckText != null) "$base • $lastCheckText" else base
                                         } else {
                                             if (isGreek) "Σε παύση • Χειροκίνητος έλεγχος μόνο" else "Paused • Manual update checks only"

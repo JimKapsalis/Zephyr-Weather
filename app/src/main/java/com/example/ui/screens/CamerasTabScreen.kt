@@ -821,7 +821,7 @@ fun CamerasTabScreen(
             refreshEpoch = effectiveRefreshEpoch,
             isGreek = isGreek,
             onRefreshRequested = onRefreshWebcams,
-            onSilentRefreshRequested = onAutoRefreshWebcams,
+            onSilentRefreshRequested = {},
             onDismiss = { selectedFullscreenWebcamId = null }
         )
     }

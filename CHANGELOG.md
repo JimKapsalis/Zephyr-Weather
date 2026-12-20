@@ -4,7 +4,25 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.5.7] — Build 29 (Latest Official Release)
+## [v1.5.8] — Build 30 (Latest Official Release)
+
+### 📦 Release Assets
+- **Package ID**: `com.jimkapsalis.zephyrweather`
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.8.apk)
+
+### 🪟 High-Visibility Draggable Navigation Bar
+- **Easy to See Over Any Backdrop**: Upgraded the floating frosted Liquid Glass dock with richer translucent sapphire contrast, bright caustic rim, vivid bottom indicator bar, larger crisp icons (`24.dp`), and shadowed labels (`11.sp`).
+- **Rock-Solid Upright Icons (Zero Flipping)**: Removed all icon rotations (360° spin, ±15° rock, 90° twist) and pill squash/stretch warping so icons stay crisp and upright on every switch.
+- **Smooth 1:1 Drag-to-Scrub**: Touch and drag horizontally across the dock to glide smoothly between Forecast, Radar, Cameras, Cities, and Settings with haptic detents on every section boundary.
+
+### 🐛 Bug Fixes & Reliability
+- **Fixed 12-Hour Radar Playback Loop**: Captured the latest timeline index via `rememberUpdatedState` in `RadarTabScreen` so Play advances cleanly through all 12 hours instead of stalling between frames 0 and 1.
+- **Eliminated Duplicate Fullscreen Camera Refreshes**: Prevented double 60-second Windy API requests when viewing a camera in fullscreen inside the Cameras tab.
+- **Cleaner Updater & Feedback**: Removed the stale hardcoded `4991` APK download default in Settings, aligned update cadence text to `6–12h`, resolved the compiler warning in `WeatherViewModel.kt`, and verified direct email feedback routing.
+
+---
+
+## [v1.5.7] — Build 29
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`

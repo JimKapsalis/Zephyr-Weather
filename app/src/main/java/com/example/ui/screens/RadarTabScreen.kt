@@ -164,15 +164,18 @@ fun RadarTabScreen(
         isLoopPlaying = false
     }
 
+    val latestTimelineIdx by rememberUpdatedState(safeTimelineIdx)
+    val latestLiveFrameIdx by rememberUpdatedState(liveFrameIdx)
+
     // Animated playback loop for either Live Doppler frames or 12-Hour Forecast frames
     LaunchedEffect(isLoopPlaying, isUsingRealLiveFrames, liveFrames.size, forecastHours.size) {
         if (!isLoopPlaying) return@LaunchedEffect
         while (isLoopPlaying) {
             delay(950L)
             if (isUsingRealLiveFrames && liveFrames.isNotEmpty()) {
-                liveFrameIdx = (liveFrameIdx + 1) % liveFrames.size
+                liveFrameIdx = (latestLiveFrameIdx + 1) % liveFrames.size
             } else if (forecastHours.isNotEmpty()) {
-                onSelectTimelineIndex((safeTimelineIdx + 1) % forecastHours.size)
+                onSelectTimelineIndex((latestTimelineIdx + 1) % forecastHours.size)
             }
         }
     }

@@ -635,14 +635,25 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `verify location setup screen state and privacy-safe feedback submission`() {
+    fun `verify location setup screen state and direct feedback email routing`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = WeatherDatabase.getInstance(context)
         val repo = WeatherRepository(db.cityDao())
         val prefs = WeatherPreferences(context)
         val viewModel = com.example.ui.WeatherViewModel(repo, prefs, context.applicationContext)
 
-        assertEquals("", com.example.ui.WeatherViewModel.FEEDBACK_RECIPIENT_EMAIL)
+        assertEquals("kapsalesdemetres11@gmail.com", com.example.ui.WeatherViewModel.FEEDBACK_RECIPIENT_EMAIL)
+
+        val intent = com.example.ui.WeatherViewModel.buildFeedbackEmailIntent(
+            category = "Feature Request",
+            rating = 5,
+            message = "Great weather app and background alerts!",
+            cityName = "Athens"
+        )
+        assertEquals(android.content.Intent.ACTION_SENDTO, intent.action)
+        assertTrue(intent.dataString?.startsWith("mailto:kapsalesdemetres11@gmail.com") == true)
+        assertTrue(intent.getStringExtra(android.content.Intent.EXTRA_SUBJECT)?.contains("Feature Request") == true)
+        assertTrue(intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.contains("Great weather app") == true)
 
         viewModel.openLocationSetup()
         assertTrue(viewModel.uiState.value.isLocationSetupOpen)
@@ -656,8 +667,7 @@ class ExampleRobolectricTest {
             rating = 5,
             message = "Great weather app and background alerts!"
         )
-        assertTrue(viewModel.uiState.value.statusBanner?.isNotBlank() == true)
-        assertFalse(viewModel.uiState.value.statusBanner?.contains("@") == true)
+        assertTrue(viewModel.uiState.value.statusBanner?.contains("kapsalesdemetres11@gmail.com") == true)
     }
 
     @Test
@@ -717,32 +727,62 @@ class ExampleRobolectricTest {
     @Test
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
-        assertEquals("1.5.7", BuildConfig.VERSION_NAME)
-        assertEquals(29, BuildConfig.VERSION_CODE)
-        assertEquals("v1.5.7", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(29, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.5.7.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.5.7", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.7.apk"))
+        assertEquals("1.5.8", BuildConfig.VERSION_NAME)
+        assertEquals(30, BuildConfig.VERSION_CODE)
+        assertEquals("v1.5.8", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(30, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.5.8.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.5.8", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.8.apk"))
         assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.7"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.7", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.7"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.7"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.8"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.8", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.8.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.8"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.8"))
+
+        // Verify drag-to-scrub bottom navigation bar coordinate mapping & clamping
+        assertEquals(0, com.example.ui.components.resolveNavTabIndex(-40f, 500f, 5))
+        assertEquals(0, com.example.ui.components.resolveNavTabIndex(50f, 500f, 5))
+        assertEquals(2, com.example.ui.components.resolveNavTabIndex(250f, 500f, 5))
+        assertEquals(4, com.example.ui.components.resolveNavTabIndex(450f, 500f, 5))
+        assertEquals(4, com.example.ui.components.resolveNavTabIndex(900f, 500f, 5))
+        assertEquals(0f, com.example.ui.components.resolveNavDragFraction(0f, 500f, 5), 0.001f)
+        assertEquals(0f, com.example.ui.components.resolveNavDragFraction(50f, 500f, 5), 0.001f)
+        assertEquals(2f, com.example.ui.components.resolveNavDragFraction(250f, 500f, 5), 0.001f)
+        assertEquals(4f, com.example.ui.components.resolveNavDragFraction(450f, 500f, 5), 0.001f)
+        assertEquals(4f, com.example.ui.components.resolveNavDragFraction(700f, 500f, 5), 0.001f)
+
+        // Verify live sunshine remaining / sunrise countdown formatting
+        val daySolar = com.example.ui.screens.computeNextSolarCountdown("15:30", "07:00", "18:00", "07:01", isGreek = false)
+        assertTrue(daySolar.isDaytime)
+        assertEquals(150, daySolar.minutesRemaining)
+        assertEquals("Sunset in 2h 30m", daySolar.shortBadgeLabel)
+        assertEquals("Sunshine left: 2h 30m • Sunset at 18:00", daySolar.detailLabel)
+
+        val nightSolar = com.example.ui.screens.computeNextSolarCountdown("22:00", "07:00", "18:00", "07:01", isGreek = true)
+        assertFalse(nightSolar.isDaytime)
+        assertEquals(541, nightSolar.minutesRemaining)
+        assertEquals("Ανατολή σε 9ώ 1λ", nightSolar.shortBadgeLabel)
+
+        val preDawnSolar = com.example.ui.screens.computeNextSolarCountdown("05:15", "07:00", "18:00", "07:01", isGreek = false)
+        assertFalse(preDawnSolar.isDaytime)
+        assertEquals(105, preDawnSolar.minutesRemaining)
+        assertEquals("Sunrise in 1h 45m", preDawnSolar.shortBadgeLabel)
 
         // Verify reworked radar layer titles and dark radar map style
         assertEquals("Precipitation", com.example.model.RadarLayerMode.RAIN.localizedTitle(com.example.model.AppLanguage.ENGLISH))

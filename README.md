@@ -6,7 +6,7 @@
 
 ### Crystal-Clear Liquid Glass • Multi-Model Forecast Precision • Live Worldwide Cameras & Doppler Radar
 
-[![Download APK](https://img.shields.io/badge/⬇_Download_Latest_APK-v1.5.7_(Build_29)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.7.apk)
+[![Download APK](https://img.shields.io/badge/⬇_Download_Latest_APK-v1.5.8_(Build_30)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.8.apk)
 [![Total Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=github&label=Total%20APK%20Downloads&color=0EA5E9)](https://github.com/JimKapsalis/Zephyr-Weather/releases)
 [![Latest Release](https://img.shields.io/github/v/release/JimKapsalis/Zephyr-Weather?style=for-the-badge&logo=tag&label=Release&color=38BDF8)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 [![CI Build](https://img.shields.io/github/actions/workflow/status/JimKapsalis/Zephyr-Weather/build-apk.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20Build)](https://github.com/JimKapsalis/Zephyr-Weather/actions/workflows/build-apk.yml)
@@ -46,9 +46,9 @@
 
 | Asset | Package ID | Version | Build | Direct Link |
 | :--- | :--- | :---: | :---: | :---: |
-| **`ZephyrWeather.1.5.7.apk`** | `com.jimkapsalis.zephyrweather` | **`v1.5.7`** | `Build 29` (`versionCode 29`) | [**⬇ Download APK**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.7.apk) |
+| **`ZephyrWeather.1.5.8.apk`** | `com.jimkapsalis.zephyrweather` | **`v1.5.8`** | `Build 30` (`versionCode 30`) | [**⬇ Download APK**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.8.apk) |
 
-- **All Releases & History**: [`GitHub Releases`](https://github.com/JimKapsalis/Zephyr-Weather/releases) • [`v1.5.7 Release Notes`](./releases/RELEASE_NOTES_v1.5.7.md) • [`CHANGELOG.md`](./CHANGELOG.md)
+- **All Releases & History**: [`GitHub Releases`](https://github.com/JimKapsalis/Zephyr-Weather/releases) • [`v1.5.8 Release Notes`](./releases/RELEASE_NOTES_v1.5.8.md) • [`CHANGELOG.md`](./CHANGELOG.md)
 - **Built-In GitHub Auto-Updater**: Checks GitHub Releases via Doze-batched background sync, displays exact live GitHub APK download stats, and installs updates with one tap in **Settings → GitHub Releases App Updater**.
 
 ---
@@ -60,7 +60,7 @@
     <td width="50%" valign="top">
       <h3>🪟 Transparent Liquid Glass & Zero-Lag Motion</h3>
       <ul>
-        <li><b>Crystal-Clear Floating Dock</b> — Zero-black transparent Liquid Glass navigation bar with a spring-gliding liquid pill, traveling top caustic glint, haptic ticks, and distinct per-tab micro-animations.</li>
+        <li><b>High-Visibility Draggable Dock</b> — Clear frosted Liquid Glass navigation bar with shadowed labels, rock-solid upright icons (no flipping/spinning), and smooth 1:1 drag-to-scrub between sections with haptic detents.</li>
         <li><b>Airy 10-Day Forecast & Animated Icons</b> — Pulsing live <i>Today</i> badge, GPU-accelerated thermal gradient bars, bouncy spring-expanded hourly windows, and shared-clock animated vector weather icons.</li>
         <li><b>Minimal RAM, Battery & Storage</b> — Instant background bitmap/socket eviction, Doze-coalesced battery-safe sync, GZIP-compressed disk cache (~85% smaller), and R8 full-mode shrinking.</li>
       </ul>
@@ -192,7 +192,7 @@ cd Zephyr-Weather
 # 2. Run the full JUnit & Robolectric test suite
 ./gradlew :app:testDebugUnitTest
 
-# 3. Build the R8-minified Release APK (outputs ZephyrWeather.1.5.7.apk)
+# 3. Build the R8-minified Release APK (outputs ZephyrWeather.1.5.8.apk)
 ./gradlew :app:assembleRelease
 ```
 

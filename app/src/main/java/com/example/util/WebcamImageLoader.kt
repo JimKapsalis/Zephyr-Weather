@@ -67,7 +67,7 @@ object WebcamImageLoader {
         runCatching {
             val requestBuilder = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.7")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.8")
             if (forceRefresh) {
                 requestBuilder
                     .cacheControl(CacheControl.FORCE_NETWORK)

@@ -671,7 +671,7 @@ internal fun TownWebcamFullscreenDialog(
 
     LaunchedEffect(camera.id, showDaylight, isResumed) {
         if (!isResumed) return@LaunchedEffect
-        while (true) {
+        while (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive != false) {
             kotlinx.coroutines.delay(60_000L)
             relativeClockMs = System.currentTimeMillis()
             latestSilentRefresh()

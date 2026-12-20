@@ -431,7 +431,7 @@ class WeatherBackgroundJobService : JobService() {
 }
 
 /**
- * Dedicated Doze-friendly [JobService] that checks GitHub Releases every 6 hours in the background
+ * Dedicated Doze-friendly [JobService] that checks GitHub Releases every 12 hours (or piggybacks every 6h) in the background
  * for new Zephyr Weather APK versions and dispatches a one-tap update notification when found.
  */
 class AppUpdateBackgroundJobService : JobService() {

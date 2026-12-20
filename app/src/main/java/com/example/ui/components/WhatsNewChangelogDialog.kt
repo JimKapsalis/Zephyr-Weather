@@ -76,36 +76,36 @@ fun WhatsNewChangelogDialog(
     val defaultHighlights = remember {
         listOf(
             ChangelogHighlight(
-                icon = WeatherIcons.NavRadarActive,
-                accent = CyanZephyr,
-                titleEn = "100% Real Live Satellite, Wind & Thermal Radar",
-                titleEl = "Πραγματικό Ραντάρ Δορυφόρου, Ανέμων & Θερμοκρασίας",
-                bodyEn = "Live EUMETSAT IR satellite clouds, curved regional wind streamlines, real spatial thermal maps with probes, and RainViewer Doppler radar—all aligned to the map.",
-                bodyEl = "Ζωντανά δορυφορικά σύννεφα EUMETSAT IR, πραγματικές καμπύλες ροής ανέμου, θερμικοί χάρτες με τοπικές μετρήσεις και ζωντανό Doppler RainViewer."
-            ),
-            ChangelogHighlight(
-                icon = WeatherIcons.AutoAwesome,
-                accent = EmeraldBreeze,
-                titleEn = "4-Agency Ensemble + Live METAR Station Calibration",
-                titleEl = "Συνδυασμός 4 Μοντέλων + Ζωντανοί Σταθμοί METAR",
-                bodyEn = "Fuses HR-LAM, ECMWF, DWD ICON, and regional super-models (AROME / HRRR / JMA) calibrated against nearby airport METAR thermometers, barometers, and rain sensors.",
-                bodyEl = "Συνδυάζει HR-LAM, ECMWF, DWD ICON και τοπικά υπερ-μοντέλα (AROME / HRRR / JMA) με βαθμονόμηση από ζωντανούς μετεωρολογικούς σταθμούς αεροδρομίων METAR."
-            ),
-            ChangelogHighlight(
                 icon = WeatherIcons.WbSunny,
                 accent = AmberSol,
-                titleEn = "Transparent Liquid Glass Dock & Tab Micro-Animations",
-                titleEl = "Διάφανη Μπάρα Πλοήγησης & Μικρο-Κινήσεις",
-                bodyEn = "Zero-black crystal-clear floating navigation bar with a spring-gliding liquid glass pill, traveling caustic highlight, haptic clicks, and unique icon animations on every tab.",
-                bodyEl = "Διάφανη αιωρούμενη μπάρα Liquid Glass χωρίς μαύρο φόντο, με ελαστική κίνηση επιλογής, φωτεινή αντανάκλαση και ξεχωριστές κινήσεις σε κάθε καρτέλα."
+                titleEn = "High-Visibility Draggable Navigation Bar",
+                titleEl = "Ευκρινής Μπάρα Πλοήγησης με Σύρσιμο",
+                bodyEn = "Clearer frosted Liquid Glass contrast with shadowed labels, rock-solid upright icons that never flip or spin, and smooth 1:1 horizontal dragging between sections with haptic clicks.",
+                bodyEl = "Καθαρότερη frosted Liquid Glass αντίθεση με σκιές γραμμάτων, σταθερά εικονίδια χωρίς περιστροφές και ομαλό σύρσιμο (drag) μεταξύ ενοτήτων με απτική ανάδραση."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.NavRadarActive,
+                accent = CyanZephyr,
+                titleEn = "Fixed 12-Hour Live Radar Playback",
+                titleEl = "Διόρθωση Αναπαραγωγής Ραντάρ 12 Ωρών",
+                bodyEn = "Pressing Play on Clouds, Wind Flow, Thermal, or Forecast Rain now advances smoothly through all 12 hours instead of getting stuck between the first two frames.",
+                bodyEl = "Το κουμπί Play σε Νέφωση, Ανέμους, Θερμοκρασία και Βροχή προχωράει πλέον ομαλά σε όλες τις 12 ώρες χωρίς κολλήματα."
             ),
             ChangelogHighlight(
                 icon = WeatherIcons.Videocam,
                 accent = CyanGlow,
-                titleEn = "Ultra-Low Background RAM, Battery, Storage & 1-Min Cameras",
-                titleEl = "Ελάχιστη RAM, Μπαταρία, Αποθηκευτικός Χώρος & Κάμερες 1 Λεπτού",
-                bodyEn = "Immediate background bitmap/socket eviction, Doze-batched sync, GZIP-compressed disk cache (~85% smaller storage), zero-lag animations, and guaranteed 60-second live camera updates.",
-                bodyEl = "Άμεση αποδέσμευση RAM και sockets στο παρασκήνιο, συμπιεσμένη GZIP cache (~85% μικρότερος χώρος), μηδενικό lag και σίγουρη ανανέωση καμερών κάθε 60 δευτερόλεπτα."
+                titleEn = "Smarter 1-Min Cameras & Direct Feedback Email",
+                titleEl = "Έξυπνες Κάμερες 1 Λεπτού & Άμεσο Email Σχολίων",
+                bodyEn = "Eliminated duplicate 60-second camera API calls in fullscreen mode and wired in-app feedback directly to email with diagnostics and clipboard fallback.",
+                bodyEl = "Κατάργηση διπλών κλήσεων API σε πλήρη οθόνη και άμεση αποστολή σχολίων μέσω email με αυτόματη αντιγραφή σε περίπτωση απουσίας εφαρμογής email."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.AutoAwesome,
+                accent = EmeraldBreeze,
+                titleEn = "4-Agency Ensemble, Live METAR & Accurate Updates",
+                titleEl = "4 Μοντέλα, Ζωντανοί Σταθμοί METAR & Ακριβείς Ενημερώσεις",
+                bodyEn = "Keeps ultra-low RAM, battery, and GZIP storage footprint alongside accurate live GitHub download totals and cleaner Doze update timing.",
+                bodyEl = "Διατηρεί την ελάχιστη RAM, μπαταρία και GZIP αποθήκευση μαζί με ακριβείς ζωντανές λήψεις από το GitHub."
             )
         )
     }
@@ -114,7 +114,7 @@ fun WhatsNewChangelogDialog(
         parseMarkdownReleaseHighlights(remoteReleaseNotes)
     }
     val highlights = remember(parsedRemoteHighlights, defaultHighlights, isUpcomingUpdatePreview) {
-        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.7"))) {
+        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.8"))) {
             parsedRemoteHighlights
         } else {
             defaultHighlights

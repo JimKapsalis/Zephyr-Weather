@@ -2,6 +2,8 @@ package com.example.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -1513,16 +1515,82 @@ class WeatherViewModel(
     }
 
     fun sendFeedbackEmail(
-        @Suppress("UNUSED_PARAMETER") context: Context,
+        context: Context,
         category: String,
         rating: Int,
-        @Suppress("UNUSED_PARAMETER") message: String
+        message: String
     ) {
-        val lang = _uiState.value.language
-        val banner = if (lang == AppLanguage.GREEK) {
-            "Τα σχόλιά σας ($category • $rating/5 ★) καταχωρήθηκαν επιτυχώς! Ευχαριστούμε!"
+        val state = _uiState.value
+        val lang = state.language
+        val trimmedMessage = message.trim()
+        val emailIntent = buildFeedbackEmailIntent(
+            recipient = FEEDBACK_RECIPIENT_EMAIL,
+            category = category,
+            rating = rating,
+            message = trimmedMessage,
+            appVersion = CURRENT_APP_VERSION_LABEL,
+            cityName = state.primaryBundle?.cityName,
+            providerName = state.selectedProvider.name
+        )
+
+        val chooserTitle = if (lang == AppLanguage.GREEK) {
+            "Αποστολή σχολίων μέσω Email"
         } else {
-            "Your feedback ($category • $rating/5 ★) has been submitted! Thank you!"
+            "Send Feedback via Email"
+        }
+
+        val launched = runCatching {
+            val pm = context.packageManager
+            val canResolveMailto = emailIntent.resolveActivity(pm) != null
+            val targetIntent = if (canResolveMailto) {
+                Intent.createChooser(emailIntent, chooserTitle).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            } else {
+                val fallbackSend = Intent(Intent.ACTION_SEND).apply {
+                    type = "message/rfc822"
+                    putExtra(Intent.EXTRA_EMAIL, arrayOf(FEEDBACK_RECIPIENT_EMAIL))
+                    putExtra(Intent.EXTRA_SUBJECT, emailIntent.getStringExtra(Intent.EXTRA_SUBJECT))
+                    putExtra(Intent.EXTRA_TEXT, emailIntent.getStringExtra(Intent.EXTRA_TEXT))
+                }
+                if (fallbackSend.resolveActivity(pm) != null) {
+                    Intent.createChooser(fallbackSend, chooserTitle).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                } else {
+                    null
+                }
+            }
+            if (targetIntent != null) {
+                context.startActivity(targetIntent)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+
+        val banner = if (launched) {
+            if (lang == AppLanguage.GREEK) {
+                "Άνοιγμα email προς $FEEDBACK_RECIPIENT_EMAIL ($category • $rating/5 ★)"
+            } else {
+                "Opening email to $FEEDBACK_RECIPIENT_EMAIL ($category • $rating/5 ★)"
+            }
+        } else {
+            runCatching {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                val clipText = buildString {
+                    appendLine("To: $FEEDBACK_RECIPIENT_EMAIL")
+                    appendLine("Subject: ${emailIntent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty()}")
+                    appendLine()
+                    append(emailIntent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
+                }
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Zephyr Feedback", clipText))
+            }
+            if (lang == AppLanguage.GREEK) {
+                "Δεν βρέθηκε εφαρμογή email. Αντιγράφηκε για αποστολή στο $FEEDBACK_RECIPIENT_EMAIL"
+            } else {
+                "No email app found. Copied feedback to send to $FEEDBACK_RECIPIENT_EMAIL"
+            }
         }
         _uiState.update { it.copy(statusBanner = banner) }
     }
@@ -1812,7 +1880,7 @@ class WeatherViewModel(
             val isRemoteSameOrNewer = fetchedRemoteTag != null && (
                 hasNewerRelease || fetchedRemoteTag.equals(CURRENT_APP_VERSION_TAG, ignoreCase = true)
             )
-            val resolvedTag = if (isRemoteSameOrNewer && fetchedRemoteTag != null) fetchedRemoteTag else CURRENT_APP_VERSION_TAG
+            val resolvedTag = if (isRemoteSameOrNewer) fetchedRemoteTag else CURRENT_APP_VERSION_TAG
             val doneStatus = if (hasNewerRelease) {
                 if (currentLang == AppLanguage.GREEK) {
                     "🚀 Νέα έκδοση διαθέσιμη στο GitHub Releases: $resolvedTag ($resolvedTotalDownloads λήψεις)! Πατήστε «Λήψη Τελευταίου APK»."
@@ -2902,7 +2970,49 @@ class WeatherViewModel(
     }
 
     companion object {
-        const val FEEDBACK_RECIPIENT_EMAIL = ""
+        const val FEEDBACK_RECIPIENT_EMAIL = "kapsalesdemetres11@gmail.com"
+
+        fun buildFeedbackEmailIntent(
+            recipient: String = FEEDBACK_RECIPIENT_EMAIL,
+            category: String,
+            rating: Int,
+            message: String,
+            appVersion: String = CURRENT_APP_VERSION_LABEL,
+            cityName: String? = null,
+            providerName: String? = null
+        ): Intent {
+            val clampedRating = rating.coerceIn(1, 5)
+            val subject = "[Zephyr Weather $appVersion] $category ($clampedRating/5 ★)"
+            val body = buildString {
+                appendLine("Category: $category")
+                appendLine("Rating: $clampedRating / 5 ★")
+                appendLine()
+                appendLine(
+                    message.ifBlank { "(No additional comment provided)" }
+                )
+                appendLine()
+                appendLine("---")
+                appendLine("App: Zephyr Weather $appVersion")
+                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
+                if (!cityName.isNullOrBlank()) {
+                    appendLine("Active City: $cityName")
+                }
+                if (!providerName.isNullOrBlank()) {
+                    appendLine("Forecast Engine: $providerName")
+                }
+            }
+            val mailtoUri = Uri.parse(
+                "mailto:$recipient" +
+                    "?subject=${Uri.encode(subject)}" +
+                    "&body=${Uri.encode(body)}"
+            )
+            return Intent(Intent.ACTION_SENDTO, mailtoUri).apply {
+                putExtra(Intent.EXTRA_EMAIL, arrayOf(recipient))
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_TEXT, body)
+            }
+        }
+
         val CURRENT_APP_VERSION_TAG: String
             get() = "v${com.example.BuildConfig.VERSION_NAME}"
         val CURRENT_APP_BUILD_NUMBER: Int
