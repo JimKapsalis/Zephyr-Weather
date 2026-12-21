@@ -23,5 +23,5 @@
 - **Guaranteed 60-Second Live Camera Updates**: Explicit 1-minute refresh tick paired with Windy v3 token renewal, `CacheControl.FORCE_NETWORK`, and instant cache eviction across cards and fullscreen HD viewer.
 
 ## 📦 Download & Install
-- **Direct APK**: [`ZephyrWeather.1.5.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.7.apk) (R8-minified, ARM64 + ARMv7).
-- **SHA-256 Checksum**: Verified automatically via [`ZephyrWeather.1.5.7.apk.sha256`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.7.apk.sha256).
+- **Direct APK**: [`ZephyrWeather.1.5.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.7) (R8-minified, ARM64 + ARMv7).
+- **SHA-256 Checksum**: Verified automatically via [`ZephyrWeather.1.5.7.apk.sha256`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.7).

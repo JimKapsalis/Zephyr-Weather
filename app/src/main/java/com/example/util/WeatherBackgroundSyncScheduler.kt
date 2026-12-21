@@ -337,12 +337,48 @@ object WeatherBackgroundSyncScheduler {
                     return@runCatching true
                 }
 
-                val bundle = repo.fetchWeatherForCity(
+                var bundle = repo.fetchWeatherForCity(
                     city = targetCity,
                     provider = provider,
                     forceRefresh = true,
                     lightweightBackgroundMode = true
                 )
+                // Lightweight optional sky verification from closest daytime webcam when key is configured
+                if (bundle.current.isDay && !prefs.loadBatterySaverSync()) {
+                    val webcamRepo = com.example.data.WebcamRepository()
+                    if (webcamRepo.isApiKeyConfigured()) {
+                        val camState = withTimeoutOrNull(2_500L) {
+                            runCatching {
+                                webcamRepo.fetchNearbyWebcams(
+                                    cityName = targetCity.name,
+                                    latitude = targetCity.latitude,
+                                    longitude = targetCity.longitude,
+                                    languageCode = language.code,
+                                    requestedRadiusKm = com.example.data.WebcamRepository.TOWN_RADIUS_KM,
+                                    forceRefresh = false
+                                )
+                            }.getOrNull()
+                        }
+                        if (camState is com.example.data.TownWebcamsUiState.Ready) {
+                            val verification = WebcamWeatherVerifier.verifyFromWebcams(
+                                cityId = bundle.cityId,
+                                cameras = camState.cameras,
+                                currentWmoCode = bundle.current.weatherCode,
+                                isDay = bundle.current.isDay,
+                                maxCameras = 1,
+                                timeoutMs = 2_000L
+                            )
+                            if (verification != null) {
+                                bundle = WebcamWeatherVerifier.applyVerificationToBundle(
+                                    bundle = bundle,
+                                    verification = verification,
+                                    isGreek = language == com.example.model.AppLanguage.GREEK
+                                )
+                                diskCache.saveBundle(bundle)
+                            }
+                        }
+                    }
+                }
                 diskCache.pruneExpired()
 
                 val alerts = SevereWeatherNotifier.evaluateAllActiveAlerts(

@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -105,10 +107,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.5.8 (Build 30)",
+    appVersionLabel: String = "v1.5.9 (Build 31)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.5.8",
+    latestReleaseTag: String = "v1.5.9",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 0,
@@ -140,31 +142,51 @@ fun SettingsTabScreen(
         onDispose { latestOnScrollingChanged(false) }
     }
 
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     var hasNotificationPermission by remember(isNotificationPermissionGranted) {
-        mutableStateOf(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                isNotificationPermissionGranted ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            } else {
-                true
-            }
-        )
+        mutableStateOf(com.example.util.SevereWeatherNotifier.canPostNotifications(context))
     }
     var pendingAlertToggleAfterPermission by remember { mutableStateOf<String?>(null) }
+
+    val openSystemNotificationSettings: () -> Unit = remember(context) {
+        {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                runCatching {
+                    val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(settingsIntent)
+                }
+            }
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                hasNotificationPermission = com.example.util.SevereWeatherNotifier.canPostNotifications(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        hasNotificationPermission = granted
+        val canPostNow = granted && com.example.util.SevereWeatherNotifier.canPostNotifications(context)
+        hasNotificationPermission = canPostNow
         val pending = pendingAlertToggleAfterPermission
         pendingAlertToggleAfterPermission = null
-        if (granted) {
+        if (canPostNow) {
             when (pending) {
                 "emy" -> if (!emyAlertsEnabled) onToggleEmyAlerts()
                 "rain" -> if (!rainAlertsEnabled) onToggleRainAlerts()
             }
         } else {
             onNotificationPermissionDenied()
+            openSystemNotificationSettings()
         }
     }
 
@@ -755,9 +777,15 @@ fun SettingsTabScreen(
                             Switch(
                                 checked = emyAlertsEnabled && hasNotificationPermission,
                                 onCheckedChange = { wantEnabled ->
-                                    if (wantEnabled && !hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        pendingAlertToggleAfterPermission = "emy"
-                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    if (wantEnabled && !hasNotificationPermission) {
+                                        val hasRuntimePerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                                        if (!hasRuntimePerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            pendingAlertToggleAfterPermission = "emy"
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            openSystemNotificationSettings()
+                                        }
                                     } else {
                                         onToggleEmyAlerts()
                                     }
@@ -813,9 +841,15 @@ fun SettingsTabScreen(
                             Switch(
                                 checked = rainAlertsEnabled && hasNotificationPermission,
                                 onCheckedChange = { wantEnabled ->
-                                    if (wantEnabled && !hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        pendingAlertToggleAfterPermission = "rain"
-                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    if (wantEnabled && !hasNotificationPermission) {
+                                        val hasRuntimePerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                                        if (!hasRuntimePerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            pendingAlertToggleAfterPermission = "rain"
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            openSystemNotificationSettings()
+                                        }
                                     } else {
                                         onToggleRainAlerts()
                                     }
@@ -828,6 +862,87 @@ fun SettingsTabScreen(
                                 ),
                                 modifier = Modifier.testTag("rain_alerts_switch")
                             )
+                        }
+
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.10f),
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (hasNotificationPermission) CyanZephyr.copy(alpha = 0.22f) else AmberSol.copy(alpha = 0.22f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (hasNotificationPermission) CyanGlow.copy(alpha = 0.58f) else AmberSol.copy(alpha = 0.65f)
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable {
+                                        if (hasNotificationPermission) {
+                                            onTriggerTestAlert()
+                                        } else {
+                                            val hasRuntimePerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                                            if (!hasRuntimePerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                pendingAlertToggleAfterPermission = null
+                                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            } else {
+                                                openSystemNotificationSettings()
+                                            }
+                                        }
+                                    }
+                                    .testTag("settings_test_notification_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = WeatherIcons.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = if (hasNotificationPermission) CyanGlow else AmberSol,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (hasNotificationPermission) {
+                                            if (isGreek) "Δοκιμή Ειδοποίησης" else "Send Test Notification"
+                                        } else {
+                                            if (isGreek) "Ενεργοποίηση Ειδοποιήσεων" else "Enable Notifications"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color.White.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { openSystemNotificationSettings() }
+                                    .testTag("settings_open_notification_settings_button")
+                            ) {
+                                Text(
+                                    text = if (isGreek) "Ρυθμίσεις" else "System",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White.copy(alpha = 0.88f),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -1068,20 +1183,20 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.5.8 Build 30)
+        // Section 8: GitHub Releases App Updater (v1.5.9 Build 31)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## ✨ Zephyr Weather v1.5.8 (Build 30) — Νέα Μπάρα Πλοήγησης & Διορθώσεις\n" +
-                        "• Ευκρινής Μπάρα Πλοήγησης & Σύρσιμο Μεταξύ Ενοτήτων: Υψηλότερη αντίθεση για τέλεια αναγνωσιμότητα παντού, σταθερά εικονίδια χωρίς ανατροπές/περιστροφές και ομαλό σύρσιμο (drag-to-scrub) με απτική ανάδραση.\n" +
-                        "• Διόρθωση Αναπαραγωγής Ραντάρ 12 Ωρών: Το κουμπί Play προχωράει πλέον ομαλά σε όλες τις 12 ώρες (Νέφωση, Άνεμος, Θερμοκρασία, Βροχή).\n" +
-                        "• Καθαρότερη Ανανέωση Καμερών & Ρυθμίσεων: Κατάργηση διπλών κλήσεων API σε πλήρη οθόνη, ακριβής μέτρηση λήψεων GitHub και ενημέρωση αποστολής σχολίων απευθείας στο email."
+                    "## ✨ Zephyr Weather v1.5.9 (Build 31) — Ειδοποιήσεις & Επαλήθευση Ουρανού\n" +
+                        "• Διόρθωση Ειδοποιήσεων Android 13–16: Αναβάθμιση καναλιών σε υψηλή προτεραιότητα (v4) με ήχο/δόνηση και εμφανή ειδοποίηση heads-up, νέα μονόχρωμα εικονίδια γραμμής κατάστασης, αυτόματο αίτημα άδειας κατά την πρώτη εκκίνηση και νέο κουμπί «Δοκιμή Ειδοποίησης» στις Ρυθμίσεις.\n" +
+                        "• Επαλήθευση Καιρού από Κάμερες: Ελαφρύς επιτόπιος έλεγχος ουρανού από 1–3 κοντινές ζωντανές κάμερες ημέρας για ακριβέστερη ένδειξη συννεφιάς/αιθρίας/ομίχλης χωρίς επιβάρυνση RAM ή μπαταρίας.\n" +
+                        "• Βελτιωμένη Αξιοπιστία Windy Webcams: Ενισχυμένος έλεγχος API key, σαφείς προειδοποιήσεις CI για τα GitHub Releases και άμεσο κουμπί «Άνοιγμα Ζωντανού Χάρτη Windy» αν λείπει το κλειδί."
                 } else {
-                    "## ✨ Zephyr Weather v1.5.8 (Build 30) — Draggable Dock & Bug Fixes\n" +
-                        "• High-Visibility Draggable Navigation Bar: Richer frosted glass contrast with shadowed labels, rock-solid upright icons (zero flipping or spinning), and smooth 1:1 drag-to-scrub between tabs with haptic detents.\n" +
-                        "• Fixed 12-Hour Radar Playback Loop: Pressing Play on Clouds, Wind, Temperature, or Forecast Rain now advances smoothly through all 12 hours instead of stalling.\n" +
-                        "• Cleaner Camera & Updater Reliability: Eliminated duplicate 60s API refreshes in fullscreen cameras, removed stale download defaults, and routed in-app feedback directly to email."
+                    "## ✨ Zephyr Weather v1.5.9 (Build 31) — Reliable Notifications & Live Sky Check\n" +
+                        "• Fixed Android 13–16 Notifications: Upgraded notification channels to v4 (HIGH importance for severe & test alerts with sound/vibration and heads-up banners), added crisp monochrome status-bar icons, one-time first-launch permission prompt, OS notification status checks, and a 'Send Test Notification' button in Settings.\n" +
+                        "• Background Webcam Sky Verification: Ultra-lightweight on-device sky check using 1–3 closest active daytime webcams (~9 KB each, recycled immediately) to verify and refine clear/partly cloudy/overcast/fog conditions without altering sensor temperature, wind, or rain.\n" +
+                        "• Windy Webcams Diagnostics & Fallback: Hardened API key parsing, clear GitHub Actions secret diagnostics, and a one-tap 'Open Windy Live Map' fallback button when a build lacks an API key."
                 }
             }
 

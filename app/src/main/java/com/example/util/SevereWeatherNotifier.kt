@@ -56,9 +56,15 @@ data class SevereWeatherAlertEvent(
 
 object SevereWeatherNotifier {
 
-    const val CHANNEL_SEVERE_ALERTS = "zephyr_severe_weather_alerts_v3"
-    const val CHANNEL_RAIN_ALERTS = "zephyr_rain_onset_alerts_v3"
-    const val CHANNEL_APP_UPDATES = "zephyr_app_updates_v3"
+    const val CHANNEL_SEVERE_ALERTS = "zephyr_severe_weather_alerts_v4"
+    const val CHANNEL_RAIN_ALERTS = "zephyr_rain_onset_alerts_v4"
+    const val CHANNEL_APP_UPDATES = "zephyr_app_updates_v4"
+
+    private val LEGACY_CHANNEL_IDS = listOf(
+        "zephyr_severe_weather_alerts_v3",
+        "zephyr_rain_onset_alerts_v3",
+        "zephyr_app_updates_v3"
+    )
 
     private const val NOTIFICATION_ID_SEVERE = 4101
     private const val NOTIFICATION_ID_TEST = 4102
@@ -89,29 +95,43 @@ object SevereWeatherNotifier {
         return permissionGranted && appNotificationsEnabled
     }
 
+    fun isChannelEnabled(context: Context, channelId: String): Boolean {
+        if (!canPostNotifications(context)) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return true
+        val channel = manager.getNotificationChannel(channelId) ?: return true
+        return channel.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
     fun ensureChannelsCreated(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                 ?: return
 
+            // Remove legacy v3 channels so Android respects upgraded v4 importance/vibration settings
+            LEGACY_CHANNEL_IDS.forEach { legacyId ->
+                runCatching { manager.deleteNotificationChannel(legacyId) }
+            }
+
             val severeChannel = NotificationChannel(
                 CHANNEL_SEVERE_ALERTS,
                 "Severe Weather & Thunderstorm Alerts",
-                NotificationManager.IMPORTANCE_DEFAULT
+                NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Important alerts only for severe thunderstorms, heavy downpours, and gale-force winds."
-                enableVibration(false)
+                description = "High-priority alerts for severe thunderstorms, heavy downpours, gale-force winds, and test notifications."
+                enableVibration(true)
                 enableLights(true)
             }
 
             val rainChannel = NotificationChannel(
                 CHANNEL_RAIN_ALERTS,
                 "Imminent Heavy Rain Notifications",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Quiet notifications when significant rain is imminent at your location."
+                description = "Notifications when significant rain is imminent at your location."
                 enableVibration(false)
-                setSound(null, null)
+                enableLights(true)
             }
 
             val updateChannel = NotificationChannel(
@@ -399,9 +419,9 @@ object SevereWeatherNotifier {
         }
 
         val smallIconRes = when (alert.type) {
-            SevereAlertType.THUNDERSTORM -> R.drawable.ic_widget_thunderstorm
-            SevereAlertType.ALL_CLEAR -> R.drawable.ic_widget_partly_sunny
-            else -> R.drawable.ic_widget_rain
+            SevereAlertType.THUNDERSTORM -> R.drawable.ic_notification_storm
+            SevereAlertType.ALL_CLEAR -> R.drawable.ic_notification_weather
+            else -> R.drawable.ic_notification_rain
         }
 
         val notification = NotificationCompat.Builder(context, channelId)
@@ -410,9 +430,9 @@ object SevereWeatherNotifier {
             .setContentText(alert.message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(alert.message))
             .setPriority(priority)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setCategory(if (alert.severity == SevereAlertSeverity.CRITICAL) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(!forceDispatch)
             .setSilent(!forceDispatch && alert.severity == SevereAlertSeverity.ADVISORY)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
@@ -512,7 +532,7 @@ object SevereWeatherNotifier {
         val actionLabel = if (isGreek) "⬇ Λήψη APK ($remoteVersionTag)" else "⬇ Download APK ($remoteVersionTag)"
 
         val notification = NotificationCompat.Builder(context, CHANNEL_APP_UPDATES)
-            .setSmallIcon(R.drawable.ic_widget_partly_sunny)
+            .setSmallIcon(R.drawable.ic_notification_weather)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -521,7 +541,7 @@ object SevereWeatherNotifier {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(downloadPendingIntent)
-            .addAction(R.drawable.ic_widget_partly_sunny, actionLabel, downloadPendingIntent)
+            .addAction(R.drawable.ic_notification_weather, actionLabel, downloadPendingIntent)
             .build()
 
         val dispatched = runCatching {

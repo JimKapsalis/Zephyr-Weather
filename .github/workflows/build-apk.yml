@@ -73,7 +73,9 @@ jobs:
             printf 'WINDY_WEBCAMS_API_KEY=%s\n' "$CLEAN_WINDY_KEY" >> .env
             echo "WINDY_WEBCAMS_API_KEY: configured for release build (length=${#CLEAN_WINDY_KEY})."
           else
-            echo "::warning::WINDY_WEBCAMS_API_KEY was NOT found in GitHub Repository Secrets or Variables (checked WINDY_WEBCAMS_API_KEY and WINDY_API_KEY). Live Webcams will require this key."
+            echo "::error::WINDY_WEBCAMS_API_KEY was NOT found in GitHub Repository Secrets or Variables (checked WINDY_WEBCAMS_API_KEY and WINDY_API_KEY). Add it under GitHub -> Settings -> Secrets and variables -> Actions so Live Webcams work in Release APKs."
+            echo "### Missing WINDY_WEBCAMS_API_KEY" >> "$GITHUB_STEP_SUMMARY"
+            echo "Add \`WINDY_WEBCAMS_API_KEY\` under **Settings -> Secrets and variables -> Actions** and re-run this workflow to enable live webcams in the Release APK." >> "$GITHUB_STEP_SUMMARY"
           fi
           if [[ -n "$CLEAN_OWM_KEY" ]]; then
             printf 'OPENWEATHERMAP_API_KEY=%s\n' "$CLEAN_OWM_KEY" >> .env
@@ -136,7 +138,7 @@ jobs:
         run: |
           gradle :app:generateReleaseBuildConfig --rerun-tasks --no-build-cache --no-daemon
           if grep -q 'WINDY_WEBCAMS_API_KEY = "placeholder"' app/build/generated/source/buildConfig/release/com/example/BuildConfig.java; then
-            echo "::warning::Release BuildConfig still has placeholder WINDY_WEBCAMS_API_KEY!"
+            echo "::error::Release BuildConfig compiled with placeholder WINDY_WEBCAMS_API_KEY — live webcams will show 'API key required' until the GitHub secret is set."
           else
             echo "Verified: Release BuildConfig compiled with real WINDY_WEBCAMS_API_KEY."
           fi
@@ -148,10 +150,12 @@ jobs:
         run: |
           mkdir -p public/assets releases
           cp app/build/outputs/apk/release/app-release.apk "$APK_NAME"
+          cp app/build/outputs/apk/release/app-release.apk "ZephyrWeather.apk"
           cp app/build/outputs/apk/release/app-release.apk "public/assets/$APK_NAME"
           cp app/build/outputs/apk/release/app-release.apk "releases/$APK_NAME"
           sha256sum "$APK_NAME" > "${APK_NAME}.sha256"
-          ls -lh "$APK_NAME" "releases/$APK_NAME" "public/assets/$APK_NAME"
+          sha256sum "ZephyrWeather.apk" > "ZephyrWeather.apk.sha256"
+          ls -lh "$APK_NAME" "ZephyrWeather.apk" "releases/$APK_NAME" "public/assets/$APK_NAME"
           cat "${APK_NAME}.sha256"
 
       - name: Upload Release APK Artifact
@@ -161,6 +165,8 @@ jobs:
           path: |
             ${{ steps.version.outputs.apk_name }}
             ${{ steps.version.outputs.apk_name }}.sha256
+            ZephyrWeather.apk
+            ZephyrWeather.apk.sha256
           if-no-files-found: error
 
       - name: Publish Release APK to GitHub Releases (${{ steps.version.outputs.tag_name }})
@@ -177,10 +183,10 @@ jobs:
           RELEASE_TITLE="Zephyr Weather ${TAG_NAME} (Build ${VERSION_CODE})"
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" "$APK_NAME" "${APK_NAME}.sha256" --clobber
+            gh release upload "$TAG_NAME" "$APK_NAME" "${APK_NAME}.sha256" "ZephyrWeather.apk" "ZephyrWeather.apk.sha256" --clobber
             gh release edit "$TAG_NAME" --title "$RELEASE_TITLE" --notes-file "$NOTES_FILE" --latest
           else
-            gh release create "$TAG_NAME" "$APK_NAME" "${APK_NAME}.sha256" \
+            gh release create "$TAG_NAME" "$APK_NAME" "${APK_NAME}.sha256" "ZephyrWeather.apk" "ZephyrWeather.apk.sha256" \
               --title "$RELEASE_TITLE" \
               --notes-file "$NOTES_FILE" \
               --latest

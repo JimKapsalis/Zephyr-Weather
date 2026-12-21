@@ -4,18 +4,37 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.5.8] — Build 30 (Latest Official Release)
+## [v1.5.9] — Build 31 (Latest Official Release)
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`
-- **GitHub Releases Asset**: [`ZephyrWeather.1.5.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.8.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.9.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
+
+### 🔔 Reliable Android 13–16 Notifications
+- **Upgraded v4 Notification Channels**: Migrated severe weather & test alerts to `IMPORTANCE_HIGH` with sound, vibration, and heads-up banners, upgraded rain alerts to `IMPORTANCE_DEFAULT`, and removed obsolete silent `v3` channels.
+- **Crisp Monochrome Status-Bar Icons**: Added dedicated white vector icons (`ic_notification_weather`, `ic_notification_storm`, `ic_notification_rain`) so Android renders alerts sharply.
+- **First-Launch Permission Prompt & Settings Controls**: Prompts `POST_NOTIFICATIONS` once on Android 13+ after setup completes, reflects real OS notification state on resume, adds a **Send Test Notification** button and **System Settings** shortcut in Settings, and registers notification channels immediately at app startup.
+
+### 📷 Background Webcam Sky Verification & Windy Diagnostics
+- **On-Device Daytime Sky Check (`WebcamWeatherVerifier`)**: Silently analyzes 1–3 closest active outdoor daytime webcams in tiny ~9 KB downsampled bitmaps (recycled immediately) to verify and refine ambiguous clear/partly cloudy/overcast/fog sky conditions without altering temperature, wind, humidity, pressure, or precipitation.
+- **Windy Webcams Diagnostics & Live Map Fallback**: Hardened `WINDY_WEBCAMS_API_KEY` / `WINDY_API_KEY` parsing, upgraded GitHub Actions missing-secret checks to explicit error annotations + job summary notes, and added a one-tap **Open Windy Live Map** fallback button when a build lacks an API key.
+
+---
+
+## [v1.5.8] — Build 30
+
+### 📦 Release Assets
+- **Package ID**: `com.jimkapsalis.zephyrweather`
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.8)
 
 ### 🪟 High-Visibility Draggable Navigation Bar
 - **Easy to See Over Any Backdrop**: Upgraded the floating frosted Liquid Glass dock with richer translucent sapphire contrast, bright caustic rim, vivid bottom indicator bar, larger crisp icons (`24.dp`), and shadowed labels (`11.sp`).
 - **Rock-Solid Upright Icons (Zero Flipping)**: Removed all icon rotations (360° spin, ±15° rock, 90° twist) and pill squash/stretch warping so icons stay crisp and upright on every switch.
 - **Smooth 1:1 Drag-to-Scrub**: Touch and drag horizontally across the dock to glide smoothly between Forecast, Radar, Cameras, Cities, and Settings with haptic detents on every section boundary.
 
-### 🐛 Bug Fixes & Reliability
+### 🐛 Bug Fixes, Hero Card & Solar Countdown
+- **Live Sunshine & Sunrise Countdown**: Added a live, timezone-aware countdown badge and banner inside the **Sunset, Solar & Moon Horizon** card showing remaining sunshine until sunset or time until sunrise (English & Greek).
+- **Cleaner Hero Card**: Removed the weather-model badge from the first hero card while keeping the rain outlook pill when rain is expected.
 - **Fixed 12-Hour Radar Playback Loop**: Captured the latest timeline index via `rememberUpdatedState` in `RadarTabScreen` so Play advances cleanly through all 12 hours instead of stalling between frames 0 and 1.
 - **Eliminated Duplicate Fullscreen Camera Refreshes**: Prevented double 60-second Windy API requests when viewing a camera in fullscreen inside the Cameras tab.
 - **Cleaner Updater & Feedback**: Removed the stale hardcoded `4991` APK download default in Settings, aligned update cadence text to `6–12h`, resolved the compiler warning in `WeatherViewModel.kt`, and verified direct email feedback routing.
@@ -26,7 +45,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`
-- **GitHub Releases Asset**: [`ZephyrWeather.1.5.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.7.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.7)
 
 ### 🛰️ 100% Real Live Weather Radar Layers
 - **Live EUMETSAT Satellite IR Clouds & 12h Cloud Grids**: Real-time Meteosat IR 10.8µm satellite cloud cover across Europe/Med/Africa plus bilinear 12-hour Open-Meteo spatial cloud grids worldwide.
@@ -65,7 +84,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`
-- **GitHub Releases Asset**: [`ZephyrWeather.1.5.5.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.5.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.5.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.5)
 
 ### 📷 Worldwide Live Cameras Fix, Classic Animated Icons & Memory/APK Optimization
 - **Fixed Windy Webcams API v3 Parsing & GitHub Release Builds**: Added resilient JSON parsing for nested Windy API v3 `player` payloads and upgraded GitHub Actions to JDK 21 + Gradle 9.3.1 so official `ZephyrWeather.1.5.5.apk` releases build and publish with live cameras ready out of the box.
@@ -78,7 +97,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`
-- **GitHub Releases Asset**: [`ZephyrWeather.1.5.1.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.1.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.1.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.1)
 
 ### 📷 Worldwide Live Cameras, 1-Minute Auto-Refresh & GitHub Secret Injection Fix
 - **Bulletproof Windy Webcams Key Injection**: GitHub Actions now reads `WINDY_WEBCAMS_API_KEY` from Repository Secrets or Variables before Gradle starts, strips stray quotes/prefixes, and forces a fresh uncached `BuildConfig` for every release APK.
@@ -91,7 +110,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`
-- **GitHub Releases Asset**: [`ZephyrWeather.1.5.0.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.0.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.5.0.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.0)
 - **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.5.0.apk`](./public/assets/ZephyrWeather.1.5.0.apk)
 - **Bundled Release Folder**: [`releases/ZephyrWeather.1.5.0.apk`](./releases/ZephyrWeather.1.5.0.apk)
 - **Root APK Bundle**: [`ZephyrWeather.1.5.0.apk`](./ZephyrWeather.1.5.0.apk)
@@ -114,7 +133,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`
-- **GitHub Releases Asset**: [`ZephyrWeather.1.4.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.8.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.4.8)
 - **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.8.apk`](./public/assets/ZephyrWeather.1.4.8.apk)
 - **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.8.apk`](./releases/ZephyrWeather.1.4.8.apk)
 - **Root APK Bundle**: [`ZephyrWeather.1.4.8.apk`](./ZephyrWeather.1.4.8.apk)
@@ -129,7 +148,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 ## [v1.4.7] — Build 22
 
 ### 📦 Release Assets
-- **GitHub Releases Asset**: [`ZephyrWeather.1.4.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.7.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.4.7)
 - **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.7.apk`](./public/assets/ZephyrWeather.1.4.7.apk)
 - **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.7.apk`](./releases/ZephyrWeather.1.4.7.apk)
 - **Root APK Bundle**: [`ZephyrWeather.1.4.7.apk`](./ZephyrWeather.1.4.7.apk)
@@ -159,7 +178,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 ## [v1.4.6] — Build 20
 
 ### 📦 Release Assets
-- **GitHub Releases Asset**: [`ZephyrWeather.1.4.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.6.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.4.6)
 - **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.6.apk`](./public/assets/ZephyrWeather.1.4.6.apk)
 - **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.6.apk`](./releases/ZephyrWeather.1.4.6.apk)
 - **Root APK Bundle**: [`ZephyrWeather.1.4.6.apk`](./ZephyrWeather.1.4.6.apk)
@@ -184,7 +203,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 ## [v1.4.5] — Build 19
 
 ### 📦 Release Assets
-- **GitHub Releases Asset**: [`ZephyrWeather.1.4.5.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.5.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.5.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.4.5)
 - **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.5.apk`](./public/assets/ZephyrWeather.1.4.5.apk)
 - **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.5.apk`](./releases/ZephyrWeather.1.4.5.apk)
 - **Root APK Bundle**: [`ZephyrWeather.1.4.5.apk`](./ZephyrWeather.1.4.5.apk)
@@ -210,7 +229,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 ## [v1.4.1] — Build 18
 
 ### 📦 Release Assets
-- **GitHub Releases Asset**: [`ZephyrWeather.1.4.1.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.1.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.4.1.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.4.1)
 - **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.4.1.apk`](./public/assets/ZephyrWeather.1.4.1.apk)
 - **Bundled Release Folder**: [`releases/ZephyrWeather.1.4.1.apk`](./releases/ZephyrWeather.1.4.1.apk)
 - **Root APK Bundle**: [`ZephyrWeather.1.4.1.apk`](./ZephyrWeather.1.4.1.apk)
@@ -262,7 +281,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 ## [v1.3.8] — Build 16
 
 ### 📦 Release Assets
-- **GitHub Releases Asset**: [`ZephyrWeather.1.3.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.8.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.3.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.3.8)
 - **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.3.8.apk`](./public/assets/ZephyrWeather.1.3.8.apk)
 - **Bundled Release Folder**: [`releases/ZephyrWeather.1.3.8.apk`](./releases/ZephyrWeather.1.3.8.apk)
 - **Root APK Bundle**: [`ZephyrWeather.1.3.8.apk`](./ZephyrWeather.1.3.8.apk)
@@ -286,7 +305,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 ## [v1.3.7] — Build 15
 
 ### 📦 Release Assets
-- **GitHub Releases Asset**: [`ZephyrWeather.1.3.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.7.apk)
+- **GitHub Releases Asset**: [`ZephyrWeather.1.3.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.3.7)
 - **Bundled Release Folder**: [`releases/ZephyrWeather.1.3.7.apk`](./releases/ZephyrWeather.1.3.7.apk)
 - **Public Assets Bundle**: [`public/assets/ZephyrWeather.1.3.7.apk`](./public/assets/ZephyrWeather.1.3.7.apk)
 - **Root APK Bundle**: [`ZephyrWeather.1.3.7.apk`](./ZephyrWeather.1.3.7.apk)

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[![Download APK](https://img.shields.io/badge/⬇_Download-ZephyrWeather.1.3.8.apk-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.8.apk)
+[![Download APK](https://img.shields.io/badge/⬇_Download-ZephyrWeather.1.3.8.apk-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.3.8)
 [![Android](https://img.shields.io/badge/Android-7.0_%E2%80%93_16_(API_24%E2%80%9336)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 
 </div>
@@ -37,8 +37,8 @@
 
 | Package | Version | Build | Supported Android | Direct Link |
 | :--- | :---: | :---: | :---: | :---: |
-| **`ZephyrWeather.1.3.8.apk`** | `v1.3.8` | `Build 16` (`versionCode 16`) | Android 7.0 – 16 (API 24–36) | [**⬇ Download APK**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.8.apk) |
+| **`ZephyrWeather.1.3.8.apk`** | `v1.3.8` | `Build 16` (`versionCode 16`) | Android 7.0 – 16 (API 24–36) | [**⬇ Download APK**](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.3.8) |
 
 ### 🔄 Updating from an Earlier Version
 - **In-App Updater**: Open **Settings → GitHub Releases App Updater** inside Zephyr Weather to download directly via Android's native `DownloadManager`.
-- **Direct Install**: Tap [`ZephyrWeather.1.3.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.8.apk) above to upgrade in place while preserving all saved cities and settings.
+- **Direct Install**: Tap [`ZephyrWeather.1.3.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.3.8) above to upgrade in place while preserving all saved cities and settings.

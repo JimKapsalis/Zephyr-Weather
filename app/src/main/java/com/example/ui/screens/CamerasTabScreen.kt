@@ -754,13 +754,48 @@ fun CamerasTabScreen(
                             )
                             Text(
                                 text = if (isGreek) {
-                                    "Προσθέστε το WINDY_WEBCAMS_API_KEY στα Secrets του AI Studio (και στο GitHub → Settings → Secrets → Actions για τα GitHub Release APK) και ξαναχτίστε το APK για να φορτώσουν όλες οι ζωντανές κάμερες παγκοσμίως."
+                                    "Προσθέστε το WINDY_WEBCAMS_API_KEY στο αρχείο .env (ή στο GitHub → Settings → Secrets → Actions για τα GitHub Release APK) και ξαναχτίστε το APK για να φορτώσουν όλες οι ζωντανές κάμερες παγκοσμίως."
                                 } else {
-                                    "Add WINDY_WEBCAMS_API_KEY in AI Studio Secrets (and in GitHub → Settings → Secrets → Actions for GitHub Release APKs), then rebuild to unlock all live webcams worldwide."
+                                    "Add WINDY_WEBCAMS_API_KEY to your .env build config (and in GitHub → Settings → Secrets → Actions for Release APKs), then rebuild to unlock all live webcams worldwide."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.78f)
                             )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            val fallbackUrl = remember(webcamsState.latitude, webcamsState.longitude) {
+                                com.example.data.WebcamRepository.buildWindyMapUrl(
+                                    latitude = webcamsState.latitude,
+                                    longitude = webcamsState.longitude
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = CyanZephyr.copy(alpha = 0.24f),
+                                border = BorderStroke(1.dp, CyanGlow.copy(alpha = 0.65f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable {
+                                        runCatching {
+                                            val intent = android.content.Intent(
+                                                android.content.Intent.ACTION_VIEW,
+                                                android.net.Uri.parse(fallbackUrl)
+                                            ).apply {
+                                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            context.startActivity(intent)
+                                        }
+                                    }
+                                    .testTag("cameras_open_windy_map_fallback_button")
+                            ) {
+                                Text(
+                                    text = if (isGreek) "Άνοιγμα Ζωντανού Χάρτη Windy" else "Open Windy Live Map",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -972,7 +1007,8 @@ private fun FullWidthLiveCameraCard(
             val fresh = WebcamImageLoader.loadSnapshot(
                 url = webcam.previewImageUrl,
                 forceRefresh = isSilentRefresh || lastLoadedEpoch != refreshEpoch,
-                minFetchedAtMs = refreshEpoch
+                minFetchedAtMs = refreshEpoch,
+                fallbackUrl = webcam.daylightImageUrl
             )
             if (fresh != null) {
                 imageBitmap = fresh

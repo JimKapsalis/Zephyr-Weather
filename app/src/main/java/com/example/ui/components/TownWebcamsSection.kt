@@ -388,7 +388,8 @@ private fun TownWebcamPreviewCard(
             val fresh = WebcamImageLoader.loadSnapshot(
                 url = camera.previewImageUrl,
                 forceRefresh = hadFrame,
-                minFetchedAtMs = refreshEpoch
+                minFetchedAtMs = refreshEpoch,
+                fallbackUrl = camera.daylightImageUrl
             )
             if (fresh != null) {
                 snapshot = fresh
@@ -660,7 +661,8 @@ internal fun TownWebcamFullscreenDialog(
         val fresh = WebcamImageLoader.loadSnapshot(
             url = activeUrl,
             forceRefresh = reloadNonce > 0 || hadExistingFrame,
-            minFetchedAtMs = refreshEpoch
+            minFetchedAtMs = refreshEpoch,
+            fallbackUrl = if (showDaylight) camera.fullImageUrl else camera.daylightImageUrl
         )
         if (fresh != null) {
             fullBitmap = fresh

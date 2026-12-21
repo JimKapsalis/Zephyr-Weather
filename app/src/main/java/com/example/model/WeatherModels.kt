@@ -949,7 +949,9 @@ data class CityWeatherBundle(
     val provider: WeatherProvider = WeatherProvider.BEST_MATCH,
     val activeModelCount: Int = 1,
     val activeModelsSummary: String = "Open-Meteo",
-    val ensembleSpreadTempC: Double = 0.0
+    val ensembleSpreadTempC: Double = 0.0,
+    val webcamVerifiedSkyLabel: String? = null,
+    val webcamVerifiedCount: Int = 0
 )
 
 fun calculateDewPointCelsius(tempC: Double, humidityPercent: Int): Double {

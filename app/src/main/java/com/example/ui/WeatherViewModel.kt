@@ -126,7 +126,7 @@ data class WeatherUiState(
     val lastUpdateCheckStatus: String? = null,
     val githubRepoSlug: String = WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG,
     val latestReleaseTag: String = WeatherViewModel.CURRENT_APP_VERSION_TAG,
-    val latestReleaseDownloadUrl: String = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest/download/${WeatherViewModel.CURRENT_APK_FILENAME}",
+    val latestReleaseDownloadUrl: String = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest",
     val latestReleasePageUrl: String = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest",
     val latestReleaseNotes: String? = null,
     val isNewGitHubReleaseAvailable: Boolean = false,
@@ -163,7 +163,7 @@ class WeatherViewModel(
             isRefreshing = false,
             isLocatingGps = false,
             githubRepoSlug = WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG,
-            latestReleaseDownloadUrl = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest/download/$CURRENT_APK_FILENAME",
+            latestReleaseDownloadUrl = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest",
             latestReleasePageUrl = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest"
         )
     )
@@ -216,8 +216,8 @@ class WeatherViewModel(
                 }
                 val cachedHasNewer = newerUpdate != null
                 val cachedTag = newerUpdate?.versionTag ?: CURRENT_APP_VERSION_TAG
-                val cachedDownloadUrl = newerUpdate?.downloadUrl
-                    ?: "https://github.com/$loadedRepoSlug/releases/latest/download/$CURRENT_APK_FILENAME"
+                val cachedDownloadUrl = newerUpdate?.downloadUrl?.takeIf { it.isNotBlank() }
+                    ?: "https://github.com/$loadedRepoSlug/releases/latest"
                 val cachedPageUrl = newerUpdate?.pageUrl?.takeIf { it.isNotBlank() }
                     ?: "https://github.com/$loadedRepoSlug/releases/latest"
                 val cachedNotes = newerUpdate?.releaseNotes
@@ -1346,7 +1346,27 @@ class WeatherViewModel(
         }
     }
 
+    fun hasPromptedNotificationPermission(context: Context): Boolean {
+        return (preferences ?: WeatherPreferences(context.applicationContext)).hasPromptedNotificationPermission()
+    }
+
+    fun markNotificationPermissionPrompted(context: Context) {
+        (preferences ?: WeatherPreferences(context.applicationContext)).markNotificationPermissionPrompted()
+    }
+
     fun onNotificationPermissionGranted(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        SevereWeatherNotifier.ensureChannelsCreated(appCtx)
+        WeatherBackgroundSyncScheduler.scheduleBackgroundSync(
+            context = appCtx,
+            intervalMs = _uiState.value.refreshInterval.intervalMs,
+            forceReschedule = false
+        )
+        WeatherBackgroundSyncScheduler.scheduleBackgroundUpdateCheck(
+            context = appCtx,
+            enabled = _uiState.value.backgroundUpdateCheckEnabled,
+            forceReschedule = false
+        )
         _uiState.update { it.copy(isNotificationPermissionGranted = true) }
         val state = _uiState.value
         val alert = state.activeSevereAlerts.firstOrNull { it.isSevereOrRainActive }
@@ -1354,7 +1374,7 @@ class WeatherViewModel(
         if (alert != null) {
             hasDispatchedInitialWeatherNotification = true
             SevereWeatherNotifier.dispatchSystemNotificationIfPermitted(
-                context = context,
+                context = appCtx,
                 alert = alert,
                 forceDispatch = false
             )
@@ -1607,7 +1627,7 @@ class WeatherViewModel(
         _uiState.update {
             it.copy(
                 githubRepoSlug = cleaned,
-                latestReleaseDownloadUrl = "https://github.com/$cleaned/releases/latest/download/$CURRENT_APK_FILENAME",
+                latestReleaseDownloadUrl = "https://github.com/$cleaned/releases/latest",
                 latestReleasePageUrl = "https://github.com/$cleaned/releases/latest"
             )
         }
@@ -1680,55 +1700,63 @@ class WeatherViewModel(
                 }
             }
 
-            val downloadUrl = resolvedInfo?.downloadUrl
+            val fallbackPageUrl = resolvedInfo?.pageUrl?.takeIf { it.isNotBlank() }
+                ?: "https://github.com/$owner/$repo/releases/latest"
+            val downloadUrl = resolvedInfo?.downloadUrl?.takeIf { it.isNotBlank() }
                 ?: state.latestReleaseDownloadUrl.takeIf { it.isNotBlank() }
-                ?: "https://github.com/$owner/$repo/releases/latest/download/$CURRENT_APK_FILENAME"
+                ?: fallbackPageUrl
+            val isDirectApkUrl = downloadUrl
+                .substringBefore('?')
+                .substringBefore('#')
+                .endsWith(".apk", ignoreCase = true)
             val rawFileName = resolvedInfo?.apkFileName
                 ?: downloadUrl.substringAfterLast('/').takeIf { it.endsWith(".apk", ignoreCase = true) }
                 ?: CURRENT_APK_FILENAME
             val fileName = sanitizeApkFileName(rawFileName)
 
             var enqueuedViaDownloadManager = false
-            runCatching {
-                val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
-                if (dm != null) {
-                    val baseRequest = android.app.DownloadManager.Request(downloadUrl.toUri())
-                        .setTitle(fileName)
-                        .setDescription("Zephyr Weather Official Android Package ($fileName)")
-                        .setMimeType("application/vnd.android.package-archive")
-                        .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        .setAllowedOverMetered(true)
-                        .setAllowedOverRoaming(true)
-
-                    val downloadId = runCatching {
-                        baseRequest.setDestinationInExternalPublicDir(
-                            android.os.Environment.DIRECTORY_DOWNLOADS,
-                            fileName
-                        )
-                        dm.enqueue(baseRequest)
-                    }.getOrElse {
-                        // Fallback to app-specific external downloads dir if public dir throws on restricted storage
-                        val fallbackReq = android.app.DownloadManager.Request(downloadUrl.toUri())
+            if (isDirectApkUrl) {
+                runCatching {
+                    val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
+                    if (dm != null) {
+                        val baseRequest = android.app.DownloadManager.Request(downloadUrl.toUri())
                             .setTitle(fileName)
                             .setDescription("Zephyr Weather Official Android Package ($fileName)")
                             .setMimeType("application/vnd.android.package-archive")
                             .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                             .setAllowedOverMetered(true)
                             .setAllowedOverRoaming(true)
-                            .setDestinationInExternalFilesDir(
-                                context,
+
+                        val downloadId = runCatching {
+                            baseRequest.setDestinationInExternalPublicDir(
                                 android.os.Environment.DIRECTORY_DOWNLOADS,
                                 fileName
                             )
-                        dm.enqueue(fallbackReq)
-                    }
-                    if (downloadId > 0L) {
-                        enqueuedViaDownloadManager = true
+                            dm.enqueue(baseRequest)
+                        }.getOrElse {
+                            // Fallback to app-specific external downloads dir if public dir throws on restricted storage
+                            val fallbackReq = android.app.DownloadManager.Request(downloadUrl.toUri())
+                                .setTitle(fileName)
+                                .setDescription("Zephyr Weather Official Android Package ($fileName)")
+                                .setMimeType("application/vnd.android.package-archive")
+                                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                .setAllowedOverMetered(true)
+                                .setAllowedOverRoaming(true)
+                                .setDestinationInExternalFilesDir(
+                                    context,
+                                    android.os.Environment.DIRECTORY_DOWNLOADS,
+                                    fileName
+                                )
+                            dm.enqueue(fallbackReq)
+                        }
+                        if (downloadId > 0L) {
+                            enqueuedViaDownloadManager = true
+                        }
                     }
                 }
             }
 
-            // If DownloadManager could not enqueue (e.g., disabled in browser/emulator), open the direct APK URL via ACTION_VIEW
+            // If DownloadManager could not enqueue or the resolved URL is the releases page, open via ACTION_VIEW
             if (!enqueuedViaDownloadManager) {
                 runCatching {
                     val viewIntent = Intent(Intent.ACTION_VIEW, downloadUrl.toUri()).apply {
@@ -1739,16 +1767,16 @@ class WeatherViewModel(
             }
 
             val doneMsg = if (lang == AppLanguage.GREEK) {
-                if (enqueuedViaDownloadManager) {
-                    "✓ Η λήψη $fileName ξεκίνησε στις Λήψεις (Downloads)!"
-                } else {
-                    "⬇ Λήψη $fileName από το GitHub Releases…"
+                when {
+                    enqueuedViaDownloadManager -> "✓ Η λήψη $fileName ξεκίνησε στις Λήψεις (Downloads)!"
+                    isDirectApkUrl -> "⬇ Λήψη $fileName από το GitHub Releases…"
+                    else -> "Άνοιγμα τελευταίας έκδοσης στο GitHub Releases…"
                 }
             } else {
-                if (enqueuedViaDownloadManager) {
-                    "✓ Downloading $fileName to your Downloads folder!"
-                } else {
-                    "⬇ Downloading $fileName from GitHub Releases…"
+                when {
+                    enqueuedViaDownloadManager -> "✓ Downloading $fileName to your Downloads folder!"
+                    isDirectApkUrl -> "⬇ Downloading $fileName from GitHub Releases…"
+                    else -> "Opening latest release on GitHub Releases…"
                 }
             }
             _uiState.update { current ->
@@ -1902,7 +1930,7 @@ class WeatherViewModel(
                     statusBanner = doneStatus,
                     latestReleaseTag = resolvedTag,
                     latestReleaseDownloadUrl = remoteDownloadUrl
-                        ?: "https://github.com/${state.githubRepoSlug}/releases/latest/download/$CURRENT_APK_FILENAME",
+                        ?: "https://github.com/${state.githubRepoSlug}/releases/latest",
                     latestReleasePageUrl = remotePageUrl
                         ?: "https://github.com/${state.githubRepoSlug}/releases/latest",
                     latestReleaseNotes = if (isRemoteSameOrNewer) remoteNotes else null,
@@ -1914,7 +1942,7 @@ class WeatherViewModel(
             }
             if (hasNewerRelease) {
                 val resolvedDownload = remoteDownloadUrl
-                    ?: "https://github.com/${_uiState.value.githubRepoSlug}/releases/latest/download/$CURRENT_APK_FILENAME"
+                    ?: "https://github.com/${_uiState.value.githubRepoSlug}/releases/latest"
                 SevereWeatherNotifier.dispatchAppUpdateNotificationIfPermitted(
                     context = context.applicationContext,
                     remoteVersionTag = resolvedTag,
@@ -2966,6 +2994,49 @@ class WeatherViewModel(
                     state.copy(townWebcamsState = result)
                 }
             }
+
+            // Silently verify current daytime sky conditions using 1–3 closest active outdoor webcams
+            if (result is com.example.data.TownWebcamsUiState.Ready && _uiState.value.cameraExploreCityName == null) {
+                val activeBundle = _uiState.value.primaryBundle
+                if (activeBundle != null && activeBundle.current.isDay && activeBundle.cityName.equals(cityName, ignoreCase = true)) {
+                    val isGreek = _uiState.value.language == AppLanguage.GREEK
+                    val verification = com.example.util.WebcamWeatherVerifier.verifyFromWebcams(
+                        cityId = activeBundle.cityId,
+                        cameras = result.cameras,
+                        currentWmoCode = activeBundle.current.weatherCode,
+                        isDay = activeBundle.current.isDay,
+                        force = forceRefresh
+                    )
+                    if (verification != null) {
+                        val refinedBundle = com.example.util.WebcamWeatherVerifier.applyVerificationToBundle(
+                            bundle = activeBundle,
+                            verification = verification,
+                            isGreek = isGreek
+                        )
+                        appContext?.let { ctx ->
+                            viewModelScope.launch(Dispatchers.IO) {
+                                runCatching {
+                                    com.example.data.WeatherBundleDiskCache(ctx).saveBundle(refinedBundle)
+                                }
+                            }
+                        }
+                        _uiState.update { st ->
+                            if (st.primaryBundle?.cityId == refinedBundle.cityId) {
+                                st.copy(
+                                    primaryBundle = refinedBundle,
+                                    loadingState = if (st.loadingState is LoadingState.Success) {
+                                        LoadingState.Success(refinedBundle)
+                                    } else {
+                                        st.loadingState
+                                    }
+                                )
+                            } else {
+                                st
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -3163,7 +3234,7 @@ class WeatherViewModel(
                 ?: if (best.release.tagName.isNotBlank()) {
                     "https://github.com/$owner/$repo/releases/download/${best.release.tagName.trim()}/$resolvedFileName"
                 } else {
-                    "https://github.com/$owner/$repo/releases/latest/download/$resolvedFileName"
+                    "https://github.com/$owner/$repo/releases/latest"
                 }
             val resolvedPageUrl = best.release.htmlUrl?.takeIf { it.isNotBlank() }
                 ?: "https://github.com/$owner/$repo/releases/latest"

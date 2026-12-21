@@ -3,7 +3,7 @@
 > **Official Release** — Brand-New Weather-Reactive Liquid Glass Home Screen Widgets, Liquid Glass Widget Studio & Instant Real-Location Weather Radar Fix
 
 ## 📦 Direct APK Download
-- **Android APK (`API 24–36` / Android 7.0 – 16)**: [`ZephyrWeather.1.4.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.6.apk)
+- **Android APK (`API 24–36` / Android 7.0 – 16)**: [`ZephyrWeather.1.4.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.4.6)
 - **In-App Update**: Open **Settings → GitHub Releases App Updater** inside Zephyr Weather to download and install automatically.
 
 ---

@@ -407,19 +407,28 @@ fun ZephyrWeatherApp(
             context,
             Manifest.permission.ACCESS_COARSE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
-        val hasNotif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
+        val hasNotif = SevereWeatherNotifier.canPostNotifications(context)
         viewModel.updatePermissions(
             locationGranted = hasFine || hasCoarse,
             notificationGranted = hasNotif
         )
         viewModel.autoDetectLocationOnLoad(context, hasFine || hasCoarse)
+    }
+
+    // Prompt POST_NOTIFICATIONS once on Android 13+ after initial city setup finishes so alerts & updates work
+    LaunchedEffect(state.primaryBundle != null, state.isLocationSetupOpen) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            state.primaryBundle != null &&
+            !state.isLocationSetupOpen &&
+            !SevereWeatherNotifier.canPostNotifications(context) &&
+            !viewModel.hasPromptedNotificationPermission(context)
+        ) {
+            delay(1_200L)
+            viewModel.markNotificationPermissionPrompted(context)
+            runCatching {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -435,14 +444,7 @@ fun ZephyrWeatherApp(
                         context,
                         Manifest.permission.ACCESS_COARSE_LOCATION
                     ) == PackageManager.PERMISSION_GRANTED
-                    val hasNotif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.POST_NOTIFICATIONS
-                        ) == PackageManager.PERMISSION_GRANTED
-                    } else {
-                        true
-                    }
+                    val hasNotif = SevereWeatherNotifier.canPostNotifications(context)
                     viewModel.updatePermissions(
                         locationGranted = hasFine || hasCoarse,
                         notificationGranted = hasNotif
@@ -528,7 +530,7 @@ fun ZephyrWeatherApp(
             animationsPausedState.value = false
         }
         val onTabScrollingChanged: (Boolean) -> Unit = remember {
-            { scrolling -> animationsPausedState.value = scrolling }
+            { _ -> animationsPausedState.value = false }
         }
         val rootBackdropBrush = remember(visualSpec.gradientTop, visualSpec.gradientMid, visualSpec.gradientBottom) {
             Brush.verticalGradient(

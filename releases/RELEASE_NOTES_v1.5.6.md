@@ -9,5 +9,5 @@
 - **No-Flicker Manual & Silent Camera Refreshes**: Fixed a cache edge case where tapping Refresh could keep displaying an older cached frame if Windy returned the same URL; camera cards now cleanly swap to fresh frames without flashing blank placeholders.
 
 ## 📦 Download & Install
-- **Direct APK**: [`ZephyrWeather.1.5.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.6.apk) (R8-minified, ARM64 + ARMv7).
-- **SHA-256 Checksum**: Verified automatically via [`ZephyrWeather.1.5.6.apk.sha256`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.6.apk.sha256).
+- **Direct APK**: [`ZephyrWeather.1.5.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.6) (R8-minified, ARM64 + ARMv7).
+- **SHA-256 Checksum**: Verified automatically via [`ZephyrWeather.1.5.6.apk.sha256`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.6).

@@ -18,6 +18,9 @@ class ZephyrApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        runCatching {
+            com.example.util.SevereWeatherNotifier.ensureChannelsCreated(applicationContext)
+        }
         // Ensure Doze-friendly background GitHub release update check is registered even if launched via widget/receiver
         runCatching {
             com.example.util.WeatherBackgroundSyncScheduler.scheduleBackgroundUpdateCheck(

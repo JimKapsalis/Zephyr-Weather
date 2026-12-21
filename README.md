@@ -6,7 +6,7 @@
 
 ### Crystal-Clear Liquid Glass • Multi-Model Forecast Precision • Live Worldwide Cameras & Doppler Radar
 
-[![Download APK](https://img.shields.io/badge/⬇_Download_Latest_APK-v1.5.8_(Build_30)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.8.apk)
+[![Download APK](https://img.shields.io/badge/⬇_Download_Latest_APK-v1.5.9_(Build_31)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=github&label=Total%20APK%20Downloads&color=0EA5E9)](https://github.com/JimKapsalis/Zephyr-Weather/releases)
 [![Latest Release](https://img.shields.io/github/v/release/JimKapsalis/Zephyr-Weather?style=for-the-badge&logo=tag&label=Release&color=38BDF8)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 [![CI Build](https://img.shields.io/github/actions/workflow/status/JimKapsalis/Zephyr-Weather/build-apk.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20Build)](https://github.com/JimKapsalis/Zephyr-Weather/actions/workflows/build-apk.yml)
@@ -46,9 +46,9 @@
 
 | Asset | Package ID | Version | Build | Direct Link |
 | :--- | :--- | :---: | :---: | :---: |
-| **`ZephyrWeather.1.5.8.apk`** | `com.jimkapsalis.zephyrweather` | **`v1.5.8`** | `Build 30` (`versionCode 30`) | [**⬇ Download APK**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.8.apk) |
+| **`ZephyrWeather.1.5.9.apk`** | `com.jimkapsalis.zephyrweather` | **`v1.5.9`** | `Build 31` (`versionCode 31`) | [**⬇ Latest Release**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest) • [**Direct APK (`ZephyrWeather.apk`)**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.apk) |
 
-- **All Releases & History**: [`GitHub Releases`](https://github.com/JimKapsalis/Zephyr-Weather/releases) • [`v1.5.8 Release Notes`](./releases/RELEASE_NOTES_v1.5.8.md) • [`CHANGELOG.md`](./CHANGELOG.md)
+- **All Releases & History**: [`GitHub Releases`](https://github.com/JimKapsalis/Zephyr-Weather/releases) • [`v1.5.9 Release Notes`](./releases/RELEASE_NOTES_v1.5.9.md) • [`CHANGELOG.md`](./CHANGELOG.md) • [`CONTRIBUTING.md`](./CONTRIBUTING.md)
 - **Built-In GitHub Auto-Updater**: Checks GitHub Releases via Doze-batched background sync, displays exact live GitHub APK download stats, and installs updates with one tap in **Settings → GitHub Releases App Updater**.
 
 ---
@@ -111,13 +111,13 @@
 ### Forecast, 10-Day Outlook, 24-Hour Curve & Solar Horizon
 | Live Forecast & 10-Day Outlook | 24-Hour Curve & Telemetry Grid | UV, Pressure & Solar Horizon |
 | :---: | :---: | :---: |
-| <img src="./public/assets/aistudio/Screenshot_2026-11-28-16-00-59-855_com.example_22412794.jpg" width="265" alt="Live Forecast & 10-Day Outlook" /> | <img src="./public/assets/aistudio/Screenshot_2026-11-28-16-01-04-901_com.example_d505c50a.jpg" width="265" alt="24-Hour Horizon Curve & Bento Cards" /> | <img src="./public/assets/aistudio/Screenshot_2026-11-28-12-49-00-231_com.example_ac65c7f1.jpg" width="265" alt="UV, Pressure & Sunset Solar Horizon" /> |
+| <img src="./public/assets/screenshots/forecast_hero.jpg" width="265" alt="Live Forecast & 10-Day Outlook" /> | <img src="./public/assets/screenshots/hourly_bento.jpg" width="265" alt="24-Hour Horizon Curve & Bento Cards" /> | <img src="./public/assets/screenshots/solar_horizon.jpg" width="265" alt="UV, Pressure & Sunset Solar Horizon" /> |
 | *Hero card with animated weather badge & expandable 10-Day forecast* | *Interactive 24-Hour Horizon curve, rain % pills & Wind/Humidity cards* | *UV Radiation, Sea-Level Pressure, Visibility & Solar/Moon Horizon arc* |
 
 ### Settings, Forecast Engines & Native GitHub Auto-Updater
 | Language (`EN` / `ΕΛ`), GPS & Units | Multi-Model NWP Engine Selector | In-App Feedback & GitHub Updater |
 | :---: | :---: | :---: |
-| <img src="./public/assets/aistudio/Screenshot_2026-11-28-16-01-10-843_com.example_6dc387cc.jpg" width="265" alt="Language, GPS & Units Settings" /> | <img src="./public/assets/aistudio/Screenshot_2026-11-28-16-01-15-161_com.example_0a93aafe.jpg" width="265" alt="Weather Forecast Models" /> | <img src="./public/assets/aistudio/Screenshot_2026-11-28-16-01-18-905_com.example_2b082131.jpg" width="265" alt="Feedback & GitHub Releases App Updater" /> |
+| <img src="./public/assets/screenshots/settings_units.jpg" width="265" alt="Language, GPS & Units Settings" /> | <img src="./public/assets/screenshots/forecast_models.jpg" width="265" alt="Weather Forecast Models" /> | <img src="./public/assets/screenshots/settings_updater.jpg" width="265" alt="Feedback & GitHub Releases App Updater" /> |
 | *Instant English/Greek toggle, live GPS station badge & unit preferences* | *Switch across 6 global & high-resolution regional weather models* | *Direct feedback form & native Android `DownloadManager` APK updater* |
 
 ---
@@ -180,8 +180,8 @@ flowchart LR
 ## 🛠️ Build & Verify
 
 ### Prerequisites
-- **JDK 17** & **Android SDK (API 35 / compileSdk 35)**
-- Optional: set `WINDY_WEBCAMS_API_KEY` in `.env` (see `.env.example`) for live Windy HD camera snapshots.
+- **JDK 21** & **Android SDK (API 36 / minSdk 24)**
+- Optional: set `WINDY_WEBCAMS_API_KEY` in `.env` (see `.env.example`) for live Windy HD camera snapshots and daytime webcam sky verification.
 
 ### Commands
 ```bash
@@ -192,7 +192,7 @@ cd Zephyr-Weather
 # 2. Run the full JUnit & Robolectric test suite
 ./gradlew :app:testDebugUnitTest
 
-# 3. Build the R8-minified Release APK (outputs ZephyrWeather.1.5.8.apk)
+# 3. Build the R8-minified Release APK (outputs ZephyrWeather.1.5.9.apk)
 ./gradlew :app:assembleRelease
 ```
 
@@ -214,5 +214,5 @@ Contributions, bug reports, Greek/English translation tweaks, and forecast accur
 
 <div align="center">
   <br/>
-  <sub>Crafted with ❤️ in Kotlin & Jetpack Compose • <a href="https://github.com/JimKapsalis/Zephyr-Weather/releases">Releases</a> • <a href="https://github.com/JimKapsalis/Zephyr-Weather/issues">Issues</a> • <a href="./CHANGELOG.md">Changelog</a></sub>
+  <sub>Crafted with ❤️ in Kotlin & Jetpack Compose • <a href="https://github.com/JimKapsalis/Zephyr-Weather/releases/latest">Download</a> • <a href="https://github.com/JimKapsalis/Zephyr-Weather/releases">All Releases</a> • <a href="https://github.com/JimKapsalis/Zephyr-Weather/issues">Issues</a> • <a href="./CHANGELOG.md">Changelog</a></sub>
 </div>

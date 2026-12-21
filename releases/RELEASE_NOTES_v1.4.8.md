@@ -6,7 +6,7 @@
 
 ## 📲 Direct Download
 
-- **[⬇ Download `ZephyrWeather.1.4.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.8.apk)**
+- **[⬇ Download `ZephyrWeather.1.4.8.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.4.8)**
 - **Package ID**: `com.jimkapsalis.zephyrweather`
 - **Version**: `v1.4.8` (`Build 23` / `versionCode 23`)
 - **Architectures**: `arm64-v8a`, `armeabi-v7a` (x86/x86_64 stripped for real Android phones)

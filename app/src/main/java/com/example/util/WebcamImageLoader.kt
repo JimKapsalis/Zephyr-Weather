@@ -56,49 +56,66 @@ object WebcamImageLoader {
     suspend fun loadSnapshot(
         url: String,
         forceRefresh: Boolean = false,
-        minFetchedAtMs: Long = 0L
+        minFetchedAtMs: Long = 0L,
+        fallbackUrl: String? = null
     ): ImageBitmap? = withContext(Dispatchers.IO) {
-        if (url.isBlank()) return@withContext null
-        if (!forceRefresh) {
-            getCached(url, minFetchedAtMs = minFetchedAtMs)?.let { return@withContext it }
-        } else {
-            cache.remove(url)
+        if (url.isBlank() && fallbackUrl.isNullOrBlank()) return@withContext null
+        val candidates = buildList {
+            if (url.isNotBlank()) add(url)
+            if (!fallbackUrl.isNullOrBlank() && fallbackUrl != url) add(fallbackUrl)
         }
-        runCatching {
-            val requestBuilder = Request.Builder()
-                .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.8")
-            if (forceRefresh) {
-                requestBuilder
-                    .cacheControl(CacheControl.FORCE_NETWORK)
-                    .header("Cache-Control", "no-cache, no-store, max-age=0")
-                    .header("Pragma", "no-cache")
+        for (candidate in candidates) {
+            if (!forceRefresh) {
+                getCached(candidate, minFetchedAtMs = minFetchedAtMs)?.let { return@withContext it }
+            } else {
+                cache.remove(candidate)
             }
-            val request = requestBuilder.build()
-            NetworkModule.sharedOkHttpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val bytes = response.body?.bytes() ?: return@use null
-                if (bytes.isEmpty()) return@use null
-
-                // Bounds decode first so high-res cameras never spike heap memory
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                var sampleSize = 1
-                while (bounds.outWidth > 0 && (bounds.outWidth / sampleSize) > MAX_DECODED_WIDTH_PX) {
-                    sampleSize *= 2
-                }
-
-                val opts = BitmapFactory.Options().apply {
-                    inSampleSize = sampleSize
-                    inPreferredConfig = Bitmap.Config.RGB_565
-                }
-                val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-                    ?: return@use null
-                val sizeKb = (decoded.allocationByteCount / 1024).coerceAtLeast(1)
-                val imageBitmap = decoded.asImageBitmap()
-                cache.put(url, CachedSnapshot(imageBitmap, sizeKb, System.currentTimeMillis()))
-                imageBitmap
+            val loaded = fetchSingleSnapshot(candidate, forceRefresh)
+            if (loaded != null) {
+                return@withContext loaded
             }
-        }.getOrNull()
+        }
+        null
     }
+
+    private fun fetchSingleSnapshot(
+        url: String,
+        forceRefresh: Boolean
+    ): ImageBitmap? = runCatching {
+        val requestBuilder = Request.Builder()
+            .url(url)
+            .header("Accept", "image/*")
+            .header("User-Agent", "ZephyrWeatherAndroid/1.5.9")
+        if (forceRefresh) {
+            requestBuilder
+                .cacheControl(CacheControl.FORCE_NETWORK)
+                .header("Cache-Control", "no-cache, no-store, max-age=0")
+                .header("Pragma", "no-cache")
+        }
+        val request = requestBuilder.build()
+        NetworkModule.sharedOkHttpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            val bytes = response.body?.bytes() ?: return@use null
+            if (bytes.isEmpty()) return@use null
+
+            // Bounds decode first so high-res cameras never spike heap memory
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sampleSize = 1
+            while (bounds.outWidth > 0 && (bounds.outWidth / sampleSize) > MAX_DECODED_WIDTH_PX) {
+                sampleSize *= 2
+            }
+
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                ?: return@use null
+            val sizeKb = (decoded.allocationByteCount / 1024).coerceAtLeast(1)
+            val imageBitmap = decoded.asImageBitmap()
+            cache.put(url, CachedSnapshot(imageBitmap, sizeKb, System.currentTimeMillis()))
+            imageBitmap
+        }
+    }.getOrNull()
 }

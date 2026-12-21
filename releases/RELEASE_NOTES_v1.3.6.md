@@ -1,6 +1,6 @@
 # 🌤️ Zephyr Weather v1.3.6 (Build 14) — Official GitHub Release Notes
 
-[![Download Latest APK](https://img.shields.io/badge/⬇_Download_APK-ZephyrWeather.1.3.6.apk-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.6.apk)
+[![Download Latest APK](https://img.shields.io/badge/⬇_Download_APK-ZephyrWeather.1.3.6.apk-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 [![Total APK Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=github&label=Total%20APK%20Downloads&color=0EA5E9)](https://github.com/JimKapsalis/Zephyr-Weather/releases)
 
 ---
@@ -9,7 +9,7 @@
 
 | Asset File | Version | Build | Repository Path | Direct GitHub Release URL |
 | :--- | :---: | :---: | :--- | :--- |
-| **`ZephyrWeather.1.3.6.apk`** | `v1.3.6` | `Build 14` (`versionCode = 14`) | [`releases/ZephyrWeather.1.3.6.apk`](./ZephyrWeather.1.3.6.apk) & [`public/assets/ZephyrWeather.1.3.6.apk`](../public/assets/ZephyrWeather.1.3.6.apk) | [`https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.6.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.3.6.apk) |
+| **`ZephyrWeather.1.3.6.apk`** | `v1.3.6` | `Build 14` (`versionCode = 14`) | [`GitHub Releases`](https://github.com/JimKapsalis/Zephyr-Weather/releases) | [`https://github.com/JimKapsalis/Zephyr-Weather/releases/latest`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest) |
 
 ---
 
@@ -33,8 +33,8 @@
 
 | Live Forecast & 10-Day Forecast | 24-Hour Horizon Curve & Bento Grid | UV, Pressure & Sunset Solar Horizon |
 | :---: | :---: | :---: |
-| <img src="../public/assets/aistudio/Screenshot_2026-11-28-16-00-59-855_com.example_22412794.jpg" width="260" alt="Live Forecast & 10-Day Forecast" /> | <img src="../public/assets/aistudio/Screenshot_2026-11-28-16-01-04-901_com.example_d505c50a.jpg" width="260" alt="24-Hour Horizon Curve & Bento Cards" /> | <img src="../public/assets/aistudio/Screenshot_2026-11-28-12-49-00-231_com.example_ac65c7f1.jpg" width="260" alt="UV, Pressure & Sunset Solar Horizon" /> |
+| <img src="../public/assets/screenshots/forecast_hero.jpg" width="260" alt="Live Forecast & 10-Day Forecast" /> | <img src="../public/assets/screenshots/hourly_bento.jpg" width="260" alt="24-Hour Horizon Curve & Bento Cards" /> | <img src="../public/assets/screenshots/solar_horizon.jpg" width="260" alt="UV, Pressure & Sunset Solar Horizon" /> |
 
 | Language (EN / ΕΛ), GPS & Units | 5-Model NWP Forecast Engine Selector | In-App Feedback & GitHub APK Updater |
 | :---: | :---: | :---: |
-| <img src="../public/assets/aistudio/Screenshot_2026-11-28-16-01-10-843_com.example_6dc387cc.jpg" width="260" alt="Language, GPS & Units Settings" /> | <img src="../public/assets/aistudio/Screenshot_2026-11-28-16-01-15-161_com.example_0a93aafe.jpg" width="260" alt="Weather Forecast Models" /> | <img src="../public/assets/aistudio/Screenshot_2026-11-28-16-01-18-905_com.example_2b082131.jpg" width="260" alt="Feedback & GitHub Releases App Updater" /> |
+| <img src="../public/assets/screenshots/settings_units.jpg" width="260" alt="Language, GPS & Units Settings" /> | <img src="../public/assets/screenshots/forecast_models.jpg" width="260" alt="Weather Forecast Models" /> | <img src="../public/assets/screenshots/settings_updater.jpg" width="260" alt="Feedback & GitHub Releases App Updater" /> |

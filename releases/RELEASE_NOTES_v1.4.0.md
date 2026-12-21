@@ -1,6 +1,6 @@
 # 🌤️ Zephyr Weather v1.4.0 (Build 17) — Official Release
 
-[![Download APK](https://img.shields.io/badge/⬇_Download-ZephyrWeather.1.4.0.apk-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.0.apk)
+[![Download APK](https://img.shields.io/badge/⬇_Download-ZephyrWeather.1.4.0.apk-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.4.0)
 
 | Package | Version | Build | Android Support |
 | :--- | :---: | :---: | :---: |

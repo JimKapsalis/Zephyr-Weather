@@ -15,4 +15,4 @@
 - **Strict Once-Per-Update "What's New" Dialog**: Changelog popup now appears strictly once after each version upgrade instead of re-opening daily.
 
 ## 📦 Download
-- **Direct APK**: [`ZephyrWeather.1.5.1.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.5.1.apk) (R8-minified, ARM64 + ARMv7)
+- **Direct APK**: [`ZephyrWeather.1.5.1.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.5.1) (R8-minified, ARM64 + ARMv7)

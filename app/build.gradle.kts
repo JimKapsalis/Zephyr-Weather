@@ -16,8 +16,8 @@ android {
     applicationId = "com.jimkapsalis.zephyrweather"
     minSdk = 24
     targetSdk = 36
-    versionCode = 30
-    versionName = "1.5.8"
+    versionCode = 31
+    versionName = "1.5.9"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "OPENWEATHERMAP_API_KEY", "\"\"")
@@ -201,7 +201,7 @@ dependencies {
 
 tasks.matching { it.name == "assembleRelease" || it.name == "packageRelease" }.configureEach {
   doLast {
-    val versionNameValue = android.defaultConfig.versionName ?: "1.5.8"
+    val versionNameValue = android.defaultConfig.versionName ?: "1.5.9"
     val targetApkName = "ZephyrWeather.${versionNameValue}.apk"
     val apkCandidates = listOf(
       file("${layout.buildDirectory.get().asFile}/outputs/apk/release/app-release.apk"),
@@ -212,7 +212,6 @@ tasks.matching { it.name == "assembleRelease" || it.name == "packageRelease" }.c
       val releasesDir = file("${rootDir}/releases").apply { mkdirs() }
       val assetsDir = file("${rootDir}/public/assets").apply { mkdirs() }
       listOf(
-        "ZephyrWeather.apk",
         "ZephyrWeather.1.apk",
         "ZephyrWeather.1.2.apk",
         "ZephyrWeather.1.3.apk",
@@ -232,7 +231,8 @@ tasks.matching { it.name == "assembleRelease" || it.name == "packageRelease" }.c
         "ZephyrWeather.1.5.1.apk",
         "ZephyrWeather.1.5.5.apk",
         "ZephyrWeather.1.5.6.apk",
-        "ZephyrWeather.1.5.7.apk"
+        "ZephyrWeather.1.5.7.apk",
+        "ZephyrWeather.1.5.8.apk"
       ).forEach { oldName ->
         if (oldName != targetApkName) {
           file("${rootDir}/${oldName}").delete()

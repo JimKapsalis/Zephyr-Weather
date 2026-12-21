@@ -6,7 +6,7 @@
 
 ## 📲 Direct Download
 
-- **[⬇ Download `ZephyrWeather.1.4.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.1.4.7.apk)**
+- **[⬇ Download `ZephyrWeather.1.4.7.apk`](https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.4.7)**
 - **Version**: `v1.4.7` (`Build 21` / `versionCode 21`)
 - **Android Support**: Android 7.0 – 16 (API 24–36)
 

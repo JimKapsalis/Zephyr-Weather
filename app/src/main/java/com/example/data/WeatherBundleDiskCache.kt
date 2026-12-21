@@ -170,7 +170,9 @@ internal data class CachedWeatherBundleDto(
     val providerId: String,
     val activeModelCount: Int = 1,
     val activeModelsSummary: String = "Open-Meteo",
-    val ensembleSpreadTempC: Double = 0.0
+    val ensembleSpreadTempC: Double = 0.0,
+    val webcamVerifiedSkyLabel: String? = null,
+    val webcamVerifiedCount: Int = 0
 )
 
 @JsonClass(generateAdapter = true)
@@ -419,7 +421,9 @@ private fun CityWeatherBundle.toDiskDto() = CachedWeatherBundleDto(
     providerId = provider.id,
     activeModelCount = activeModelCount,
     activeModelsSummary = activeModelsSummary,
-    ensembleSpreadTempC = ensembleSpreadTempC
+    ensembleSpreadTempC = ensembleSpreadTempC,
+    webcamVerifiedSkyLabel = webcamVerifiedSkyLabel,
+    webcamVerifiedCount = webcamVerifiedCount
 )
 
 private fun CachedWeatherBundleDto.toDomain(): CityWeatherBundle {
@@ -525,6 +529,8 @@ private fun CachedWeatherBundleDto.toDomain(): CityWeatherBundle {
         provider = resolvedProvider,
         activeModelCount = activeModelCount,
         activeModelsSummary = activeModelsSummary,
-        ensembleSpreadTempC = ensembleSpreadTempC
+        ensembleSpreadTempC = ensembleSpreadTempC,
+        webcamVerifiedSkyLabel = webcamVerifiedSkyLabel,
+        webcamVerifiedCount = webcamVerifiedCount
     )
 }

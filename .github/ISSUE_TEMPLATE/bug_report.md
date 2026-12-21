@@ -19,7 +19,7 @@ A clear and concise description of what went wrong.
 What you expected to happen instead.
 
 ## Environment
-- **App Version**: e.g. `v1.5.8 (Build 30)`
+- **App Version**: e.g. `v1.5.9 (Build 31)`
 - **Android Version**: e.g. Android 15
 - **Device Model**: e.g. Pixel 8 / Samsung Galaxy S24
 - **Forecast Model Selected**: e.g. Best Forecast / ECMWF IFS / DWD ICON

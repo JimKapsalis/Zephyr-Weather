@@ -727,33 +727,34 @@ class ExampleRobolectricTest {
     @Test
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
-        assertEquals("1.5.8", BuildConfig.VERSION_NAME)
-        assertEquals(30, BuildConfig.VERSION_CODE)
-        assertEquals("v1.5.8", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(30, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.5.8.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.5.8", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.8.apk"))
+        assertEquals("1.5.9", BuildConfig.VERSION_NAME)
+        assertEquals(31, BuildConfig.VERSION_CODE)
+        assertEquals("v1.5.9", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(31, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.5.9.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.5.9", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.9.apk"))
         assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.8"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.8", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.8.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.8"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.8"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.9"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.9", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.9.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.8.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.9"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.9"))
 
         // Verify drag-to-scrub bottom navigation bar coordinate mapping & clamping
         assertEquals(0, com.example.ui.components.resolveNavTabIndex(-40f, 500f, 5))
@@ -1248,7 +1249,7 @@ class ExampleRobolectricTest {
                 include: String,
                 limit: Int,
                 offset: Int,
-                lang: String
+                lang: String?
             ): com.example.network.WindyWebcamsResponse {
                 requestedRadii.add(nearby)
                 requestedOffsets.add(offset)
@@ -1576,15 +1577,104 @@ class ExampleRobolectricTest {
         assertEquals("17:20", com.example.ui.screens.computeGoldenHourClock("18:05"))
     }
 
+    @Test
+    fun `verify v4 notification channels, Windy key sanitization, and webcam sky verification`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+
+        // 1. Upgraded v4 notification channels use HIGH/DEFAULT importance for heads-up alerts
+        SevereWeatherNotifier.ensureChannelsCreated(context)
+        val severeChannel = nm.getNotificationChannel(SevereWeatherNotifier.CHANNEL_SEVERE_ALERTS)
+        val rainChannel = nm.getNotificationChannel(SevereWeatherNotifier.CHANNEL_RAIN_ALERTS)
+        val updateChannel = nm.getNotificationChannel(SevereWeatherNotifier.CHANNEL_APP_UPDATES)
+        assertEquals(android.app.NotificationManager.IMPORTANCE_HIGH, severeChannel?.importance)
+        assertEquals(android.app.NotificationManager.IMPORTANCE_DEFAULT, rainChannel?.importance)
+        assertEquals(android.app.NotificationManager.IMPORTANCE_HIGH, updateChannel?.importance)
+        assertTrue(severeChannel?.shouldVibrate() == true)
+
+        // 2. Notification permission prompt flag persists properly
+        val prefs = com.example.data.WeatherPreferences(context)
+        assertFalse(prefs.hasPromptedNotificationPermission())
+        prefs.markNotificationPermissionPrompted()
+        assertTrue(prefs.hasPromptedNotificationPermission())
+
+        // 3. Windy API key sanitization handles both key names, quotes, whitespace, and placeholders
+        assertEquals("xyz987", com.example.data.WebcamRepository.sanitizeApiKey("WINDY_API_KEY=\"xyz987\"\n"))
+        assertEquals("abc123", com.example.data.WebcamRepository.sanitizeApiKey(" 'WINDY_WEBCAMS_API_KEY=abc123' "))
+        assertFalse(com.example.data.WebcamRepository(apiKeyProvider = { "placeholder" }).isApiKeyConfigured())
+        assertFalse(com.example.data.WebcamRepository(apiKeyProvider = { "your_api_key_here" }).isApiKeyConfigured())
+        assertFalse(com.example.data.WebcamRepository(apiKeyProvider = { "WINDY_API_KEY=" }).isApiKeyConfigured())
+        assertTrue(com.example.data.WebcamRepository(apiKeyProvider = { "WINDY_API_KEY=realKey12345" }).isApiKeyConfigured())
+
+        // 4. WebcamWeatherVerifier sky classification & safety invariants
+        fun buildTestPixels(width: Int, height: Int, skyColor: Int, lowerA: Int, lowerB: Int): IntArray {
+            val arr = IntArray(width * height)
+            val skyRows = (height * 0.42f).toInt()
+            for (y in 0 until height) {
+                for (x in 0 until width) {
+                    arr[y * width + x] = if (y < skyRows) skyColor else if ((x + y) % 2 == 0) lowerA else lowerB
+                }
+            }
+            return arr
+        }
+
+        val clearPixels = buildTestPixels(64, 36, android.graphics.Color.rgb(58, 136, 224), android.graphics.Color.rgb(45, 90, 50), android.graphics.Color.rgb(120, 140, 100))
+        val clearMetrics = com.example.util.WebcamWeatherVerifier.analyzePixels(clearPixels, 64, 36)!!
+        val clearClass = com.example.util.WebcamWeatherVerifier.classifySkyMetrics(clearMetrics)!!
+        assertEquals(com.example.util.WebcamSkyCondition.CLEAR_SKY, clearClass.condition)
+
+        val overcastPixels = buildTestPixels(64, 36, android.graphics.Color.rgb(168, 172, 176), android.graphics.Color.rgb(50, 58, 60), android.graphics.Color.rgb(118, 124, 126))
+        val overcastMetrics = com.example.util.WebcamWeatherVerifier.analyzePixels(overcastPixels, 64, 36)!!
+        val overcastClass = com.example.util.WebcamWeatherVerifier.classifySkyMetrics(overcastMetrics)!!
+        assertEquals(com.example.util.WebcamSkyCondition.OVERCAST, overcastClass.condition)
+
+        val fogPixels = buildTestPixels(64, 36, android.graphics.Color.rgb(196, 198, 200), android.graphics.Color.rgb(184, 186, 188), android.graphics.Color.rgb(208, 210, 212))
+        val fogMetrics = com.example.util.WebcamWeatherVerifier.analyzePixels(fogPixels, 64, 36)!!
+        val fogClass = com.example.util.WebcamWeatherVerifier.classifySkyMetrics(fogMetrics)!!
+        assertEquals(com.example.util.WebcamSkyCondition.FOG_OR_HAZE, fogClass.condition)
+
+        val stormPixels = buildTestPixels(64, 36, android.graphics.Color.rgb(72, 76, 84), android.graphics.Color.rgb(30, 35, 38), android.graphics.Color.rgb(92, 98, 102))
+        val stormMetrics = com.example.util.WebcamWeatherVerifier.analyzePixels(stormPixels, 64, 36)!!
+        val stormClass = com.example.util.WebcamWeatherVerifier.classifySkyMetrics(stormMetrics)!!
+        assertEquals(com.example.util.WebcamSkyCondition.DARK_CLOUDS, stormClass.condition)
+
+        val nightPixels = buildTestPixels(64, 36, android.graphics.Color.rgb(8, 12, 22), android.graphics.Color.rgb(10, 14, 18), android.graphics.Color.rgb(20, 24, 30))
+        val nightMetrics = com.example.util.WebcamWeatherVerifier.analyzePixels(nightPixels, 64, 36)!!
+        org.junit.Assert.assertNull(com.example.util.WebcamWeatherVerifier.classifySkyMetrics(nightMetrics))
+
+        // Must refine ambiguous daytime sky code (3 -> 0) when confident, but NEVER override thunderstorm (95) or night
+        val refinedFromOvercast = com.example.util.WebcamWeatherVerifier.combineClassifications(
+            classifications = listOf(clearClass, clearClass),
+            currentWmoCode = 3,
+            isDay = true
+        )
+        assertEquals(0, refinedFromOvercast?.refinedWmoCode)
+
+        val thunderstormProtected = com.example.util.WebcamWeatherVerifier.combineClassifications(
+            classifications = listOf(clearClass, clearClass),
+            currentWmoCode = 95,
+            isDay = true
+        )
+        org.junit.Assert.assertNull(thunderstormProtected?.refinedWmoCode)
+
+        org.junit.Assert.assertNull(
+            com.example.util.WebcamWeatherVerifier.combineClassifications(
+                classifications = listOf(clearClass, clearClass),
+                currentWmoCode = 3,
+                isDay = false
+            )
+        )
+    }
+
     private fun syncRealAppScreenshots(assetsDir: java.io.File) {
-        val aistudioDir = java.io.File(assetsDir, "aistudio")
+        val screenshotsDir = java.io.File(assetsDir, "screenshots")
         val mappings = listOf(
-            "Screenshot_2026-11-28-16-00-59-855_com.example_22412794.jpg" to "screenshot_1_forecast.jpg",
-            "Screenshot_2026-11-28-16-01-04-901_com.example_d505c50a.jpg" to "screenshot_2_radar.jpg",
-            "Screenshot_2026-11-28-16-01-18-905_com.example_2b082131.jpg" to "screenshot_3_widgets.jpg"
+            "forecast_hero.jpg" to "screenshot_1_forecast.jpg",
+            "hourly_bento.jpg" to "screenshot_2_radar.jpg",
+            "settings_updater.jpg" to "screenshot_3_widgets.jpg"
         )
         mappings.forEach { (sourceName, targetName) ->
-            val src = java.io.File(aistudioDir, sourceName)
+            val src = java.io.File(screenshotsDir, sourceName)
             if (src.exists() && src.length() > 1000L) {
                 src.copyTo(java.io.File(assetsDir, targetName), overwrite = true)
             }

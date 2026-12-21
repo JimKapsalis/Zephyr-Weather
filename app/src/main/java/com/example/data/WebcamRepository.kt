@@ -97,7 +97,9 @@ class WebcamRepository(
         val key = sanitizeApiKey(apiKeyProvider())
         return key.isNotEmpty() &&
             !key.equals("placeholder", ignoreCase = true) &&
-            !key.startsWith("WINDY_WEBCAMS_API_KEY", ignoreCase = true)
+            !key.equals("your_api_key_here", ignoreCase = true) &&
+            !key.startsWith("WINDY_WEBCAMS_API_KEY", ignoreCase = true) &&
+            !key.startsWith("WINDY_API_KEY", ignoreCase = true)
     }
 
     suspend fun fetchNearbyWebcams(
@@ -178,7 +180,7 @@ class WebcamRepository(
         }.getOrElse { error ->
             val httpCode = (error as? retrofit2.HttpException)?.code()
             val friendlyMessage = when (httpCode) {
-                401, 403 -> "Windy API key was rejected (HTTP $httpCode). Check WINDY_WEBCAMS_API_KEY in Secrets."
+                401, 403 -> "Windy API key was rejected (HTTP $httpCode). Verify WINDY_WEBCAMS_API_KEY."
                 429 -> "Windy Webcams rate limit reached (HTTP 429). Please try again shortly."
                 else -> error.localizedMessage ?: "Unable to load nearby cameras"
             }
@@ -204,14 +206,30 @@ class WebcamRepository(
         var reportedTotal = 0
 
         for (pageIndex in 0 until MAX_PAGES_PER_QUERY) {
-            val response = apiService.getNearbyWebcams(
-                apiKey = apiKey,
-                nearby = nearbyParam,
-                include = "images,location,player,urls",
-                limit = PAGE_SIZE,
-                offset = offset,
-                lang = lang
-            )
+            val response = try {
+                apiService.getNearbyWebcams(
+                    apiKey = apiKey,
+                    nearby = nearbyParam,
+                    include = "images,location,player,urls",
+                    limit = PAGE_SIZE,
+                    offset = offset,
+                    lang = lang
+                )
+            } catch (httpError: retrofit2.HttpException) {
+                if (httpError.code() == 400 || httpError.code() == 422) {
+                    // Retry with minimal compatible include set for restricted or legacy keys
+                    apiService.getNearbyWebcams(
+                        apiKey = apiKey,
+                        nearby = nearbyParam,
+                        include = "images,location,urls",
+                        limit = PAGE_SIZE,
+                        offset = offset,
+                        lang = null
+                    )
+                } else {
+                    throw httpError
+                }
+            }
             val batch = response.webcams ?: response.result?.webcams ?: emptyList()
             val responseTotal = response.total ?: response.result?.total ?: batch.size
             if (pageIndex == 0) {
@@ -322,12 +340,21 @@ class WebcamRepository(
         }
 
         fun sanitizeApiKey(rawKey: String): String {
-            var cleaned = rawKey.trim()
-            if (cleaned.startsWith("WINDY_WEBCAMS_API_KEY=", ignoreCase = true)) {
+            var cleaned = rawKey.replace("\r", "").replace("\n", "").trim()
+            if (cleaned.length >= 2 &&
+                ((cleaned.startsWith("\"") && cleaned.endsWith("\"")) ||
+                    (cleaned.startsWith("'") && cleaned.endsWith("'")))
+            ) {
+                cleaned = cleaned.substring(1, cleaned.length - 1).trim()
+            }
+            if (cleaned.startsWith("WINDY_WEBCAMS_API_KEY=", ignoreCase = true) ||
+                cleaned.startsWith("WINDY_API_KEY=", ignoreCase = true)
+            ) {
                 cleaned = cleaned.substringAfter('=').trim()
             }
-            if ((cleaned.startsWith("\"") && cleaned.endsWith("\"")) ||
-                (cleaned.startsWith("'") && cleaned.endsWith("'"))
+            if (cleaned.length >= 2 &&
+                ((cleaned.startsWith("\"") && cleaned.endsWith("\"")) ||
+                    (cleaned.startsWith("'") && cleaned.endsWith("'")))
             ) {
                 cleaned = cleaned.substring(1, cleaned.length - 1).trim()
             }

@@ -384,6 +384,14 @@ class WeatherPreferences(context: Context) {
         prefs.edit(commit = true) { putInt(KEY_LAST_SEEN_VERSION_CODE, versionCode) }
     }
 
+    fun hasPromptedNotificationPermission(): Boolean = runCatching {
+        prefs.getBoolean(KEY_PROMPTED_NOTIFICATION_PERMISSION, false)
+    }.getOrDefault(false)
+
+    fun markNotificationPermissionPrompted() {
+        prefs.edit { putBoolean(KEY_PROMPTED_NOTIFICATION_PERMISSION, true) }
+    }
+
     companion object {
         const val DEFAULT_LARISSA_CITY_ID = 258576L
         const val DEFAULT_GITHUB_REPO_SLUG = "JimKapsalis/Zephyr-Weather"
@@ -413,6 +421,7 @@ class WeatherPreferences(context: Context) {
         private const val KEY_CACHED_UPDATE_NOTES = "cached_update_notes_v1"
         private const val KEY_CACHED_UPDATE_TOTAL_DOWNLOADS = "cached_update_total_downloads_v1"
         private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_app_version_code_v1"
+        private const val KEY_PROMPTED_NOTIFICATION_PERMISSION = "prompted_notification_permission_v1"
     }
 }
 
