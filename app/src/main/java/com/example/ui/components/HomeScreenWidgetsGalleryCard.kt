@@ -85,13 +85,16 @@ fun HomeScreenWidgetsGalleryCard(
     val windCompact = bundle?.let {
         ZephyrWidgetManager.formatCompactWindSpeed(it.current.windSpeedKmh, units)
     } ?: "12 km/h"
-    val clockLabel = bundle?.currentLocalTimeLabel ?: "14:30"
+    val clockLabel = units.formatClock(bundle?.currentLocalTimeLabel ?: "14:30")
     val rainNow = bundle?.hourly?.firstOrNull()?.precipProbability
         ?: bundle?.daily?.firstOrNull()?.maxPrecipProb
         ?: 10
     val solarWindow = bundle?.daily?.firstOrNull()?.let {
-        if (it.sunriseTime.isNotBlank() && it.sunsetTime.isNotBlank()) "${it.sunriseTime}–${it.sunsetTime}" else null
-    } ?: "06:55–19:35"
+        if (it.sunriseTime.isNotBlank() && it.sunsetTime.isNotBlank()) {
+            "${units.formatClock(it.sunriseTime)}–${units.formatClock(it.sunsetTime)}"
+        } else null
+    } ?: "${units.formatClock("06:55")}–${units.formatClock("19:35")}"
+    val sunPct = ((bundle?.sunProgressFraction ?: 0.58f)).coerceIn(0f, 1f)
 
     val entries = remember {
         listOf(
@@ -184,7 +187,7 @@ fun HomeScreenWidgetsGalleryCard(
                     border = BorderStroke(1.dp, CyanGlow.copy(alpha = 0.55f))
                 ) {
                     Text(
-                        text = if (isGreek) "4 ΝΕΑ WIDGETS" else "4 NEW WIDGETS",
+                        text = if (isGreek) "4 ΑΝΑΝΕΩΜΕΝΑ WIDGETS" else "4 REDESIGNED",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = CyanGlow,
@@ -348,6 +351,7 @@ fun HomeScreenWidgetsGalleryCard(
                             humidity = humidity,
                             windCompact = windCompact,
                             solarWindow = solarWindow,
+                            sunFraction = sunPct,
                             isGreek = isGreek
                         )
                     }
@@ -390,12 +394,18 @@ private fun LiquidWidgetMiniPreview(
     humidity: Int,
     windCompact: String,
     solarWindow: String,
+    sunFraction: Float,
     isGreek: Boolean
 ) {
+    val aqiAccent = when {
+        aqiVal <= 50 -> EmeraldBreeze
+        aqiVal <= 100 -> AmberSol
+        else -> MaterialTheme.colorScheme.error
+    }
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = Color(0xFF071A32).copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.42f)),
+        shape = RoundedCornerShape(22.dp),
+        color = Color(0xFF06162B).copy(alpha = 0.84f),
+        border = BorderStroke(1.1.dp, accent.copy(alpha = 0.50f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         when (id) {
@@ -403,7 +413,7 @@ private fun LiquidWidgetMiniPreview(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 13.dp, vertical = 11.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -412,18 +422,33 @@ private fun LiquidWidgetMiniPreview(
                         Text(shortTemp, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Light)
                         Text(condLabel, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.80f))
                     }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.White.copy(alpha = 0.10f),
-                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f))
-                    ) {
-                        Text(
-                            text = "$highStr / $lowStr · $rainNow%",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.White.copy(alpha = 0.11f),
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.24f))
+                        ) {
+                            Text(
+                                text = "H $highStr · L $lowStr",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = CyanZephyr.copy(alpha = 0.26f),
+                            border = BorderStroke(0.8.dp, CyanGlow.copy(alpha = 0.65f))
+                        ) {
+                            Text(
+                                text = "💧 $rainNow%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CyanGlow,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -433,7 +458,7 @@ private fun LiquidWidgetMiniPreview(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -441,6 +466,12 @@ private fun LiquidWidgetMiniPreview(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(clockLabel, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(22.dp)
+                                .background(Color.White.copy(alpha = 0.24f))
+                        )
                         Text("$shortTemp · $cityName", style = MaterialTheme.typography.labelMedium, color = CyanGlow, fontWeight = FontWeight.Bold)
                     }
                     Row(
@@ -456,8 +487,8 @@ private fun LiquidWidgetMiniPreview(
                         ).forEachIndexed { idx, (label, temp) ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (idx == 0) CyanZephyr.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.08f),
-                                border = BorderStroke(0.8.dp, if (idx == 0) CyanGlow else Color.White.copy(alpha = 0.16f)),
+                                color = if (idx == 0) CyanZephyr.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.08f),
+                                border = BorderStroke(0.9.dp, if (idx == 0) CyanGlow else Color.White.copy(alpha = 0.16f)),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(
@@ -485,8 +516,49 @@ private fun LiquidWidgetMiniPreview(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("$cityName · $solarWindow", style = MaterialTheme.typography.labelSmall, color = CyanGlow, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text("AQI $aqiVal · $shortTemp", style = MaterialTheme.typography.labelSmall, color = EmeraldBreeze, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            "$cityName · $solarWindow",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyanGlow,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = aqiAccent.copy(alpha = 0.22f),
+                            border = BorderStroke(0.8.dp, aqiAccent.copy(alpha = 0.65f))
+                        ) {
+                            Text(
+                                "AQI $aqiVal",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = aqiAccent,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(shortTemp, style = MaterialTheme.typography.labelLarge, color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                    // Solar daylight progress bar mirror
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.18f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(sunFraction)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    Brush.horizontalGradient(listOf(CyanZephyr, AmberSol))
+                                )
+                        )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -496,8 +568,8 @@ private fun LiquidWidgetMiniPreview(
                         days.forEachIndexed { idx, d ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (idx == 0) AmberSol.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.08f),
-                                border = BorderStroke(0.8.dp, if (idx == 0) AmberSol.copy(alpha = 0.70f) else Color.White.copy(alpha = 0.16f)),
+                                color = if (idx == 0) CyanZephyr.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f),
+                                border = BorderStroke(0.8.dp, if (idx == 0) CyanGlow else Color.White.copy(alpha = 0.16f)),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(
@@ -526,6 +598,12 @@ private fun LiquidWidgetMiniPreview(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("$clockLabel · $cityName", style = MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(16.dp)
+                                .background(Color.White.copy(alpha = 0.22f))
+                        )
                         Text("$shortTemp · $highStr/$lowStr", style = MaterialTheme.typography.labelMedium, color = CyanGlow, fontWeight = FontWeight.Bold)
                     }
                     Row(
@@ -533,22 +611,31 @@ private fun LiquidWidgetMiniPreview(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf(
-                            (if (isGreek) "Αίσθηση" else "Feels") to feelsTemp,
-                            (if (isGreek) "Άνεμος" else "Wind") to windCompact,
-                            "AQI" to "$humidity% · $aqiVal"
-                        ).forEach { (k, v) ->
+                            Triple(if (isGreek) "Αίσθηση" else "Feels", feelsTemp, Color.White.copy(alpha = 0.10f)),
+                            Triple(if (isGreek) "Άνεμος" else "Wind", windCompact, Color.White.copy(alpha = 0.10f)),
+                            Triple("HUM · AQI", "$humidity% · $aqiVal", aqiAccent.copy(alpha = 0.22f))
+                        ).forEachIndexed { idx, (k, v, bg) ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color.White.copy(alpha = 0.09f),
-                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
+                                color = bg,
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (idx == 2) aqiAccent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.18f)
+                                ),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp)
                                 ) {
-                                    Text(k, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.68f), maxLines = 1)
-                                    Text(v, style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text(k, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.72f), maxLines = 1)
+                                    Text(
+                                        v,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (idx == 2) aqiAccent else Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }

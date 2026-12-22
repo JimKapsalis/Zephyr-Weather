@@ -8,7 +8,7 @@
     android:paddingHorizontal="14dp"
     android:paddingVertical="12dp">
 
-    <!-- 1. Hero Header: Live Clock + City on Left, Weather Icon + Temp + H/L on Right -->
+    <!-- 1. Hero Header: Dynamic 24h/12h Clock + City on Left, Icon + Temp + H/L on Right -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -18,7 +18,7 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1.1"
+            android:layout_weight="1.15"
             android:orientation="vertical">
 
             <TextClock
@@ -31,14 +31,17 @@
                 android:includeFontPadding="false"
                 android:letterSpacing="-0.03"
                 android:maxLines="1"
+                android:shadowColor="#55000000"
+                android:shadowDy="2"
+                android:shadowRadius="5"
                 android:text="14:30"
                 android:textColor="#FFFFFF"
-                android:textSize="32sp" />
+                android:textSize="30sp" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -56,11 +59,18 @@
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
                     android:maxLines="1"
-                    android:text="Athens · Sun, Dec 6"
+                    android:text="Athens · Tue, Dec 22"
                     android:textColor="#BAE6FD"
-                    android:textSize="11sp" />
+                    android:textSize="10.5sp" />
             </LinearLayout>
         </LinearLayout>
+
+        <TextView
+            android:layout_width="1dp"
+            android:layout_height="36dp"
+            android:layout_marginHorizontal="8dp"
+            android:background="#32FFFFFF"
+            android:text="" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -91,23 +101,26 @@
                     android:includeFontPadding="false"
                     android:letterSpacing="-0.03"
                     android:maxLines="1"
+                    android:shadowColor="#55000000"
+                    android:shadowDy="2"
+                    android:shadowRadius="5"
                     android:text="22°"
                     android:textColor="#FFFFFF"
-                    android:textSize="32sp" />
+                    android:textSize="30sp" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/widget_cmd_cond_hl"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="end"
                 android:maxLines="1"
                 android:text="Clear · 25°/14°"
                 android:textColor="#E0F2FE"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -133,11 +146,12 @@
                 android:id="@+id/widget_cmd_feels_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="sans-serif-bold"
+                android:letterSpacing="0.04"
                 android:maxLines="1"
                 android:text="FEELS LIKE"
                 android:textColor="#94A3B8"
-                android:textSize="8.5sp" />
+                android:textSize="8sp" />
 
             <TextView
                 android:id="@+id/widget_cmd_feels_val"
@@ -165,11 +179,12 @@
                 android:id="@+id/widget_cmd_wind_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="sans-serif-bold"
+                android:letterSpacing="0.04"
                 android:maxLines="1"
                 android:text="WIND"
                 android:textColor="#94A3B8"
-                android:textSize="8.5sp" />
+                android:textSize="8sp" />
 
             <TextView
                 android:id="@+id/widget_cmd_wind_val"
@@ -183,10 +198,11 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/widget_cmd_aqi_box"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/bg_liquid_capsule"
+            android:background="@drawable/bg_liquid_chip_good"
             android:gravity="center"
             android:orientation="vertical"
             android:paddingHorizontal="6dp"
@@ -196,11 +212,12 @@
                 android:id="@+id/widget_cmd_hum_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="sans-serif-bold"
+                android:letterSpacing="0.04"
                 android:maxLines="1"
                 android:text="HUM · AQI"
-                android:textColor="#94A3B8"
-                android:textSize="8.5sp" />
+                android:textColor="#D1FAE5"
+                android:textSize="8sp" />
 
             <TextView
                 android:id="@+id/widget_cmd_hum_val"
@@ -237,16 +254,17 @@
                 android:id="@+id/widget_cmd_h1_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-bold"
                 android:maxLines="1"
                 android:text="Now"
                 android:textColor="#FFFFFF"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
 
             <ImageView
                 android:id="@+id/widget_cmd_h1_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="19dp"
+                android:layout_height="19dp"
                 android:layout_marginVertical="2dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_widget_sun" />
@@ -258,8 +276,8 @@
                 android:fontFamily="sans-serif-bold"
                 android:maxLines="1"
                 android:text="22° · 0%"
-                android:textColor="#E0F2FE"
-                android:textSize="10sp" />
+                android:textColor="#F0F9FF"
+                android:textSize="9.5sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -276,16 +294,17 @@
                 android:id="@+id/widget_cmd_h2_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="15:00"
                 android:textColor="#CBD5E1"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
 
             <ImageView
                 android:id="@+id/widget_cmd_h2_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="19dp"
+                android:layout_height="19dp"
                 android:layout_marginVertical="2dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_widget_partly_sunny" />
@@ -298,7 +317,7 @@
                 android:maxLines="1"
                 android:text="23° · 10%"
                 android:textColor="#FFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -315,16 +334,17 @@
                 android:id="@+id/widget_cmd_h3_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="16:00"
                 android:textColor="#CBD5E1"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
 
             <ImageView
                 android:id="@+id/widget_cmd_h3_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="19dp"
+                android:layout_height="19dp"
                 android:layout_marginVertical="2dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_widget_rain" />
@@ -337,7 +357,7 @@
                 android:maxLines="1"
                 android:text="20° · 35%"
                 android:textColor="#FFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -353,16 +373,17 @@
                 android:id="@+id/widget_cmd_h4_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="17:00"
                 android:textColor="#CBD5E1"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
 
             <ImageView
                 android:id="@+id/widget_cmd_h4_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="19dp"
+                android:layout_height="19dp"
                 android:layout_marginVertical="2dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_widget_moon" />
@@ -375,19 +396,19 @@
                 android:maxLines="1"
                 android:text="18° · 20%"
                 android:textColor="#FFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 4. 4-Day Compact Outlook Row -->
+    <!-- 4. 4-Day Compact Outlook Dock with vertical hairlines -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="7dp"
         android:background="@drawable/bg_liquid_capsule"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
+        android:paddingHorizontal="6dp"
         android:paddingVertical="6dp">
 
         <LinearLayout
@@ -405,7 +426,7 @@
                 android:maxLines="1"
                 android:text="Mon"
                 android:textColor="#BAE6FD"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_cmd_d1_icon"
@@ -423,8 +444,14 @@
                 android:maxLines="1"
                 android:text="24/13"
                 android:textColor="#FFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
         </LinearLayout>
+
+        <TextView
+            android:layout_width="1dp"
+            android:layout_height="14dp"
+            android:background="#28FFFFFF"
+            android:text="" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -441,7 +468,7 @@
                 android:maxLines="1"
                 android:text="Tue"
                 android:textColor="#BAE6FD"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_cmd_d2_icon"
@@ -459,8 +486,14 @@
                 android:maxLines="1"
                 android:text="21/12"
                 android:textColor="#FFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
         </LinearLayout>
+
+        <TextView
+            android:layout_width="1dp"
+            android:layout_height="14dp"
+            android:background="#28FFFFFF"
+            android:text="" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -477,7 +510,7 @@
                 android:maxLines="1"
                 android:text="Wed"
                 android:textColor="#BAE6FD"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_cmd_d3_icon"
@@ -495,8 +528,14 @@
                 android:maxLines="1"
                 android:text="19/11"
                 android:textColor="#FFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
         </LinearLayout>
+
+        <TextView
+            android:layout_width="1dp"
+            android:layout_height="14dp"
+            android:background="#28FFFFFF"
+            android:text="" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -513,7 +552,7 @@
                 android:maxLines="1"
                 android:text="Thu"
                 android:textColor="#BAE6FD"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_cmd_d4_icon"
@@ -531,7 +570,7 @@
                 android:maxLines="1"
                 android:text="23/13"
                 android:textColor="#FFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

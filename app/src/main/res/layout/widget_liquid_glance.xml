@@ -8,42 +8,49 @@
     android:paddingHorizontal="14dp"
     android:paddingVertical="13dp">
 
-    <!-- Top Row: City + Weather Icon -->
+    <!-- Top Row: Frosted Location Chip + Crisp Weather Icon -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <ImageView
-            android:layout_width="11dp"
-            android:layout_height="11dp"
-            android:layout_marginEnd="4dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_widget_location_arrow" />
-
-        <TextView
-            android:id="@+id/widget_glance_city"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:text="Athens"
-            android:textColor="#E2F4FF"
-            android:textSize="13sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="11dp"
+                android:layout_height="11dp"
+                android:layout_marginEnd="4dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_location_arrow" />
+
+            <TextView
+                android:id="@+id/widget_glance_city"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-bold"
+                android:maxLines="1"
+                android:text="Athens"
+                android:textColor="#F0F9FF"
+                android:textSize="13sp" />
+        </LinearLayout>
 
         <ImageView
             android:id="@+id/widget_glance_icon"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginStart="6dp"
             android:contentDescription="@null"
             android:src="@drawable/ic_widget_sun" />
     </LinearLayout>
 
-    <!-- Center Hero Temperature & Condition -->
+    <!-- Center Editorial Hero Temperature + Condition + Feels-Like -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -59,9 +66,12 @@
             android:includeFontPadding="false"
             android:letterSpacing="-0.04"
             android:maxLines="1"
+            android:shadowColor="#55000000"
+            android:shadowDy="2"
+            android:shadowRadius="6"
             android:text="22°"
             android:textColor="#FFFFFF"
-            android:textSize="42sp" />
+            android:textSize="44sp" />
 
         <TextView
             android:id="@+id/widget_glance_condition"
@@ -76,37 +86,47 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- Bottom Liquid Glass Capsule: High/Low & Rain % -->
+    <!-- Bottom Split Dual-Pill Dock: High/Low Range + Rain Probability Chip -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_liquid_capsule"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="10dp"
-        android:paddingVertical="6dp">
+        android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/widget_glance_hi_lo"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:text="H 25° · L 14°"
-            android:textColor="#F0F9FF"
-            android:textSize="10.5sp" />
+            android:background="@drawable/bg_liquid_capsule"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="5dp">
+
+            <TextView
+                android:id="@+id/widget_glance_hi_lo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-bold"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="H 25° · L 14°"
+                android:textColor="#F8FAFC"
+                android:textSize="10.5sp" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/widget_glance_rain"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_liquid_chip"
             android:fontFamily="sans-serif-bold"
             android:maxLines="1"
-            android:text="10%"
-            android:textColor="#7DD3FC"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="5dp"
+            android:text="💧 10%"
+            android:textColor="#BAE6FD"
             android:textSize="10.5sp" />
     </LinearLayout>
 </LinearLayout>

@@ -1912,6 +1912,9 @@ fun CurrentWeatherHeroSection(
 
     val cityTitle = bundle?.cityName?.takeIf { it.isNotBlank() }
         ?: "Zephyr Weather"
+    val displayClockLabel = remember(liveClockLabel, units.use24HourClock) {
+        units.formatClock(liveClockLabel)
+    }
     val locationSubtitle = if (bundle != null) {
         val isAthensZone = bundle.timezoneId.equals("Europe/Athens", ignoreCase = true)
         val localLabel = if (isAthensZone) {
@@ -1928,9 +1931,9 @@ fun CurrentWeatherHeroSection(
         } else {
             ""
         }
-        "${bundle.regionName}, ${bundle.countryName}$elevText • $localLabel $liveClockLabel"
+        "${bundle.regionName}, ${bundle.countryName}$elevText • $localLabel $displayClockLabel"
     } else {
-        if (language == AppLanguage.GREEK) "Zephyr Weather • Τοπική Ώρα $liveClockLabel" else "Zephyr Weather • Local Time $liveClockLabel"
+        if (language == AppLanguage.GREEK) "Zephyr Weather • Τοπική Ώρα $displayClockLabel" else "Zephyr Weather • Local Time $displayClockLabel"
     }
 
     val temperatureDisplay = remember(bundle?.current?.tempC, units.useFahrenheit) {
@@ -2047,7 +2050,7 @@ fun CurrentWeatherHeroSection(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = liveClockLabel,
+                                text = displayClockLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
@@ -2167,41 +2170,6 @@ fun CurrentWeatherHeroSection(
                             softWrap = false,
                             modifier = Modifier.testTag("hero_condition_label")
                         )
-                        val camLabel = bundle?.webcamVerifiedSkyLabel
-                        if (!camLabel.isNullOrBlank() && (bundle.webcamVerifiedCount > 0)) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = EmeraldBreeze.copy(alpha = 0.16f),
-                                border = BorderStroke(0.9.dp, EmeraldBreeze.copy(alpha = 0.50f)),
-                                modifier = Modifier.testTag("hero_cam_verified_badge")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = WeatherIcons.CheckCircle,
-                                        contentDescription = null,
-                                        tint = EmeraldBreeze,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                    Text(
-                                        text = if (language == AppLanguage.GREEK) {
-                                            "Επιβ. κάμερας (${bundle.webcamVerifiedCount})"
-                                        } else {
-                                            "Cam verified (${bundle.webcamVerifiedCount})"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = EmeraldBreeze,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
 

@@ -182,6 +182,7 @@ class WebcamRepository(
             val friendlyMessage = when (httpCode) {
                 401, 403 -> "Windy API key was rejected (HTTP $httpCode). Verify WINDY_WEBCAMS_API_KEY."
                 429 -> "Windy Webcams rate limit reached (HTTP 429). Please try again shortly."
+                400, 404, 422 -> "Windy Webcams query was rejected (HTTP $httpCode). Tap Retry to refresh."
                 else -> error.localizedMessage ?: "Unable to load nearby cameras"
             }
             TownWebcamsUiState.Error(
@@ -218,14 +219,29 @@ class WebcamRepository(
             } catch (httpError: retrofit2.HttpException) {
                 if (httpError.code() == 400 || httpError.code() == 422) {
                     // Retry with minimal compatible include set for restricted or legacy keys
-                    apiService.getNearbyWebcams(
-                        apiKey = apiKey,
-                        nearby = nearbyParam,
-                        include = "images,location,urls",
-                        limit = PAGE_SIZE,
-                        offset = offset,
-                        lang = null
-                    )
+                    try {
+                        apiService.getNearbyWebcams(
+                            apiKey = apiKey,
+                            nearby = nearbyParam,
+                            include = "images,location,urls",
+                            limit = PAGE_SIZE,
+                            offset = offset,
+                            lang = null
+                        )
+                    } catch (retryError: retrofit2.HttpException) {
+                        if (retryError.code() == 400 || retryError.code() == 422) {
+                            apiService.getNearbyWebcams(
+                                apiKey = apiKey,
+                                nearby = nearbyParam,
+                                include = "images,location",
+                                limit = PAGE_SIZE.coerceAtMost(50),
+                                offset = offset,
+                                lang = null
+                            )
+                        } else {
+                            throw retryError
+                        }
+                    }
                 } else {
                     throw httpError
                 }

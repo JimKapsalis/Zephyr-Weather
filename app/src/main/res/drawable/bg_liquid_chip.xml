@@ -4,9 +4,9 @@
     <corners android:radius="50dp" />
     <gradient
         android:angle="0"
-        android:startColor="#3038BDF8"
-        android:endColor="#1EFFFFFF" />
+        android:startColor="#3B0EA5E9"
+        android:endColor="#2438BDF8" />
     <stroke
         android:width="0.9dp"
-        android:color="#52BAE6FD" />
+        android:color="#7A7DD3FC" />
 </shape>

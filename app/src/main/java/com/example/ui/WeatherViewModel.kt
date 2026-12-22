@@ -1105,10 +1105,11 @@ class WeatherViewModel(
                 return@update state
             }
             val refreshMsg = if (showRefreshConfirmation) {
+                val formattedClock = state.units.formatClock(bundle.currentLocalTimeLabel)
                 if (state.language == AppLanguage.GREEK) {
-                    "Η πρόγνωση ενημερώθηκε • ${bundle.cityName} (${bundle.currentLocalTimeLabel})"
+                    "Η πρόγνωση ενημερώθηκε • ${bundle.cityName} ($formattedClock)"
                 } else {
-                    "Forecast updated • ${bundle.cityName} (${bundle.currentLocalTimeLabel})"
+                    "Forecast updated • ${bundle.cityName} ($formattedClock)"
                 }
             } else {
                 null
@@ -1443,6 +1444,33 @@ class WeatherViewModel(
         preferences?.saveUseInHg(nextInHg)
         _uiState.update { state ->
             state.copy(units = state.units.copy(useInHg = nextInHg))
+        }
+    }
+
+    fun toggleClockFormat() {
+        val next24Hour = !_uiState.value.units.use24HourClock
+        preferences?.saveUse24HourClock(next24Hour)
+        var updatedUnits: WeatherUnits? = null
+        _uiState.update { state ->
+            val nextUnits = state.units.copy(use24HourClock = next24Hour)
+            updatedUnits = nextUnits
+            state.copy(units = nextUnits)
+        }
+        val ctx = appContext
+        val bundle = _uiState.value.primaryBundle
+        val unitsSnapshot = updatedUnits
+        if (ctx != null && bundle != null && unitsSnapshot != null) {
+            val lang = _uiState.value.language
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching {
+                    com.example.widget.ZephyrWidgetManager.updateAllWidgetsFromBundle(
+                        context = ctx,
+                        bundle = bundle,
+                        units = unitsSnapshot,
+                        language = lang
+                    )
+                }
+            }
         }
     }
 

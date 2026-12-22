@@ -4,7 +4,13 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.5.9] — Build 31 (Latest Official Release)
+## [v1.5.10] — Build 32 (Latest Official Release)
+
+- Bug fixes.
+
+---
+
+## [v1.5.9] — Build 31
 
 ### 📦 Release Assets
 - **Package ID**: `com.jimkapsalis.zephyrweather`

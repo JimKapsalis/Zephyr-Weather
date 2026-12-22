@@ -114,7 +114,7 @@ fun WhatsNewChangelogDialog(
         parseMarkdownReleaseHighlights(remoteReleaseNotes)
     }
     val highlights = remember(parsedRemoteHighlights, defaultHighlights, isUpcomingUpdatePreview) {
-        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.9"))) {
+        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.10"))) {
             parsedRemoteHighlights
         } else {
             defaultHighlights

@@ -678,7 +678,7 @@ fun RadarTabScreen(
 
                             LazyRow(
                                 state = timelineListState,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("radar_timeline_row")
@@ -713,7 +713,7 @@ fun RadarTabScreen(
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = Color.White,
                                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                             )
                                         }
                                     }

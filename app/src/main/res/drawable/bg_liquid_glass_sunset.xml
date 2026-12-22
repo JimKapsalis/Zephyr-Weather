@@ -1,46 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Layer 1: Warm twilight indigo-amber liquid glass body -->
+    <!-- Twilight plum-indigo-amber liquid glass -->
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="34dp" />
+            <corners android:radius="32dp" />
             <gradient
                 android:angle="135"
-                android:startColor="#E84E244D"
-                android:centerColor="#E0241A46"
-                android:endColor="#EC0B1328" />
+                android:startColor="#F4582450"
+                android:centerColor="#EE281948"
+                android:endColor="#F7091124" />
             <stroke
-                android:width="1.3dp"
-                android:color="#80FDBA74" />
+                android:width="1.4dp"
+                android:color="#99FDBA74" />
         </shape>
     </item>
-    <!-- Layer 2: Golden sunset horizon caustic refraction -->
+    <!-- Golden sunset horizon caustic glow -->
     <item
         android:top="1dp"
         android:left="1dp"
         android:right="1dp"
         android:bottom="1dp">
         <shape android:shape="rectangle">
-            <corners android:radius="33dp" />
+            <corners android:radius="31dp" />
             <gradient
                 android:angle="315"
-                android:startColor="#44FB923C"
-                android:centerColor="#18FDE68A"
+                android:startColor="#55FB923C"
+                android:centerColor="#1EFDE68A"
                 android:endColor="#00000000" />
         </shape>
     </item>
-    <!-- Layer 3: Inner warm crystal meniscus ring -->
+    <!-- Soft violet base veil -->
     <item
-        android:top="1.5dp"
-        android:left="1.5dp"
-        android:right="1.5dp"
-        android:bottom="1.5dp">
+        android:top="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
         <shape android:shape="rectangle">
-            <corners android:radius="32.5dp" />
+            <corners android:radius="31dp" />
+            <gradient
+                android:angle="90"
+                android:startColor="#287C3AED"
+                android:centerColor="#00000000"
+                android:endColor="#1AFFF7ED" />
+        </shape>
+    </item>
+    <!-- Inner golden meniscus ring -->
+    <item
+        android:top="2dp"
+        android:left="2dp"
+        android:right="2dp"
+        android:bottom="2dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="30dp" />
             <solid android:color="#00000000" />
             <stroke
                 android:width="0.9dp"
-                android:color="#42FFF7ED" />
+                android:color="#48FFF7ED" />
         </shape>
     </item>
 </layer-list>

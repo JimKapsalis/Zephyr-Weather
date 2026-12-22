@@ -125,7 +125,8 @@ class WeatherPreferences(context: Context) {
             WeatherUnits(
                 useFahrenheit = prefs.getBoolean(KEY_USE_FAHRENHEIT, false),
                 useMph = prefs.getBoolean(KEY_USE_MPH, false),
-                useInHg = prefs.getBoolean(KEY_USE_INHG, false)
+                useInHg = prefs.getBoolean(KEY_USE_INHG, false),
+                use24HourClock = prefs.getBoolean(KEY_USE_24_HOUR_CLOCK, true)
             )
         }.getOrDefault(WeatherUnits())
     }
@@ -140,6 +141,10 @@ class WeatherPreferences(context: Context) {
 
     fun saveUseInHg(useInHg: Boolean) {
         prefs.edit { putBoolean(KEY_USE_INHG, useInHg) }
+    }
+
+    fun saveUse24HourClock(use24HourClock: Boolean) {
+        prefs.edit { putBoolean(KEY_USE_24_HOUR_CLOCK, use24HourClock) }
     }
 
     fun loadLanguage(): AppLanguage {
@@ -398,6 +403,7 @@ class WeatherPreferences(context: Context) {
         private const val KEY_USE_FAHRENHEIT = "use_fahrenheit"
         private const val KEY_USE_MPH = "use_mph"
         private const val KEY_USE_INHG = "use_inhg"
+        private const val KEY_USE_24_HOUR_CLOCK = "use_24_hour_clock"
         private const val KEY_APP_LANGUAGE = "app_language_v3"
         private const val KEY_PROVIDER = "weather_provider_multimodel_default_v5"
         private const val KEY_THEME = "app_theme"

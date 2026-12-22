@@ -6,7 +6,7 @@
 
 ### Crystal-Clear Liquid Glass • Multi-Model Forecast Precision • Live Worldwide Cameras & Doppler Radar
 
-[![Download APK](https://img.shields.io/badge/⬇_Download_Latest_APK-v1.5.9_(Build_31)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
+[![Download APK](https://img.shields.io/badge/⬇_Download_Latest_APK-v1.5.10_(Build_32)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=github&label=Total%20APK%20Downloads&color=0EA5E9)](https://github.com/JimKapsalis/Zephyr-Weather/releases)
 [![Latest Release](https://img.shields.io/github/v/release/JimKapsalis/Zephyr-Weather?style=for-the-badge&logo=tag&label=Release&color=38BDF8)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 [![CI Build](https://img.shields.io/github/actions/workflow/status/JimKapsalis/Zephyr-Weather/build-apk.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20Build)](https://github.com/JimKapsalis/Zephyr-Weather/actions/workflows/build-apk.yml)
@@ -46,9 +46,9 @@
 
 | Asset | Package ID | Version | Build | Direct Link |
 | :--- | :--- | :---: | :---: | :---: |
-| **`ZephyrWeather.1.5.9.apk`** | `com.jimkapsalis.zephyrweather` | **`v1.5.9`** | `Build 31` (`versionCode 31`) | [**⬇ Latest Release**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest) • [**Direct APK (`ZephyrWeather.apk`)**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.apk) |
+| **`ZephyrWeather.1.5.10.apk`** | `com.jimkapsalis.zephyrweather` | **`v1.5.10`** | `Build 32` (`versionCode 32`) | [**⬇ Latest Release**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest) • [**Direct APK (`ZephyrWeather.apk`)**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.apk) |
 
-- **All Releases & History**: [`GitHub Releases`](https://github.com/JimKapsalis/Zephyr-Weather/releases) • [`v1.5.9 Release Notes`](./releases/RELEASE_NOTES_v1.5.9.md) • [`CHANGELOG.md`](./CHANGELOG.md) • [`CONTRIBUTING.md`](./CONTRIBUTING.md)
+- **All Releases & History**: [`GitHub Releases`](https://github.com/JimKapsalis/Zephyr-Weather/releases) • [`v1.5.10 Release Notes`](./releases/RELEASE_NOTES_v1.5.10.md) • [`CHANGELOG.md`](./CHANGELOG.md) • [`CONTRIBUTING.md`](./CONTRIBUTING.md)
 - **Built-In GitHub Auto-Updater**: Checks GitHub Releases via Doze-batched background sync, displays exact live GitHub APK download stats, and installs updates with one tap in **Settings → GitHub Releases App Updater**.
 
 ---
@@ -83,10 +83,10 @@
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>📷 Live Worldwide Town Cameras (1-Min Refresh)</h3>
+      <h3>📷 Live Worldwide Town Cameras & Sky Verification</h3>
       <ul>
-        <li><b>Guaranteed 60-Second Auto-Refresh</b> — Explicit 1-minute refresh tick, automatic Windy v3 token renewal, <code>FORCE_NETWORK</code> cache eviction, and local-timezone freshness badges (e.g. <code>12:24 • 2m ago</code>).</li>
-        <li><b>Radius Explorer & Fullscreen HD</b> — Scan <code>25 / 75 / 250 km</code> around any city worldwide, filter by community chips, and inspect live HD fullscreen feeds.</li>
+        <li><b>Guaranteed 60-Second Auto-Refresh</b> — Explicit 1-minute refresh tick, automatic Windy v3 token renewal, resilient minimal-include fallback, and local-timezone freshness badges (e.g. <code>02:59 • 7m ago</code>).</li>
+        <li><b>Silent Background Sky Accuracy</b> — Automatically cross-checks closest daytime outdoor cameras in the background to refine live sky conditions, plus <code>25 / 75 / 250 km</code> radius explorer and fullscreen HD feeds.</li>
       </ul>
     </td>
   </tr>
@@ -100,7 +100,7 @@
 | **2** | **Radar / Ραντάρ** | Interactive Satellite / Dark / Streets map + live RainViewer Doppler, EUMETSAT IR satellite clouds, curved wind streamlines & thermal probes |
 | **3** | **Cameras / Κάμερες** | Worldwide live webcams gallery (`25 / 75 / 250 km`), local-time freshness badges, guaranteed 1-min auto-refresh & fullscreen HD viewer |
 | **4** | **Cities / Πόλεις** | Saved cities swipe switcher, instant typo-tolerant Greek, Greeklish & global village search with elevation data |
-| **5** | **Settings / Ρυθμίσεις** | Bilingual `EN` / `ΕΛ`, units (`°C/°F`, `km/h`, `mph`, `kn`, `hPa`), 6 NWP model engines, permissions & GitHub Releases Auto-Updater |
+| **5** | **Settings / Ρυθμίσεις** | Bilingual `EN` / `ΕΛ`, units (`°C/°F`, `km/h`, `mph`, `hPa/inHg`, **24h/12h clock** defaulting to 24h), 6 NWP model engines, **Android 16–18 Live Updates**, Widget Studio & GitHub Auto-Updater |
 
 ---
 
@@ -138,7 +138,8 @@ Switch forecast engines anytime without losing cached cities. Every model uses `
 Additional fused meteorological telemetry:
 - **Air Quality (US & EU AQI)**: Real-time `PM2.5`, `PM10`, `O₃`, `NO₂`, and `CO`.
 - **Greek Village & Global Elevation Registry**: Typo-tolerant Greek, Greeklish, and global search with 90m Copernicus DEM elevation calibration.
-- **4 Liquid Glass Home Screen Widgets**: `Zephyr Glance (2×2)`, `Zephyr Chrono (4×2)`, `Zephyr Horizon (4×2)`, and `Zephyr Command (4×3)` available directly from your Android home screen widget picker.
+- **4 Redesigned Liquid Glass Home Screen Widgets**: `Zephyr Glance (2×2)` with split H/L & rain badge, `Zephyr Chrono (4×2)` with dynamic 24h/12h clock & 5-hour strip, `Zephyr Horizon (4×2)` with solar daylight progress bar, color-coded AQI chip & 5-day outlook, and `Zephyr Command (4×3)` all-in-one dashboard.
+- **Android 16–18 Ready Notifications**: Standard `BigTextStyle` alerts with `POST_PROMOTED_NOTIFICATIONS` Live Updates readiness for active severe thunderstorms (no custom notification `RemoteViews`).
 
 ---
 
@@ -192,7 +193,7 @@ cd Zephyr-Weather
 # 2. Run the full JUnit & Robolectric test suite
 ./gradlew :app:testDebugUnitTest
 
-# 3. Build the R8-minified Release APK (outputs ZephyrWeather.1.5.9.apk)
+# 3. Build the R8-minified Release APK (outputs ZephyrWeather.1.5.10.apk)
 ./gradlew :app:assembleRelease
 ```
 

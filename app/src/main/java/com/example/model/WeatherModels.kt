@@ -719,7 +719,8 @@ enum class HourlyChartMode(val title: String, val titleEl: String) {
 data class WeatherUnits(
     val useFahrenheit: Boolean = false,
     val useMph: Boolean = false,
-    val useInHg: Boolean = false
+    val useInHg: Boolean = false,
+    val use24HourClock: Boolean = true
 ) {
     fun formatTemp(celsius: Double, includeUnit: Boolean = true): String {
         val value = if (useFahrenheit) (celsius * 9.0 / 5.0 + 32.0).roundToInt() else celsius.roundToInt()
@@ -746,6 +747,30 @@ data class WeatherUnits(
         } else {
             "${hPa.roundToInt()} hPa"
         }
+    }
+
+    /**
+     * Formats an "HH:mm" clock string according to [use24HourClock] (defaults to 24-hour).
+     * Internal day/night and solar math should keep using raw "HH:mm".
+     */
+    fun formatClock(rawHHmm: String, includeAmPm: Boolean = true): String {
+        val trimmed = rawHHmm.trim()
+        if (use24HourClock) return trimmed
+        val match = CLOCK_24H_REGEX.matchEntire(trimmed) ?: return trimmed
+        val hour24 = match.groupValues[1].toIntOrNull()?.takeIf { it in 0..23 } ?: return trimmed
+        val minute = match.groupValues[2].toIntOrNull()?.takeIf { it in 0..59 } ?: return trimmed
+        val isPm = hour24 >= 12
+        val hour12 = when {
+            hour24 == 0 -> 12
+            hour24 > 12 -> hour24 - 12
+            else -> hour24
+        }
+        val minStr = String.format(Locale.US, "%02d", minute)
+        return if (includeAmPm) "$hour12:$minStr ${if (isPm) "PM" else "AM"}" else "$hour12:$minStr"
+    }
+
+    companion object {
+        private val CLOCK_24H_REGEX = Regex("""^(\d{1,2}):(\d{2})$""")
     }
 }
 

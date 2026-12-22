@@ -101,16 +101,17 @@ fun SettingsTabScreen(
     onToggleTemperatureUnit: () -> Unit,
     onToggleWindUnit: () -> Unit,
     onTogglePressureUnit: () -> Unit,
+    onToggleClockFormat: () -> Unit = {},
     onToggleEmyAlerts: () -> Unit,
     onToggleRainAlerts: () -> Unit,
     onRequestGpsLocation: () -> Unit,
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.5.9 (Build 31)",
+    appVersionLabel: String = "v1.5.10 (Build 32)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.5.9",
+    latestReleaseTag: String = "v1.5.10",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 0,
@@ -522,6 +523,16 @@ fun SettingsTabScreen(
                             onToggle = onTogglePressureUnit,
                             testTag = "toggle_pressure_unit"
                         )
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.10f),
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        )
+                        UnitToggleRow(
+                            title = if (isGreek) "Μορφή Ρολογιού" else "Clock Format",
+                            currentValue = if (units.use24HourClock) "24h" else "12h",
+                            onToggle = onToggleClockFormat,
+                            testTag = "toggle_clock_format"
+                        )
                     }
                 }
             }
@@ -837,6 +848,24 @@ fun SettingsTabScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = if (hasNotificationPermission) EmeraldBreeze else AmberSol
                                 )
+                                val promotedSupported = remember(hasNotificationPermission) {
+                                    com.example.util.SevereWeatherNotifier.isAndroid16Plus()
+                                }
+                                val promotedAllowed = remember(hasNotificationPermission) {
+                                    com.example.util.SevereWeatherNotifier.canPostPromotedNotifications(context)
+                                }
+                                if (promotedSupported) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = if (promotedAllowed) {
+                                            if (isGreek) "Android 16–18 Live Updates: Έτοιμο" else "Android 16–18 Live Updates: Ready"
+                                        } else {
+                                            if (isGreek) "Android 16–18 Live Updates: Τυπικές ειδοποιήσεις" else "Android 16–18 Live Updates: Standard alerts"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (promotedAllowed) CyanGlow else Color.White.copy(alpha = 0.65f)
+                                    )
+                                }
                             }
                             Switch(
                                 checked = rainAlertsEnabled && hasNotificationPermission,
@@ -1183,20 +1212,14 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.5.9 Build 31)
+        // Section 8: GitHub Releases App Updater (v1.5.10 Build 32)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## ✨ Zephyr Weather v1.5.9 (Build 31) — Ειδοποιήσεις & Επαλήθευση Ουρανού\n" +
-                        "• Διόρθωση Ειδοποιήσεων Android 13–16: Αναβάθμιση καναλιών σε υψηλή προτεραιότητα (v4) με ήχο/δόνηση και εμφανή ειδοποίηση heads-up, νέα μονόχρωμα εικονίδια γραμμής κατάστασης, αυτόματο αίτημα άδειας κατά την πρώτη εκκίνηση και νέο κουμπί «Δοκιμή Ειδοποίησης» στις Ρυθμίσεις.\n" +
-                        "• Επαλήθευση Καιρού από Κάμερες: Ελαφρύς επιτόπιος έλεγχος ουρανού από 1–3 κοντινές ζωντανές κάμερες ημέρας για ακριβέστερη ένδειξη συννεφιάς/αιθρίας/ομίχλης χωρίς επιβάρυνση RAM ή μπαταρίας.\n" +
-                        "• Βελτιωμένη Αξιοπιστία Windy Webcams: Ενισχυμένος έλεγχος API key, σαφείς προειδοποιήσεις CI για τα GitHub Releases και άμεσο κουμπί «Άνοιγμα Ζωντανού Χάρτη Windy» αν λείπει το κλειδί."
+                    "## Zephyr Weather v1.5.10 (Build 32)\n• Διορθώσεις σφαλμάτων."
                 } else {
-                    "## ✨ Zephyr Weather v1.5.9 (Build 31) — Reliable Notifications & Live Sky Check\n" +
-                        "• Fixed Android 13–16 Notifications: Upgraded notification channels to v4 (HIGH importance for severe & test alerts with sound/vibration and heads-up banners), added crisp monochrome status-bar icons, one-time first-launch permission prompt, OS notification status checks, and a 'Send Test Notification' button in Settings.\n" +
-                        "• Background Webcam Sky Verification: Ultra-lightweight on-device sky check using 1–3 closest active daytime webcams (~9 KB each, recycled immediately) to verify and refine clear/partly cloudy/overcast/fog conditions without altering sensor temperature, wind, or rain.\n" +
-                        "• Windy Webcams Diagnostics & Fallback: Hardened API key parsing, clear GitHub Actions secret diagnostics, and a one-tap 'Open Windy Live Map' fallback button when a build lacks an API key."
+                    "## Zephyr Weather v1.5.10 (Build 32)\n• Bug fixes."
                 }
             }
 

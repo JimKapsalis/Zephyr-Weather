@@ -8,18 +8,18 @@
     android:paddingHorizontal="14dp"
     android:paddingVertical="12dp">
 
-    <!-- Top Header: Live Clock Left, Hero Weather Right -->
+    <!-- Top Header: Dynamic 24h/12h Live Clock Left, Hero Weather Right -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <!-- Left: Live Clock + Date/Period -->
+        <!-- Left: Live Clock + Date/Period Pill -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1.15"
+            android:layout_weight="1.2"
             android:orientation="vertical">
 
             <TextClock
@@ -32,22 +32,33 @@
                 android:includeFontPadding="false"
                 android:letterSpacing="-0.03"
                 android:maxLines="1"
+                android:shadowColor="#55000000"
+                android:shadowDy="2"
+                android:shadowRadius="5"
                 android:text="14:30"
                 android:textColor="#FFFFFF"
-                android:textSize="34sp" />
+                android:textSize="32sp" />
 
             <TextView
                 android:id="@+id/widget_chrono_date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
-                android:text="Sun, Dec 6 · Afternoon"
+                android:text="Tue, Dec 22 · Afternoon"
                 android:textColor="#BAE6FD"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
+
+        <!-- Vertical glass hairline divider -->
+        <TextView
+            android:layout_width="1dp"
+            android:layout_height="38dp"
+            android:layout_marginHorizontal="10dp"
+            android:background="#36FFFFFF"
+            android:text="" />
 
         <!-- Right: Icon + Hero Temp + City/Condition -->
         <LinearLayout
@@ -65,8 +76,8 @@
 
                 <ImageView
                     android:id="@+id/widget_chrono_icon"
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
                     android:layout_marginEnd="6dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_widget_sun" />
@@ -79,6 +90,9 @@
                     android:includeFontPadding="false"
                     android:letterSpacing="-0.03"
                     android:maxLines="1"
+                    android:shadowColor="#55000000"
+                    android:shadowDy="2"
+                    android:shadowRadius="5"
                     android:text="22°"
                     android:textColor="#FFFFFF"
                     android:textSize="32sp" />
@@ -88,22 +102,22 @@
                 android:id="@+id/widget_chrono_city_cond"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="end"
                 android:maxLines="1"
                 android:text="Athens · Clear"
                 android:textColor="#E0F2FE"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Bottom Strip: 5 Liquid Glass Hourly Forecast Capsules -->
+    <!-- Bottom Strip: 5 Luminous Liquid Glass Hourly Forecast Capsules -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="9dp"
+        android:layout_marginTop="10dp"
         android:layout_weight="1"
         android:gravity="center_vertical"
         android:orientation="horizontal">
@@ -123,16 +137,17 @@
                 android:id="@+id/widget_chrono_h1_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-bold"
                 android:maxLines="1"
                 android:text="Now"
                 android:textColor="#FFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_chrono_h1_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="21dp"
+                android:layout_height="21dp"
                 android:layout_marginVertical="3dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_widget_sun" />
@@ -154,8 +169,8 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="0%"
-                android:textColor="#BAE6FD"
-                android:textSize="9.5sp" />
+                android:textColor="#E0F2FE"
+                android:textSize="9sp" />
         </LinearLayout>
 
         <!-- Slot 2 -->
@@ -173,16 +188,17 @@
                 android:id="@+id/widget_chrono_h2_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="15:00"
                 android:textColor="#CBD5E1"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_chrono_h2_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="21dp"
+                android:layout_height="21dp"
                 android:layout_marginVertical="3dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_widget_partly_sunny" />
@@ -205,7 +221,7 @@
                 android:maxLines="1"
                 android:text="10%"
                 android:textColor="#7DD3FC"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
 
         <!-- Slot 3 -->
@@ -223,16 +239,17 @@
                 android:id="@+id/widget_chrono_h3_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="16:00"
                 android:textColor="#CBD5E1"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_chrono_h3_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="21dp"
+                android:layout_height="21dp"
                 android:layout_marginVertical="3dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_widget_partly_sunny" />
@@ -255,7 +272,7 @@
                 android:maxLines="1"
                 android:text="15%"
                 android:textColor="#7DD3FC"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
 
         <!-- Slot 4 -->
@@ -273,16 +290,17 @@
                 android:id="@+id/widget_chrono_h4_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="17:00"
                 android:textColor="#CBD5E1"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_chrono_h4_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="21dp"
+                android:layout_height="21dp"
                 android:layout_marginVertical="3dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_widget_rain" />
@@ -305,7 +323,7 @@
                 android:maxLines="1"
                 android:text="40%"
                 android:textColor="#7DD3FC"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
 
         <!-- Slot 5 -->
@@ -322,16 +340,17 @@
                 android:id="@+id/widget_chrono_h5_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="18:00"
                 android:textColor="#CBD5E1"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_chrono_h5_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="21dp"
+                android:layout_height="21dp"
                 android:layout_marginVertical="3dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_widget_moon" />
@@ -354,7 +373,7 @@
                 android:maxLines="1"
                 android:text="20%"
                 android:textColor="#7DD3FC"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

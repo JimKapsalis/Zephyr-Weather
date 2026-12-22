@@ -31,6 +31,16 @@ object WebcamImageLoader {
         override fun sizeOf(key: String, value: CachedSnapshot): Int = value.sizeKb
     }
 
+    private val imageClient by lazy {
+        NetworkModule.sharedOkHttpClient.newBuilder()
+            .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(18, java.util.concurrent.TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+    }
+
     fun trimCache() {
         cache.trimToSize(512)
     }
@@ -84,7 +94,7 @@ object WebcamImageLoader {
     ): ImageBitmap? = runCatching {
         val requestBuilder = Request.Builder()
             .url(url)
-            .header("Accept", "image/*")
+            .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
             .header("User-Agent", "ZephyrWeatherAndroid/1.5.9")
         if (forceRefresh) {
             requestBuilder
@@ -93,7 +103,7 @@ object WebcamImageLoader {
                 .header("Pragma", "no-cache")
         }
         val request = requestBuilder.build()
-        NetworkModule.sharedOkHttpClient.newCall(request).execute().use { response ->
+        imageClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return@use null
             val bytes = response.body?.bytes() ?: return@use null
             if (bytes.isEmpty()) return@use null

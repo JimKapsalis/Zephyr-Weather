@@ -526,7 +526,7 @@ fun Helios24hChronoDialWidget(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = bundle.currentLocalTimeLabel,
+                            text = units.formatClock(bundle.currentLocalTimeLabel),
                             style = MaterialTheme.typography.displaySmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,

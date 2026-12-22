@@ -180,7 +180,7 @@ fun SetupContinueArrowButton(
 @Composable
 fun SetupAboutAndCreatorCard(
     language: AppLanguage,
-    appVersionLabel: String = "v1.5.9",
+    appVersionLabel: String = "v1.5.10",
     modifier: Modifier = Modifier
 ) {
     val isGreek = language == AppLanguage.GREEK

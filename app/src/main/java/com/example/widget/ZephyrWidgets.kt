@@ -84,6 +84,24 @@ object ZephyrWidgetManager {
         else -> if (isGreek) "Νύχτα" else "Night"
     }
 
+    fun formatCompactWidgetHour(rawHHmm: String, units: WeatherUnits): String {
+        if (units.use24HourClock) return rawHHmm
+        val formatted = units.formatClock(rawHHmm, includeAmPm = true)
+        return formatted.replace(":00 ", " ")
+    }
+
+    internal fun resolveAqiBadgeColors(usAqi: Int): Pair<Int, Int> = when {
+        usAqi <= 50 -> R.drawable.bg_liquid_chip_good to 0xFFA7F3D0.toInt()
+        usAqi <= 100 -> R.drawable.bg_liquid_chip_mod to 0xFFFDE68A.toInt()
+        else -> R.drawable.bg_liquid_chip_high to 0xFFFCA5A5.toInt()
+    }
+
+    private fun applyClockFormat(views: RemoteViews, textClockId: Int, units: WeatherUnits) {
+        val pattern = if (units.use24HourClock) "HH:mm" else "h:mm a"
+        views.setCharSequence(textClockId, "setFormat12Hour", pattern)
+        views.setCharSequence(textClockId, "setFormat24Hour", pattern)
+    }
+
     fun requestPinWidget(
         context: Context,
         providerClass: Class<out AppWidgetProvider>
@@ -265,7 +283,7 @@ object ZephyrWidgetManager {
         val rainProb = bundle.hourly.firstOrNull()?.precipProbability
             ?: bundle.daily.firstOrNull()?.maxPrecipProb
             ?: 0
-        views.setTextViewText(R.id.widget_glance_rain, "$rainProb%")
+        views.setTextViewText(R.id.widget_glance_rain, "💧 $rainProb%")
         return views
     }
 
@@ -281,6 +299,7 @@ object ZephyrWidgetManager {
         views.setInt(R.id.widget_chrono_root, "setBackgroundResource", resolveBgRes(bundle))
         views.setOnClickPendingIntent(R.id.widget_chrono_root, openAppPendingIntent(context))
 
+        applyClockFormat(views, R.id.widget_chrono_clock, units)
         val (dateStr, period) = resolveCityDateAndPeriod(bundle, isGreek)
         views.setTextViewText(R.id.widget_chrono_date, "$dateStr · $period")
         views.setImageViewResource(
@@ -314,7 +333,7 @@ object ZephyrWidgetManager {
         for (i in 0 until 5) {
             val h = hours.getOrNull(i)
             if (h != null) {
-                val label = if (i == 0) (if (isGreek) "Τώρα" else "Now") else h.displayHour
+                val label = if (i == 0) (if (isGreek) "Τώρα" else "Now") else formatCompactWidgetHour(h.displayHour, units)
                 views.setTextViewText(timeIds[i], label)
                 views.setImageViewResource(iconIds[i], iconResForCode(h.weatherCode, h.isDay))
                 views.setTextViewText(tempIds[i], units.formatTemp(h.tempC, false))
@@ -339,13 +358,21 @@ object ZephyrWidgetManager {
         views.setTextViewText(R.id.widget_horizon_city, bundle.cityName)
         val today = bundle.daily.firstOrNull()
         val solarSpan = if (today != null && today.sunriseTime.isNotBlank() && today.sunsetTime.isNotBlank()) {
-            " · ${today.sunriseTime}–${today.sunsetTime}"
+            val sr = units.formatClock(today.sunriseTime, includeAmPm = !units.use24HourClock)
+            val ss = units.formatClock(today.sunsetTime, includeAmPm = !units.use24HourClock)
+            " · $sr–$ss"
         } else {
             ""
         }
         views.setTextViewText(R.id.widget_horizon_meta, "${shortCondition(bundle, language)}$solarSpan")
-        views.setTextViewText(R.id.widget_horizon_aqi, "AQI ${bundle.airQuality.usAqi}")
+        val aqiVal = bundle.airQuality.usAqi
+        val (aqiBgRes, aqiTextColor) = resolveAqiBadgeColors(aqiVal)
+        views.setInt(R.id.widget_horizon_aqi, "setBackgroundResource", aqiBgRes)
+        views.setTextColor(R.id.widget_horizon_aqi, aqiTextColor)
+        views.setTextViewText(R.id.widget_horizon_aqi, "AQI $aqiVal")
         views.setTextViewText(R.id.widget_horizon_temp, units.formatTemp(bundle.current.tempC, false))
+        val sunPct = (bundle.sunProgressFraction * 100f).roundToInt().coerceIn(0, 100)
+        views.setProgressBar(R.id.widget_horizon_solar_progress, 100, sunPct, false)
 
         val nameIds = intArrayOf(
             R.id.widget_horizon_d1_name, R.id.widget_horizon_d2_name,
@@ -391,6 +418,7 @@ object ZephyrWidgetManager {
         views.setInt(R.id.widget_cmd_root, "setBackgroundResource", resolveBgRes(bundle))
         views.setOnClickPendingIntent(R.id.widget_cmd_root, openAppPendingIntent(context))
 
+        applyClockFormat(views, R.id.widget_cmd_clock, units)
         val (dateStr, _) = resolveCityDateAndPeriod(bundle, isGreek)
         views.setTextViewText(R.id.widget_cmd_city_date, "${bundle.cityName} · $dateStr")
         views.setImageViewResource(
@@ -410,8 +438,12 @@ object ZephyrWidgetManager {
         views.setTextViewText(R.id.widget_cmd_feels_val, units.formatTemp(bundle.current.feelsLikeC, false))
         views.setTextViewText(R.id.widget_cmd_wind_label, if (isGreek) "ΑΝΕΜΟΣ" else "WIND")
         views.setTextViewText(R.id.widget_cmd_wind_val, formatCompactWindSpeed(bundle.current.windSpeedKmh, units))
+        val cmdAqi = bundle.airQuality.usAqi
+        val (cmdAqiBg, cmdAqiColor) = resolveAqiBadgeColors(cmdAqi)
+        views.setInt(R.id.widget_cmd_aqi_box, "setBackgroundResource", cmdAqiBg)
+        views.setTextColor(R.id.widget_cmd_hum_val, cmdAqiColor)
         views.setTextViewText(R.id.widget_cmd_hum_label, if (isGreek) "ΥΓΡ · AQI" else "HUM · AQI")
-        views.setTextViewText(R.id.widget_cmd_hum_val, "${bundle.current.humidity}% · ${bundle.airQuality.usAqi}")
+        views.setTextViewText(R.id.widget_cmd_hum_val, "${bundle.current.humidity}% · $cmdAqi")
 
         // 4-hour strip
         val hTimeIds = intArrayOf(
@@ -430,7 +462,7 @@ object ZephyrWidgetManager {
         for (i in 0 until 4) {
             val h = hours.getOrNull(i)
             if (h != null) {
-                val label = if (i == 0) (if (isGreek) "Τώρα" else "Now") else h.displayHour
+                val label = if (i == 0) (if (isGreek) "Τώρα" else "Now") else formatCompactWidgetHour(h.displayHour, units)
                 views.setTextViewText(hTimeIds[i], label)
                 views.setImageViewResource(hIconIds[i], iconResForCode(h.weatherCode, h.isDay))
                 val t = units.formatTemp(h.tempC, false)

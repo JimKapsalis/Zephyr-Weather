@@ -1036,6 +1036,7 @@ fun ZephyrWeatherApp(
                                 onToggleTemperatureUnit = { viewModel.toggleTemperatureUnit() },
                                 onToggleWindUnit = { viewModel.toggleWindUnit() },
                                 onTogglePressureUnit = { viewModel.togglePressureUnit() },
+                                onToggleClockFormat = { viewModel.toggleClockFormat() },
                                 onToggleEmyAlerts = { viewModel.toggleEmyAlerts() },
                                 onToggleRainAlerts = { viewModel.toggleRainAlerts() },
                                 onRequestGpsLocation = triggerGpsLocate,

@@ -452,8 +452,8 @@ fun CamerasTabScreen(
                                     if (webcamsState is TownWebcamsUiState.Ready) {
                                         Surface(
                                             shape = RoundedCornerShape(50),
-                                            color = EmeraldBreeze.copy(alpha = 0.20f),
-                                            border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.60f))
+                                            color = Color(0xFF062C22).copy(alpha = 0.88f),
+                                            border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.82f))
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -474,7 +474,7 @@ fun CamerasTabScreen(
                                                     },
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.ExtraBold,
-                                                    color = EmeraldBreeze
+                                                    color = Color(0xFFD1FAE5)
                                                 )
                                             }
                                         }
@@ -948,10 +948,10 @@ private fun CommunityFilterChip(
 ) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = if (selected) EmeraldBreeze.copy(alpha = 0.24f) else Color(0xFF0A1D38).copy(alpha = 0.74f),
+        color = if (selected) Color(0xFF062C22).copy(alpha = 0.88f) else Color(0xFF0A1D38).copy(alpha = 0.78f),
         border = BorderStroke(
             width = 1.dp,
-            color = if (selected) EmeraldBreeze.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.16f)
+            color = if (selected) EmeraldBreeze.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.18f)
         ),
         modifier = modifier
             .clip(RoundedCornerShape(50))
@@ -961,7 +961,7 @@ private fun CommunityFilterChip(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-            color = if (selected) EmeraldBreeze else Color.White.copy(alpha = 0.80f),
+            color = if (selected) Color(0xFFD1FAE5) else Color.White.copy(alpha = 0.88f),
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
         )

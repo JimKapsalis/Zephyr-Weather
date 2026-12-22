@@ -95,6 +95,48 @@ object SevereWeatherNotifier {
         return permissionGranted && appNotificationsEnabled
     }
 
+    fun isAndroid16Plus(): Boolean = Build.VERSION.SDK_INT >= 36
+
+    /**
+     * Checks Android 16/17/18 (API 36+) Live Updates / Promoted Ongoing notification eligibility
+     * safely via reflection so older compileSdk / runtime versions never fail.
+     */
+    fun canPostPromotedNotifications(context: Context): Boolean {
+        if (!isAndroid16Plus() || !canPostNotifications(context)) return false
+        return runCatching {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                ?: return@runCatching false
+            val method = NotificationManager::class.java.getMethod("canPostPromotedNotifications")
+            (method.invoke(manager) as? Boolean) ?: false
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Opts an ongoing standard-template notification into Android 16–18 Live Updates
+     * (no custom RemoteViews, no colorization, channel importance >= IMPORTANCE_LOW).
+     */
+    fun applyLiveUpdatePromotionIfEligible(
+        builder: NotificationCompat.Builder,
+        context: Context,
+        isOngoing: Boolean
+    ): Boolean {
+        if (!isOngoing || !isAndroid16Plus() || !canPostPromotedNotifications(context)) return false
+        val extras = android.os.Bundle().apply {
+            putBoolean("android.requestPromotedOngoing", true)
+        }
+        builder.addExtras(extras)
+        builder.setOngoing(true)
+        builder.setAutoCancel(false)
+        return true
+    }
+
+    fun clearOngoingSevereAlert(context: Context) {
+        runCatching {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            manager?.cancel(NOTIFICATION_ID_SEVERE)
+        }
+    }
+
     fun isChannelEnabled(context: Context, channelId: String): Boolean {
         if (!canPostNotifications(context)) return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
@@ -386,6 +428,9 @@ object SevereWeatherNotifier {
                 alert.severity == SevereAlertSeverity.WARNING ||
                 (alert.type == SevereAlertType.RAIN_ONSET && alert.precipProbability >= 80 && alert.precipMm >= 2.2)
             if (!alert.isSevereOrRainActive || !isImportantAlert) {
+                if (alert.type == SevereAlertType.ALL_CLEAR) {
+                    clearOngoingSevereAlert(context)
+                }
                 return false
             }
 
@@ -424,7 +469,11 @@ object SevereWeatherNotifier {
             else -> R.drawable.ic_notification_rain
         }
 
-        val notification = NotificationCompat.Builder(context, channelId)
+        val isPromotedCandidate = !forceDispatch &&
+            alert.severity == SevereAlertSeverity.CRITICAL &&
+            isChannelEnabled(context, channelId)
+
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(smallIconRes)
             .setContentTitle(alert.title)
             .setContentText(alert.message)
@@ -436,7 +485,16 @@ object SevereWeatherNotifier {
             .setSilent(!forceDispatch && alert.severity == SevereAlertSeverity.ADVISORY)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
-            .build()
+            .setColorized(false)
+
+        if (isPromotedCandidate) {
+            applyLiveUpdatePromotionIfEligible(builder, context, isOngoing = true)
+            builder.setShortCriticalTextCompat(
+                alert.onsetHourLabel.takeIf { it.isNotBlank() && it != "--" }?.take(12)
+            )
+        }
+
+        val notification = builder.build()
 
         val dispatched = runCatching {
             val notifId = if (forceDispatch) NOTIFICATION_ID_TEST else NOTIFICATION_ID_SEVERE
@@ -810,5 +868,21 @@ object SevereWeatherNotifier {
         )
 
         return listOf(thunderAlert, heavyRainAlert)
+    }
+
+    /**
+     * Safely attaches Android 16–18 Live Update status-chip text when supported,
+     * falling back silently on older SDK levels.
+     */
+    private fun NotificationCompat.Builder.setShortCriticalTextCompat(shortText: String?): NotificationCompat.Builder {
+        if (shortText.isNullOrBlank() || !isAndroid16Plus()) return this
+        runCatching {
+            val method = NotificationCompat.Builder::class.java.getMethod(
+                "setShortCriticalText",
+                String::class.java
+            )
+            method.invoke(this, shortText)
+        }
+        return this
     }
 }

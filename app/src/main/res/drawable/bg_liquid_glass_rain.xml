@@ -1,46 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Layer 1: Storm slate-cyan rain liquid glass body -->
+    <!-- Storm slate-teal rain liquid glass -->
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="34dp" />
+            <corners android:radius="32dp" />
             <gradient
                 android:angle="135"
-                android:startColor="#EA17314A"
-                android:centerColor="#E30F2138"
-                android:endColor="#F0060F1E" />
+                android:startColor="#F4193752"
+                android:centerColor="#EF0D2036"
+                android:endColor="#F7050D1C" />
             <stroke
-                android:width="1.3dp"
-                android:color="#7838BDF8" />
+                android:width="1.4dp"
+                android:color="#9938BDF8" />
         </shape>
     </item>
-    <!-- Layer 2: Rain-wet electric cyan refraction sheen -->
+    <!-- Electric storm-cyan upper caustic bloom -->
     <item
         android:top="1dp"
         android:left="1dp"
         android:right="1dp"
         android:bottom="1dp">
         <shape android:shape="rectangle">
-            <corners android:radius="33dp" />
+            <corners android:radius="31dp" />
             <gradient
                 android:angle="315"
-                android:startColor="#3C0EA5E9"
-                android:centerColor="#16BAE6FD"
+                android:startColor="#480EA5E9"
+                android:centerColor="#1ABAE6FD"
                 android:endColor="#00000000" />
         </shape>
     </item>
-    <!-- Layer 3: Inner raindrop meniscus ring -->
+    <!-- Subtle lower storm slate wash -->
     <item
-        android:top="1.5dp"
-        android:left="1.5dp"
-        android:right="1.5dp"
-        android:bottom="1.5dp">
+        android:top="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
         <shape android:shape="rectangle">
-            <corners android:radius="32.5dp" />
+            <corners android:radius="31dp" />
+            <gradient
+                android:angle="90"
+                android:startColor="#261D4ED8"
+                android:centerColor="#00000000"
+                android:endColor="#18E0F2FE" />
+        </shape>
+    </item>
+    <!-- Inner raindrop meniscus ring -->
+    <item
+        android:top="2dp"
+        android:left="2dp"
+        android:right="2dp"
+        android:bottom="2dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="30dp" />
             <solid android:color="#00000000" />
             <stroke
                 android:width="0.9dp"
-                android:color="#3CE0F2FE" />
+                android:color="#46BAE6FD" />
         </shape>
     </item>
 </layer-list>

@@ -8,7 +8,7 @@
     android:paddingHorizontal="14dp"
     android:paddingVertical="12dp">
 
-    <!-- Header Row: City + Sunrise/Sunset Meta on Left, AQI Chip + Temp on Right -->
+    <!-- Header Row: City + Solar Window on Left, Dynamic AQI Pill + Temp on Right -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -56,7 +56,7 @@
                 android:maxLines="1"
                 android:text="Clear Sky · 06:55–19:35"
                 android:textColor="#BAE6FD"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <TextView
@@ -64,14 +64,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_liquid_chip"
+            android:background="@drawable/bg_liquid_chip_good"
             android:fontFamily="sans-serif-bold"
             android:maxLines="1"
             android:paddingHorizontal="9dp"
             android:paddingVertical="4dp"
             android:text="AQI 32"
             android:textColor="#A7F3D0"
-            android:textSize="10.5sp" />
+            android:textSize="10sp" />
 
         <TextView
             android:id="@+id/widget_horizon_temp"
@@ -81,16 +81,30 @@
             android:includeFontPadding="false"
             android:letterSpacing="-0.03"
             android:maxLines="1"
+            android:shadowColor="#55000000"
+            android:shadowDy="2"
+            android:shadowRadius="5"
             android:text="22°"
             android:textColor="#FFFFFF"
-            android:textSize="28sp" />
+            android:textSize="29sp" />
     </LinearLayout>
+
+    <!-- Solar Daylight Progress Bar -->
+    <ProgressBar
+        android:id="@+id/widget_horizon_solar_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginTop="7dp"
+        android:layout_marginBottom="8dp"
+        android:max="100"
+        android:progress="58"
+        android:progressDrawable="@drawable/bg_liquid_solar_progress" />
 
     <!-- 5-Day Liquid Glass Vertical Capsules -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="9dp"
         android:layout_weight="1"
         android:gravity="center_vertical"
         android:orientation="horizontal">
@@ -104,7 +118,7 @@
             android:background="@drawable/bg_liquid_capsule_active"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="5dp">
+            android:paddingVertical="4dp">
 
             <TextView
                 android:id="@+id/widget_horizon_d1_name"
@@ -114,7 +128,7 @@
                 android:maxLines="1"
                 android:text="Today"
                 android:textColor="#FFFFFF"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_horizon_d1_icon"
@@ -141,8 +155,8 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="10%"
-                android:textColor="#BAE6FD"
-                android:textSize="9.5sp" />
+                android:textColor="#E0F2FE"
+                android:textSize="9sp" />
         </LinearLayout>
 
         <!-- Day 2 -->
@@ -154,7 +168,7 @@
             android:background="@drawable/bg_liquid_capsule"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="5dp">
+            android:paddingVertical="4dp">
 
             <TextView
                 android:id="@+id/widget_horizon_d2_name"
@@ -164,7 +178,7 @@
                 android:maxLines="1"
                 android:text="Mon"
                 android:textColor="#CBD5E1"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_horizon_d2_icon"
@@ -192,7 +206,7 @@
                 android:maxLines="1"
                 android:text="15%"
                 android:textColor="#7DD3FC"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
 
         <!-- Day 3 -->
@@ -204,7 +218,7 @@
             android:background="@drawable/bg_liquid_capsule"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="5dp">
+            android:paddingVertical="4dp">
 
             <TextView
                 android:id="@+id/widget_horizon_d3_name"
@@ -214,7 +228,7 @@
                 android:maxLines="1"
                 android:text="Tue"
                 android:textColor="#CBD5E1"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_horizon_d3_icon"
@@ -242,7 +256,7 @@
                 android:maxLines="1"
                 android:text="65%"
                 android:textColor="#7DD3FC"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
 
         <!-- Day 4 -->
@@ -254,7 +268,7 @@
             android:background="@drawable/bg_liquid_capsule"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="5dp">
+            android:paddingVertical="4dp">
 
             <TextView
                 android:id="@+id/widget_horizon_d4_name"
@@ -264,7 +278,7 @@
                 android:maxLines="1"
                 android:text="Wed"
                 android:textColor="#CBD5E1"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_horizon_d4_icon"
@@ -292,7 +306,7 @@
                 android:maxLines="1"
                 android:text="5%"
                 android:textColor="#7DD3FC"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
 
         <!-- Day 5 -->
@@ -303,7 +317,7 @@
             android:background="@drawable/bg_liquid_capsule"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingVertical="5dp">
+            android:paddingVertical="4dp">
 
             <TextView
                 android:id="@+id/widget_horizon_d5_name"
@@ -313,7 +327,7 @@
                 android:maxLines="1"
                 android:text="Thu"
                 android:textColor="#CBD5E1"
-                android:textSize="10sp" />
+                android:textSize="9.5sp" />
 
             <ImageView
                 android:id="@+id/widget_horizon_d5_icon"
@@ -341,7 +355,7 @@
                 android:maxLines="1"
                 android:text="0%"
                 android:textColor="#7DD3FC"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

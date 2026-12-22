@@ -727,34 +727,35 @@ class ExampleRobolectricTest {
     @Test
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
-        assertEquals("1.5.9", BuildConfig.VERSION_NAME)
-        assertEquals(31, BuildConfig.VERSION_CODE)
-        assertEquals("v1.5.9", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(31, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.5.9.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.5.9", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.9.apk"))
+        assertEquals("1.5.10", BuildConfig.VERSION_NAME)
+        assertEquals(32, BuildConfig.VERSION_CODE)
+        assertEquals("v1.5.10", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(32, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.5.10.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.5.10", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.10.apk"))
         assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.9"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.9", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.9.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.8.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.9"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.9"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.10"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.10", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.10.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.9.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.8.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.10"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.10"))
 
         // Verify drag-to-scrub bottom navigation bar coordinate mapping & clamping
         assertEquals(0, com.example.ui.components.resolveNavTabIndex(-40f, 500f, 5))
@@ -1664,6 +1665,89 @@ class ExampleRobolectricTest {
                 isDay = false
             )
         )
+    }
+
+    @Test
+    fun `clock format defaults to 24h and converts cleanly to 12h with widget and android 16-18 helpers`() = kotlinx.coroutines.runBlocking {
+        val defaultUnits = WeatherUnits()
+        assertTrue(defaultUnits.use24HourClock)
+        assertEquals("00:15", defaultUnits.formatClock("00:15"))
+        assertEquals("15:30", defaultUnits.formatClock("15:30"))
+        assertEquals("15:00", com.example.widget.ZephyrWidgetManager.formatCompactWidgetHour("15:00", defaultUnits))
+
+        val units12 = WeatherUnits(use24HourClock = false)
+        assertEquals("12:15 AM", units12.formatClock("00:15"))
+        assertEquals("7:05 AM", units12.formatClock("07:05"))
+        assertEquals("12:00 PM", units12.formatClock("12:00"))
+        assertEquals("3:30 PM", units12.formatClock("15:30"))
+        assertEquals("11:59 PM", units12.formatClock("23:59"))
+        assertEquals("3 PM", com.example.widget.ZephyrWidgetManager.formatCompactWidgetHour("15:00", units12))
+
+        assertEquals(R.drawable.bg_liquid_chip_good, com.example.widget.ZephyrWidgetManager.resolveAqiBadgeColors(30).first)
+        assertEquals(R.drawable.bg_liquid_chip_mod, com.example.widget.ZephyrWidgetManager.resolveAqiBadgeColors(75).first)
+        assertEquals(R.drawable.bg_liquid_chip_high, com.example.widget.ZephyrWidgetManager.resolveAqiBadgeColors(140).first)
+
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val promotedOk = com.example.util.SevereWeatherNotifier.canPostPromotedNotifications(context)
+        assertFalse(promotedOk && !com.example.util.SevereWeatherNotifier.isAndroid16Plus())
+
+        val seenIncludes = mutableListOf<String>()
+        val fakeService = object : com.example.network.WindyWebcamApiService {
+            override suspend fun getNearbyWebcams(
+                apiKey: String,
+                nearby: String,
+                include: String,
+                limit: Int,
+                offset: Int,
+                lang: String?
+            ): com.example.network.WindyWebcamsResponse {
+                seenIncludes.add(include)
+                if (include != "images,location") {
+                    throw retrofit2.HttpException(
+                        retrofit2.Response.error<com.example.network.WindyWebcamsResponse>(
+                            400,
+                            okhttp3.ResponseBody.run {
+                                """{"error":"bad include"}""".toByteArray().let { bytes ->
+                                    object : okhttp3.ResponseBody() {
+                                        override fun contentType(): okhttp3.MediaType? = null
+                                        override fun contentLength(): Long = bytes.size.toLong()
+                                        override fun source(): okio.BufferedSource = okio.Buffer().write(bytes)
+                                    }
+                                }
+                            }
+                        )
+                    )
+                }
+                return com.example.network.WindyWebcamsResponse(
+                    total = 1,
+                    webcams = listOf(
+                        com.example.network.WindyWebcamDto(
+                            webcamId = "fallback-cam-1",
+                            title = "Athens Center",
+                            status = "active",
+                            location = com.example.network.WindyWebcamLocationDto(
+                                city = "Athens",
+                                country = "Greece",
+                                latitude = 37.98,
+                                longitude = 23.72
+                            ),
+                            images = com.example.network.WindyWebcamImagesDto(
+                                current = com.example.network.WindyWebcamImageSetDto(
+                                    preview = "https://images-webcams.windy.com/fallback.jpg"
+                                )
+                            )
+                        )
+                    )
+                )
+            }
+        }
+        val repo = com.example.data.WebcamRepository(
+            apiService = fakeService,
+            apiKeyProvider = { "valid-test-windy-key-123456" }
+        )
+        val result = repo.fetchNearbyWebcams("Athens", 37.98, 23.72, forceRefresh = true)
+        assertTrue(result is com.example.data.TownWebcamsUiState.Ready)
+        assertEquals(listOf("images,location,player,urls", "images,location,urls", "images,location"), seenIncludes)
     }
 
     private fun syncRealAppScreenshots(assetsDir: java.io.File) {
