@@ -135,6 +135,8 @@ data class WeatherUiState(
     val lastBackgroundUpdateCheckEpochMs: Long = 0L,
     val showWhatsNewDialog: Boolean = false,
     val showUpcomingReleaseChangelogDialog: Boolean = false,
+    val showFeedbackNoticeDialog: Boolean = false,
+    val scrollToFeedbackPending: Boolean = false,
     val installedVersionReleaseNotes: String? = null,
     val townWebcamsState: com.example.data.TownWebcamsUiState = com.example.data.TownWebcamsUiState.Idle,
     val cameraSearchRadiusKm: Int = com.example.data.WebcamRepository.DEFAULT_RADIUS_KM,
@@ -238,6 +240,7 @@ class WeatherViewModel(
                     // and never re-appears on future daily app opens (even if dismissed via Home/Recents)
                     preferences?.saveLastSeenAppVersionCode(CURRENT_APP_BUILD_NUMBER)
                 }
+                val shouldShowFeedbackNotice = preferences != null && !preferences.hasSeenFeedbackNotice()
                 val matchingInstalledNotes = cachedUpdate
                     ?.takeIf { it.versionTag.equals(CURRENT_APP_VERSION_TAG, ignoreCase = true) }
                     ?.releaseNotes
@@ -290,6 +293,7 @@ class WeatherViewModel(
                             backgroundUpdateCheckEnabled = loadedBgUpdateEnabled,
                             lastBackgroundUpdateCheckEpochMs = loadedLastBgUpdateMs,
                             showWhatsNewDialog = shouldShowWhatsNew,
+                            showFeedbackNoticeDialog = shouldShowFeedbackNotice,
                             installedVersionReleaseNotes = matchingInstalledNotes,
                             activeSevereAlert = initialAlerts.firstOrNull() ?: it.activeSevereAlert,
                             activeSevereAlerts = if (initialAlerts.isNotEmpty()) initialAlerts else it.activeSevereAlerts,
@@ -336,13 +340,19 @@ class WeatherViewModel(
                             backgroundUpdateCheckEnabled = loadedBgUpdateEnabled,
                             lastBackgroundUpdateCheckEpochMs = loadedLastBgUpdateMs,
                             showWhatsNewDialog = shouldShowWhatsNewForThisBuild,
+                            showFeedbackNoticeDialog = shouldShowFeedbackNotice,
                             installedVersionReleaseNotes = matchingInstalledNotes,
                             isInitialDbLoaded = true
                         )
                     }
                 }
             }.onFailure {
-                _uiState.update { it.copy(isInitialDbLoaded = true) }
+                _uiState.update {
+                    it.copy(
+                        isInitialDbLoaded = true,
+                        showFeedbackNoticeDialog = preferences != null && !preferences.hasSeenFeedbackNotice()
+                    )
+                }
             }
         }
 
@@ -2027,6 +2037,27 @@ class WeatherViewModel(
 
     fun dismissUpcomingReleaseChangelogDialog() {
         _uiState.update { it.copy(showUpcomingReleaseChangelogDialog = false) }
+    }
+
+    fun openFeedbackFromNotice() {
+        preferences?.markFeedbackNoticeSeen()
+        _uiState.update {
+            it.copy(
+                showWhatsNewDialog = false,
+                showFeedbackNoticeDialog = false,
+                activeTab = WeatherNavTab.SETTINGS,
+                scrollToFeedbackPending = true
+            )
+        }
+    }
+
+    fun dismissFeedbackNoticeDialog() {
+        preferences?.markFeedbackNoticeSeen()
+        _uiState.update { it.copy(showFeedbackNoticeDialog = false) }
+    }
+
+    fun clearFeedbackScrollPending() {
+        _uiState.update { it.copy(scrollToFeedbackPending = false) }
     }
 
     fun togglePinCity(city: SavedCityEntity) {

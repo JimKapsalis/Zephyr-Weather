@@ -419,12 +419,20 @@ fun EnsembleConfidenceAndSaharaDustCard(
         computeSaharaDustLevel(pm10, isSouthFlow, isGreek)
     }
 
-    // 2. 4-Model Ensemble Forecast Confidence % (ECMWF + ICON-EU + GFS + HR-LAM convergence)
-    val confidencePct = remember(bundle.hourly, bundle.current) {
+    // 2. Live 4-Model Ensemble Forecast Confidence % using real inter-model spread & source count
+    val spreadTempC = bundle.ensembleSpreadTempC
+    val activeSourceCount = bundle.activeModelCount
+    val confidencePct = remember(bundle.hourly, bundle.current, spreadTempC, activeSourceCount) {
         val probs = bundle.hourly.take(12).map { it.precipProbability }
         val maxSpread = (probs.maxOrNull() ?: 0) - (probs.minOrNull() ?: 0)
-        val gustFactor = ((bundle.current.windGustsKmh - 25.0).coerceAtLeast(0.0) * 0.25).roundToInt()
-        (96 - (maxSpread / 7) - gustFactor).coerceIn(74, 98)
+        val gustFactor = ((bundle.current.windGustsKmh - 25.0).coerceAtLeast(0.0) * 0.22).roundToInt()
+        val tempSpreadPenalty = (spreadTempC * 4.5).roundToInt()
+        val fusionBonus = when {
+            activeSourceCount >= 5 -> 3
+            activeSourceCount >= 3 -> 1
+            else -> -3
+        }
+        (96 - tempSpreadPenalty - (maxSpread / 9) - gustFactor + fusionBonus).coerceIn(68, 99)
     }
 
     // 3. Greek Sea & Wind Regime (Beaufort Scale, Meltemi / Notias / Vardaris & Ferry Sailing Status)
@@ -571,20 +579,42 @@ fun EnsembleConfidenceAndSaharaDustCard(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = EmeraldBreeze.copy(alpha = 0.20f),
-                    border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.50f))
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Text(
-                        text = if (isGreek) "Σύγκλιση $confidencePct%" else "$confidencePct% Match",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = EmeraldBreeze,
-                        modifier = Modifier
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                            .testTag("ensemble_confidence_badge")
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = EmeraldBreeze.copy(alpha = 0.20f),
+                        border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.50f))
+                    ) {
+                        Text(
+                            text = if (isGreek) "Σύγκλιση $confidencePct%" else "$confidencePct% Match",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = EmeraldBreeze,
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .testTag("ensemble_confidence_badge")
+                        )
+                    }
+                    if (spreadTempC > 0.0 || activeSourceCount > 1) {
+                        val spreadLabel = if (units.useFahrenheit) {
+                            "±%.1f°F".format(spreadTempC * 1.8)
+                        } else {
+                            "±%.1f°C".format(spreadTempC)
+                        }
+                        Text(
+                            text = if (isGreek) {
+                                "$spreadLabel • $activeSourceCount πηγές"
+                            } else {
+                                "$spreadLabel • $activeSourceCount src"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.72f),
+                            modifier = Modifier.testTag("ensemble_spread_caption")
+                        )
+                    }
                 }
             }
 

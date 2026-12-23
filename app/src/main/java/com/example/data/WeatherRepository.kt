@@ -1435,7 +1435,7 @@ class WeatherRepository(
      * 4-Model Inverse-Spread Ensemble Consensus Fusion:
      * Combines HR-LAM Best-Match (weight 0.42), ECMWF IFS 0.25° (weight 0.28),
      * DWD ICON Seamless (weight 0.18), and NOAA GFS Seamless (weight 0.12),
-     * down-weighting any model that deviates from the ensemble median by > 2.5 units.
+     * down-weighting any model that deviates from the ensemble median beyond the metric threshold.
      */
     private fun blendMetric(
         primary: Double?,
@@ -1443,7 +1443,9 @@ class WeatherRepository(
         defaultVal: Double,
         useBlend: Boolean,
         tertiary: Double? = null,
-        quaternary: Double? = null
+        quaternary: Double? = null,
+        outlierThreshold: Double = 2.5,
+        dampeningSlope: Double = 0.70
     ): Double {
         val p = primary?.takeIf { it.isFinite() }
         val s = secondary?.takeIf { it.isFinite() }
@@ -1471,8 +1473,12 @@ class WeatherRepository(
         var totalWeight = 0.0
         for ((value, baseW) in samples) {
             val deviation = abs(value - median)
-            // Inverse-variance outlier dampening when a model diverges from ensemble median
-            val spreadDampening = if (deviation > 3.0) 1.0 / (1.0 + (deviation - 3.0) * 0.65) else 1.0
+            // Inverse-variance outlier dampening tuned per meteorological variable
+            val spreadDampening = if (deviation > outlierThreshold) {
+                1.0 / (1.0 + (deviation - outlierThreshold) * dampeningSlope)
+            } else {
+                1.0
+            }
             val w = baseW * spreadDampening
             weightedSum += value * w
             totalWeight += w
@@ -1594,10 +1600,17 @@ class WeatherRepository(
         } else {
             0.0
         }
-        // Apply Cressman ground-truth METAR thermometer calibration (clamped against sensor glitches > 8°C off)
-        val metarAdjustedTempC = activeMetar?.tempC?.takeIf { abs(it - baseTempC) <= 8.0 }?.let { obsT ->
-            val adjustedObsT = obsT - (effectiveElevation - activeMetar.stationElevationM) * 0.0
-            baseTempC * (1.0 - metarWeight) + adjustedObsT * metarWeight
+        // Apply Cressman ground-truth METAR thermometer calibration with ISA elevation lapse-rate adjustment
+        // (clamped to ±2.0°C to avoid over-correcting during thermal inversions, and ±8°C outlier rejection)
+        val metarAdjustedTempC = activeMetar?.tempC?.let { rawObsT ->
+            val elevationDiffM = effectiveElevation - activeMetar.stationElevationM
+            val isaLapseAdjustmentC = (elevationDiffM * 0.0065).coerceIn(-2.0, 2.0)
+            val adjustedObsT = rawObsT - isaLapseAdjustmentC
+            if (abs(adjustedObsT - baseTempC) <= 8.0) {
+                baseTempC * (1.0 - metarWeight) + adjustedObsT * metarWeight
+            } else {
+                baseTempC
+            }
         } ?: baseTempC
         val liveTempBiasC = (metarAdjustedTempC - baseTempC).coerceIn(-3.5, 3.5)
         val owmTemp = openWeatherMapResponse?.main?.temp?.let { it + lapseRateCorrectionC }
@@ -1609,7 +1622,9 @@ class WeatherRepository(
             currentTempC,
             useEnsembleBlend,
             tertiaryCurrent?.apparentTemperature,
-            quaternaryCurrent?.apparentTemperature
+            quaternaryCurrent?.apparentTemperature,
+            outlierThreshold = 2.5,
+            dampeningSlope = 0.70
         ) + lapseRateCorrectionC + liveTempBiasC
         val owmFeels = openWeatherMapResponse?.main?.feelsLike?.let { it + lapseRateCorrectionC }
         val currentFeelsC = if (owmFeels != null) (baseFeelsC * 0.65 + owmFeels * 0.35) else baseFeelsC
@@ -1620,11 +1635,14 @@ class WeatherRepository(
             58.0,
             useEnsembleBlend,
             tertiaryCurrent?.relativeHumidity2m?.toDouble(),
-            quaternaryCurrent?.relativeHumidity2m?.toDouble()
+            quaternaryCurrent?.relativeHumidity2m?.toDouble(),
+            outlierThreshold = 15.0,
+            dampeningSlope = 0.45
         )
         val metarCalibratedHumidity = activeMetar?.relativeHumidity?.let { obsRh ->
             (baseHumidity * (1.0 - metarWeight) + obsRh * metarWeight).roundToInt().coerceIn(5, 100)
         } ?: baseHumidity.roundToInt().coerceIn(5, 100)
+        val liveHumidityBiasPct = (metarCalibratedHumidity - baseHumidity).coerceIn(-12.0, 12.0)
         val owmHumidity = openWeatherMapResponse?.main?.humidity?.coerceIn(5, 100)
         val currentHumidity = if (owmHumidity != null) {
             (metarCalibratedHumidity * 0.65 + owmHumidity * 0.35).roundToInt().coerceIn(5, 100)
@@ -1638,7 +1656,9 @@ class WeatherRepository(
             10.0,
             useEnsembleBlend,
             tertiaryCurrent?.windSpeed10m,
-            quaternaryCurrent?.windSpeed10m
+            quaternaryCurrent?.windSpeed10m,
+            outlierThreshold = 7.0,
+            dampeningSlope = 0.55
         ).coerceAtLeast(0.0)
         val metarCalibratedWind = activeMetar?.windSpeedKmh?.let { obsW ->
             val windW = metarWeight * 0.75
@@ -1654,7 +1674,9 @@ class WeatherRepository(
             currentWindSpeed * 1.32,
             useEnsembleBlend,
             tertiaryCurrent?.windGusts10m,
-            quaternaryCurrent?.windGusts10m
+            quaternaryCurrent?.windGusts10m,
+            outlierThreshold = 10.0,
+            dampeningSlope = 0.50
         )
         val metarCalibratedGusts = activeMetar?.windGustKmh?.let { obsG ->
             maxOf(blendedWindGusts * (1.0 - metarWeight * 0.65) + obsG * (metarWeight * 0.65), currentWindSpeed)
@@ -1677,7 +1699,9 @@ class WeatherRepository(
             20.0,
             useEnsembleBlend,
             tertiaryCurrent?.cloudCover?.toDouble(),
-            quaternaryCurrent?.cloudCover?.toDouble()
+            quaternaryCurrent?.cloudCover?.toDouble(),
+            outlierThreshold = 18.0,
+            dampeningSlope = 0.40
         ).roundToInt().coerceIn(0, 100)
         val surfaceFallbackMsl = currentDto.surfacePressure
             ?.takeIf { it > 0.0 }
@@ -1755,7 +1779,9 @@ class WeatherRepository(
             tertiaryCurrent?.pressureMsl?.takeIf { it > 0.0 }
                 ?: tertiaryHourly?.pressureMsl?.getOrNull(startIndex + tertiaryTimeOffset)?.takeIf { it > 0.0 },
             quaternaryCurrent?.pressureMsl?.takeIf { it > 0.0 }
-                ?: quaternaryHourly?.pressureMsl?.getOrNull(startIndex + quaternaryTimeOffset)?.takeIf { it > 0.0 }
+                ?: quaternaryHourly?.pressureMsl?.getOrNull(startIndex + quaternaryTimeOffset)?.takeIf { it > 0.0 },
+            outlierThreshold = 3.0,
+            dampeningSlope = 0.75
         )
         // Airport QNH barometers are calibrated to ±0.3 hPa and smoothly anchor MSL pressure over 35 km
         val currentPressure = activeMetar?.pressureMslHpa?.takeIf { abs(it - modelPressure) <= 18.0 }?.let { obsP ->
@@ -1938,12 +1964,15 @@ class WeatherRepository(
             val sIdx = idx + secondaryTimeOffset
             val tIdx = idx + tertiaryTimeOffset
             val qIdx = idx + quaternaryTimeOffset
-            // Smooth Kalman-style 2-hour live-station bias decay so +1h and +2h glide naturally from Now
-            val decayingLiveBiasC = when (i) {
-                1 -> liveTempBiasC * 0.60
-                2 -> liveTempBiasC * 0.28
+            // Smooth Kalman-style 3-hour live-station bias decay so +1h, +2h & +3h glide seamlessly from Now
+            val biasDecayWeight = when (i) {
+                1 -> 0.60
+                2 -> 0.30
+                3 -> 0.12
                 else -> 0.0
             }
+            val decayingLiveBiasC = liveTempBiasC * biasDecayWeight
+            val decayingHumidityBias = liveHumidityBiasPct * biasDecayWeight
             val rawTime = hourlyTimes.getOrNull(idx).orEmpty()
             val rawHourClock = formatIsoHourLabel(rawTime)
             val hourLabel = if (i == 0) "Now" else rawHourClock
@@ -1977,27 +2006,33 @@ class WeatherRepository(
 
             val hSnowCm = blendMetric(
                 hourlyDto?.snowfall?.getOrNull(idx),
-                secondaryHourly?.snowfall?.getOrNull(idx),
+                secondaryHourly?.snowfall?.getOrNull(sIdx),
                 0.0,
                 useEnsembleBlend,
-                tertiaryHourly?.snowfall?.getOrNull(idx),
-                quaternaryHourly?.snowfall?.getOrNull(idx)
+                tertiaryHourly?.snowfall?.getOrNull(tIdx),
+                quaternaryHourly?.snowfall?.getOrNull(qIdx),
+                outlierThreshold = 0.5,
+                dampeningSlope = 0.95
             ).coerceAtLeast(0.0)
             val primaryHProb = blendMetric(
                 hourlyDto?.precipitationProbability?.getOrNull(idx)?.toDouble(),
-                secondaryHourly?.precipitationProbability?.getOrNull(idx)?.toDouble(),
+                secondaryHourly?.precipitationProbability?.getOrNull(sIdx)?.toDouble(),
                 0.0,
                 useEnsembleBlend,
-                tertiaryHourly?.precipitationProbability?.getOrNull(idx)?.toDouble(),
-                quaternaryHourly?.precipitationProbability?.getOrNull(idx)?.toDouble()
+                tertiaryHourly?.precipitationProbability?.getOrNull(tIdx)?.toDouble(),
+                quaternaryHourly?.precipitationProbability?.getOrNull(qIdx)?.toDouble(),
+                outlierThreshold = 15.0,
+                dampeningSlope = 0.45
             ).roundToInt().coerceIn(0, 100)
             val primaryHPrecip = blendMetric(
                 hourlyDto?.precipitation?.getOrNull(idx) ?: hourlyDto?.rain?.getOrNull(idx),
-                secondaryHourly?.precipitation?.getOrNull(idx),
+                secondaryHourly?.precipitation?.getOrNull(sIdx),
                 0.0,
                 useEnsembleBlend,
-                tertiaryHourly?.precipitation?.getOrNull(idx),
-                quaternaryHourly?.precipitation?.getOrNull(idx)
+                tertiaryHourly?.precipitation?.getOrNull(tIdx),
+                quaternaryHourly?.precipitation?.getOrNull(qIdx),
+                outlierThreshold = 0.8,
+                dampeningSlope = 0.90
             ).coerceAtLeast(0.0)
 
             val hWindSpeed = if (i == 0) {
@@ -2005,11 +2040,13 @@ class WeatherRepository(
             } else {
                 blendMetric(
                     hourlyDto?.windSpeed10m?.getOrNull(idx),
-                    secondaryHourly?.windSpeed10m?.getOrNull(idx),
+                    secondaryHourly?.windSpeed10m?.getOrNull(sIdx),
                     currentWindSpeed,
                     useEnsembleBlend,
-                    tertiaryHourly?.windSpeed10m?.getOrNull(idx),
-                    quaternaryHourly?.windSpeed10m?.getOrNull(idx)
+                    tertiaryHourly?.windSpeed10m?.getOrNull(tIdx),
+                    quaternaryHourly?.windSpeed10m?.getOrNull(qIdx),
+                    outlierThreshold = 7.0,
+                    dampeningSlope = 0.55
                 ).coerceAtLeast(0.0)
             }
             val hWindGusts = if (i == 0) {
@@ -2017,11 +2054,13 @@ class WeatherRepository(
             } else {
                 blendMetric(
                     hourlyDto?.windGusts10m?.getOrNull(idx),
-                    secondaryHourly?.windGusts10m?.getOrNull(idx),
+                    secondaryHourly?.windGusts10m?.getOrNull(sIdx),
                     hWindSpeed * 1.25,
                     useEnsembleBlend,
-                    tertiaryHourly?.windGusts10m?.getOrNull(idx),
-                    quaternaryHourly?.windGusts10m?.getOrNull(idx)
+                    tertiaryHourly?.windGusts10m?.getOrNull(tIdx),
+                    quaternaryHourly?.windGusts10m?.getOrNull(qIdx),
+                    outlierThreshold = 10.0,
+                    dampeningSlope = 0.50
                 ).coerceAtLeast(hWindSpeed)
             }
             val hWindDir = if (i == 0) {
@@ -2029,11 +2068,11 @@ class WeatherRepository(
             } else {
                 blendWindDirectionDeg(
                     primary = hourlyDto?.windDirection10m?.getOrNull(idx),
-                    secondary = secondaryHourly?.windDirection10m?.getOrNull(idx),
+                    secondary = secondaryHourly?.windDirection10m?.getOrNull(sIdx),
                     defaultVal = currentWindDir,
                     useBlend = useEnsembleBlend,
-                    tertiary = tertiaryHourly?.windDirection10m?.getOrNull(idx),
-                    quaternary = quaternaryHourly?.windDirection10m?.getOrNull(idx)
+                    tertiary = tertiaryHourly?.windDirection10m?.getOrNull(tIdx),
+                    quaternary = quaternaryHourly?.windDirection10m?.getOrNull(qIdx)
                 )
             }
             val hCloud = if (i == 0) {
@@ -2041,17 +2080,19 @@ class WeatherRepository(
             } else {
                 blendMetric(
                     hourlyDto?.cloudCover?.getOrNull(idx)?.toDouble(),
-                    secondaryHourly?.cloudCover?.getOrNull(idx)?.toDouble(),
+                    secondaryHourly?.cloudCover?.getOrNull(sIdx)?.toDouble(),
                     currentCloudCover.toDouble(),
                     useEnsembleBlend,
-                    tertiaryHourly?.cloudCover?.getOrNull(idx)?.toDouble(),
-                    quaternaryHourly?.cloudCover?.getOrNull(idx)?.toDouble()
+                    tertiaryHourly?.cloudCover?.getOrNull(tIdx)?.toDouble(),
+                    quaternaryHourly?.cloudCover?.getOrNull(qIdx)?.toDouble(),
+                    outlierThreshold = 18.0,
+                    dampeningSlope = 0.40
                 ).roundToInt().coerceIn(0, 100)
             }
             val hFreezingLevel = hourlyDto?.freezingLevelHeight?.getOrNull(idx)
-                ?: secondaryHourly?.freezingLevelHeight?.getOrNull(idx)
-                ?: tertiaryHourly?.freezingLevelHeight?.getOrNull(idx)
-                ?: quaternaryHourly?.freezingLevelHeight?.getOrNull(idx)
+                ?: secondaryHourly?.freezingLevelHeight?.getOrNull(sIdx)
+                ?: tertiaryHourly?.freezingLevelHeight?.getOrNull(tIdx)
+                ?: quaternaryHourly?.freezingLevelHeight?.getOrNull(qIdx)
 
             val hPrecipMm = if (i == 0) fusedCurrentPrecipMm else primaryHPrecip
             val hCode = if (i == 0) {
@@ -2059,9 +2100,9 @@ class WeatherRepository(
             } else {
                 resolveBestSnowAndWeatherCode(
                     primaryCode = hourlyDto?.weatherCode?.getOrNull(idx) ?: fusedCurrentCode,
-                    secondaryCode = if (useEnsembleBlend) secondaryHourly?.weatherCode?.getOrNull(idx) else null,
-                    tertiaryCode = if (useEnsembleBlend) tertiaryHourly?.weatherCode?.getOrNull(idx) else null,
-                    quaternaryCode = if (useEnsembleBlend) quaternaryHourly?.weatherCode?.getOrNull(idx) else null,
+                    secondaryCode = if (useEnsembleBlend) secondaryHourly?.weatherCode?.getOrNull(sIdx) else null,
+                    tertiaryCode = if (useEnsembleBlend) tertiaryHourly?.weatherCode?.getOrNull(tIdx) else null,
+                    quaternaryCode = if (useEnsembleBlend) quaternaryHourly?.weatherCode?.getOrNull(qIdx) else null,
                     tempC = hTemp,
                     precipMm = hPrecipMm,
                     snowfallCm = hSnowCm,
@@ -2096,24 +2137,28 @@ class WeatherRepository(
             } else {
                 blendMetric(
                     hourlyDto?.uvIndex?.getOrNull(idx),
-                    secondaryHourly?.uvIndex?.getOrNull(idx),
+                    secondaryHourly?.uvIndex?.getOrNull(sIdx),
                     hFallbackUv,
                     useEnsembleBlend,
-                    tertiaryHourly?.uvIndex?.getOrNull(idx),
-                    quaternaryHourly?.uvIndex?.getOrNull(idx)
+                    tertiaryHourly?.uvIndex?.getOrNull(tIdx),
+                    quaternaryHourly?.uvIndex?.getOrNull(qIdx),
+                    outlierThreshold = 1.5,
+                    dampeningSlope = 0.65
                 ).coerceAtLeast(0.0)
             }
             val hHumidity = if (i == 0) {
                 currentHumidity
             } else {
-                blendMetric(
+                (blendMetric(
                     hourlyDto?.relativeHumidity2m?.getOrNull(idx)?.toDouble(),
-                    secondaryHourly?.relativeHumidity2m?.getOrNull(idx)?.toDouble(),
+                    secondaryHourly?.relativeHumidity2m?.getOrNull(sIdx)?.toDouble(),
                     currentHumidity.toDouble(),
                     useEnsembleBlend,
-                    tertiaryHourly?.relativeHumidity2m?.getOrNull(idx)?.toDouble(),
-                    quaternaryHourly?.relativeHumidity2m?.getOrNull(idx)?.toDouble()
-                ).roundToInt().coerceIn(5, 100)
+                    tertiaryHourly?.relativeHumidity2m?.getOrNull(tIdx)?.toDouble(),
+                    quaternaryHourly?.relativeHumidity2m?.getOrNull(qIdx)?.toDouble(),
+                    outlierThreshold = 15.0,
+                    dampeningSlope = 0.45
+                ) + decayingHumidityBias).roundToInt().coerceIn(5, 100)
             }
 
             hourlyList.add(

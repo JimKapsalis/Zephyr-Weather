@@ -108,10 +108,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.5.10 (Build 32)",
+    appVersionLabel: String = "v1.5.11 (Build 33)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.5.10",
+    latestReleaseTag: String = "v1.5.11",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 0,
@@ -123,6 +123,8 @@ fun SettingsTabScreen(
     onOpenGitHubReleaseDownload: (directApk: Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
     onSendFeedbackEmail: (category: String, rating: Int, message: String) -> Unit = { _, _, _ -> },
+    scrollToFeedbackPending: Boolean = false,
+    onFeedbackScrollHandled: () -> Unit = {},
     onScrollingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -138,6 +140,14 @@ fun SettingsTabScreen(
             .collect { scrolling ->
                 latestOnScrollingChanged(scrolling)
             }
+    }
+    LaunchedEffect(scrollToFeedbackPending) {
+        if (scrollToFeedbackPending) {
+            // Preceding items: intro, language, gps, units, providers_header, providers[], refresh, alerts
+            val feedbackItemIndex = 7 + WeatherProvider.entries.size
+            listState.animateScrollToItem(feedbackItemIndex)
+            onFeedbackScrollHandled()
+        }
     }
     DisposableEffect(Unit) {
         onDispose { latestOnScrollingChanged(false) }
@@ -1212,14 +1222,14 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.5.10 Build 32)
+        // Section 8: GitHub Releases App Updater (v1.5.11 Build 33)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## Zephyr Weather v1.5.10 (Build 32)\n• Διορθώσεις σφαλμάτων."
+                    "## Zephyr Weather v1.5.11 (Build 33)\n• Βελτιωμένη ακρίβεια 4 μοντέλων (ευθυγράμμιση 33 ωριαίων πεδίων, φιλτράρισμα ακραίων τιμών, βαθμονόμηση υψομέτρου METAR & 3ωρη προσαρμογή).\n• Ζωντανή απόκλιση & ποσοστό σύγκλισης μοντέλων.\n• Ρολόι 12h/24h, ανασχεδιασμένα widgets, ειδοποιήσεις Android 16–18 & ειδοποίηση σχολίων."
                 } else {
-                    "## Zephyr Weather v1.5.10 (Build 32)\n• Bug fixes."
+                    "## Zephyr Weather v1.5.11 (Build 33)\n• Major forecast accuracy upgrade (33 hourly model alignments fixed, metric-aware outlier filtering, METAR lapse-rate calibration & 3h bias decay).\n• Live inter-model spread & Match % confidence.\n• 12h/24h clock option, redesigned widgets, Android 16–18 Live Updates & feedback notice."
                 }
             }
 

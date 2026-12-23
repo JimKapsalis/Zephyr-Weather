@@ -4,7 +4,22 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.5.10] — Build 32 (Latest Official Release)
+## [v1.5.11] — Build 33 (Latest Official Release)
+
+### 🎯 Forecast Accuracy Upgrades
+- **Time-Aligned 4-Model Hourly Fusion**: Fixed 33 hour-offset misalignments across ECMWF, ICON, and GFS for precipitation, probability, snow, wind speed/gusts/direction, clouds, freezing level, weather code, UV, and humidity.
+- **Metric-Aware Outlier Dampening**: Tuned inverse-variance outlier thresholds per variable so single-model rain/snow/temperature spikes stop skewing the ensemble consensus.
+- **METAR Elevation Lapse-Rate & 3h Bias Decay**: Re-enabled clamped ISA lapse-rate adjustment (`±2.0°C`) for nearby airport METAR stations and extended smooth live bias decay through `+3h` for both temperature and humidity.
+- **Live Ensemble Spread Confidence**: Match % now reflects real inter-model temperature spread and active source count with a live `±spread • src` caption.
+
+### ✨ New Features & Improvements
+- **12-Hour / 24-Hour Clock Option**: Added clock format toggle (default 24h) synced across the hero badge, dials, and home screen widgets.
+- **Redesigned Home Screen Widgets & Android 16–18 Live Updates**: Upgraded all 4 Liquid Glass widgets and added promoted ongoing severe alert notification readiness.
+- **One-Time Feedback Notice & Camera Polish**: Added a quick English/Greek notice jumping straight to Feedback in Settings, hardened Windy webcam loading, and removed the visible "Cam verified" badge while keeping background verification active.
+
+---
+
+## [v1.5.10] — Build 32
 
 - Bug fixes.
 

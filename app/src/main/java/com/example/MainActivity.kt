@@ -1062,6 +1062,8 @@ fun ZephyrWeatherApp(
                                 onSendFeedbackEmail = { category, rating, message ->
                                     viewModel.sendFeedbackEmail(context, category, rating, message)
                                 },
+                                scrollToFeedbackPending = state.scrollToFeedbackPending,
+                                onFeedbackScrollHandled = { viewModel.clearFeedbackScrollPending() },
                                 onScrollingChanged = onTabScrollingChanged
                             )
                         }
@@ -1074,6 +1076,7 @@ fun ZephyrWeatherApp(
                             language = state.language,
                             versionLabel = state.appVersionLabel,
                             remoteReleaseNotes = state.installedVersionReleaseNotes,
+                            onOpenFeedback = { viewModel.openFeedbackFromNotice() },
                             onDismiss = { viewModel.dismissWhatsNewDialog() }
                         )
                     } else if (state.showUpcomingReleaseChangelogDialog && state.isNewGitHubReleaseAvailable) {
@@ -1086,6 +1089,12 @@ fun ZephyrWeatherApp(
                                 viewModel.openGitHubReleaseDownload(context, directApk = true)
                             },
                             onDismiss = { viewModel.dismissUpcomingReleaseChangelogDialog() }
+                        )
+                    } else if (state.showFeedbackNoticeDialog && state.isInitialDbLoaded && !state.isLocationSetupOpen) {
+                        com.example.ui.components.FeedbackNoticeDialog(
+                            language = state.language,
+                            onOpenFeedback = { viewModel.openFeedbackFromNotice() },
+                            onDismiss = { viewModel.dismissFeedbackNoticeDialog() }
                         )
                     }
 

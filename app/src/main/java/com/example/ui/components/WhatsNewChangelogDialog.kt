@@ -24,6 +24,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,42 +71,43 @@ fun WhatsNewChangelogDialog(
     remoteReleaseNotes: String? = null,
     isUpcomingUpdatePreview: Boolean = false,
     onDownloadUpdate: (() -> Unit)? = null,
+    onOpenFeedback: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val isGreek = language == AppLanguage.GREEK
     val defaultHighlights = remember {
         listOf(
             ChangelogHighlight(
-                icon = WeatherIcons.WbSunny,
-                accent = AmberSol,
-                titleEn = "High-Visibility Draggable Navigation Bar",
-                titleEl = "Ευκρινής Μπάρα Πλοήγησης με Σύρσιμο",
-                bodyEn = "Clearer frosted Liquid Glass contrast with shadowed labels, rock-solid upright icons that never flip or spin, and smooth 1:1 horizontal dragging between sections with haptic clicks.",
-                bodyEl = "Καθαρότερη frosted Liquid Glass αντίθεση με σκιές γραμμάτων, σταθερά εικονίδια χωρίς περιστροφές και ομαλό σύρσιμο (drag) μεταξύ ενοτήτων με απτική ανάδραση."
-            ),
-            ChangelogHighlight(
-                icon = WeatherIcons.NavRadarActive,
-                accent = CyanZephyr,
-                titleEn = "Fixed 12-Hour Live Radar Playback",
-                titleEl = "Διόρθωση Αναπαραγωγής Ραντάρ 12 Ωρών",
-                bodyEn = "Pressing Play on Clouds, Wind Flow, Thermal, or Forecast Rain now advances smoothly through all 12 hours instead of getting stuck between the first two frames.",
-                bodyEl = "Το κουμπί Play σε Νέφωση, Ανέμους, Θερμοκρασία και Βροχή προχωράει πλέον ομαλά σε όλες τις 12 ώρες χωρίς κολλήματα."
-            ),
-            ChangelogHighlight(
-                icon = WeatherIcons.Videocam,
-                accent = CyanGlow,
-                titleEn = "Smarter 1-Min Cameras & Direct Feedback Email",
-                titleEl = "Έξυπνες Κάμερες 1 Λεπτού & Άμεσο Email Σχολίων",
-                bodyEn = "Eliminated duplicate 60-second camera API calls in fullscreen mode and wired in-app feedback directly to email with diagnostics and clipboard fallback.",
-                bodyEl = "Κατάργηση διπλών κλήσεων API σε πλήρη οθόνη και άμεση αποστολή σχολίων μέσω email με αυτόματη αντιγραφή σε περίπτωση απουσίας εφαρμογής email."
+                icon = WeatherIcons.CompassCalibration,
+                accent = EmeraldBreeze,
+                titleEn = "Major Forecast Accuracy Upgrade",
+                titleEl = "Μεγάλη Αναβάθμιση Ακρίβειας Πρόγνωσης",
+                bodyEn = "Fixed 33 hourly time-offset mismatches across ECMWF, ICON, and GFS, tuned metric-specific outlier filtering, restored METAR elevation lapse-rate calibration, and added live 3-hour temp & humidity bias decay.",
+                bodyEl = "Διορθώθηκαν 33 ωριαίες αποκλίσεις συγχρονισμού σε ECMWF, ICON & GFS, προστέθηκε φιλτράρισμα ακραίων τιμών ανά μέγεθος, βαθμονόμηση υψομέτρου METAR και ομαλή 3ωρη προσαρμογή θερμοκρασίας & υγρασίας."
             ),
             ChangelogHighlight(
                 icon = WeatherIcons.AutoAwesome,
-                accent = EmeraldBreeze,
-                titleEn = "4-Agency Ensemble, Live METAR & Accurate Updates",
-                titleEl = "4 Μοντέλα, Ζωντανοί Σταθμοί METAR & Ακριβείς Ενημερώσεις",
-                bodyEn = "Keeps ultra-low RAM, battery, and GZIP storage footprint alongside accurate live GitHub download totals and cleaner Doze update timing.",
-                bodyEl = "Διατηρεί την ελάχιστη RAM, μπαταρία και GZIP αποθήκευση μαζί με ακριβείς ζωντανές λήψεις από το GitHub."
+                accent = CyanGlow,
+                titleEn = "Live Ensemble Spread & Match %",
+                titleEl = "Ζωντανή Απόκλιση Μοντέλων & Σύγκλιση %",
+                bodyEn = "The 4-Model Super-Ensemble card now calculates real confidence from live temperature spread and active source count (HR-LAM, ECMWF, ICON, GFS & METAR).",
+                bodyEl = "Η κάρτα 4 μοντέλων υπολογίζει πλέον πραγματική σύγκλιση από τη ζωντανή απόκλιση θερμοκρασίας και τις ενεργές πηγές (HR-LAM, ECMWF, ICON, GFS & METAR)."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.WbSunny,
+                accent = AmberSol,
+                titleEn = "Redesigned Widgets & 12h/24h Clock",
+                titleEl = "Νέα Widgets & Ρολόι 12h/24h",
+                bodyEn = "Switch between 24-hour (default) and 12-hour clock formats in Settings, reflected across the forecast header and all 4 upgraded Liquid Glass home screen widgets.",
+                bodyEl = "Εναλλαγή μεταξύ 24ωρης (προεπιλογή) και 12ωρης ώρας στις Ρυθμίσεις, με συγχρονισμό σε όλα τα 4 ανασχεδιασμένα Liquid Glass widgets."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.Send,
+                accent = CyanZephyr,
+                titleEn = "Android 16–18 Live Updates & Feedback",
+                titleEl = "Ειδοποιήσεις Android 16–18 & Σχόλια",
+                bodyEn = "Added promoted ongoing alert support on Android 16–18+, hardened background webcam checks, and made sending feedback faster from Settings.",
+                bodyEl = "Προστέθηκε υποστήριξη προωθημένων ειδοποιήσεων σε Android 16–18+, βελτιωμένος έλεγχος καμερών στο παρασκήνιο και ταχύτερη αποστολή σχολίων."
             )
         )
     }
@@ -114,7 +116,7 @@ fun WhatsNewChangelogDialog(
         parseMarkdownReleaseHighlights(remoteReleaseNotes)
     }
     val highlights = remember(parsedRemoteHighlights, defaultHighlights, isUpcomingUpdatePreview) {
-        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.10"))) {
+        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.11"))) {
             parsedRemoteHighlights
         } else {
             defaultHighlights
@@ -353,6 +355,33 @@ fun WhatsNewChangelogDialog(
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
+                        }
+                        if (onOpenFeedback != null) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = onOpenFeedback,
+                                shape = RoundedCornerShape(22.dp),
+                                border = BorderStroke(1.dp, CyanGlow.copy(alpha = 0.55f)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = CyanGlow
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("whats_new_feedback_button")
+                            ) {
+                                Icon(
+                                    imageVector = WeatherIcons.Send,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (isGreek) "Αποστολή Σχολίων" else "Send Feedback",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
