@@ -112,7 +112,7 @@ object MetarStationCalibrator {
             val request = Request.Builder()
                 .url(url)
                 .header("Accept", "application/json")
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.9")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.52")
                 .build()
 
             NetworkModule.sharedOkHttpClient.newCall(request).execute().use { response ->

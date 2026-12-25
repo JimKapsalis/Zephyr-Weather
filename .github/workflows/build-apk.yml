@@ -88,16 +88,45 @@ jobs:
           SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [[ -n "$KEYSTORE_BASE64" && -n "$SECRET_STORE_PASSWORD" && -n "$SECRET_KEY_PASSWORD" ]]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-key.jks"
-            echo "KEYSTORE_PATH=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
-            SIGN_SOURCE="GitHub Secret KEYSTORE_BASE64"
-            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass "$SECRET_STORE_PASSWORD" -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//' || true)
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            RAW_KS="$RUNNER_TEMP/raw-key.jks"
+            UPLOAD_KS="$RUNNER_TEMP/upload-key.jks"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RAW_KS"
+            STORE_PW="${SECRET_STORE_PASSWORD:-android}"
+            KEY_PW="${SECRET_KEY_PASSWORD:-$STORE_PW}"
+            if ! keytool -list -keystore "$RAW_KS" -storepass "$STORE_PW" >/dev/null 2>&1; then
+              echo "::error::Could not open KEYSTORE_BASE64 with STORE_PASSWORD. Verify both GitHub Secrets (for debug.keystore.base64, STORE_PASSWORD and KEY_PASSWORD are 'android')."
+              exit 1
+            fi
+            if keytool -list -keystore "$RAW_KS" -storepass "$STORE_PW" -alias upload >/dev/null 2>&1; then
+              cp "$RAW_KS" "$UPLOAD_KS"
+              SIGN_SOURCE="GitHub Secret KEYSTORE_BASE64 (alias: upload)"
+            else
+              SRC_ALIAS=$(keytool -list -keystore "$RAW_KS" -storepass "$STORE_PW" 2>/dev/null | grep -m1 'PrivateKeyEntry' | cut -d',' -f1 | tr -d '[:space:]' || true)
+              if [[ -z "$SRC_ALIAS" ]]; then
+                echo "::error::KEYSTORE_BASE64 contains no PrivateKeyEntry."
+                exit 1
+              fi
+              rm -f "$UPLOAD_KS"
+              keytool -importkeystore -noprompt \
+                -srckeystore "$RAW_KS" \
+                -srcstorepass "$STORE_PW" \
+                -srcalias "$SRC_ALIAS" \
+                -srckeypass "$KEY_PW" \
+                -destkeystore "$UPLOAD_KS" \
+                -deststorepass "$STORE_PW" \
+                -destalias upload \
+                -destkeypass "$KEY_PW"
+              SIGN_SOURCE="GitHub Secret KEYSTORE_BASE64 (normalized '${SRC_ALIAS}' -> 'upload')"
+            fi
+            echo "KEYSTORE_PATH=$UPLOAD_KS" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$STORE_PW" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$KEY_PW" >> "$GITHUB_ENV"
+            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$UPLOAD_KS" -storepass "$STORE_PW" -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//' || true)
           elif [[ -f "debug.keystore.base64" ]]; then
             base64 -d debug.keystore.base64 > "$RUNNER_TEMP/debug.keystore"
             cp "$RUNNER_TEMP/debug.keystore" debug.keystore
+            rm -f "$RUNNER_TEMP/upload-key.jks"
             keytool -importkeystore -noprompt \
               -srckeystore "$RUNNER_TEMP/debug.keystore" \
               -srcstorepass android \
@@ -113,6 +142,7 @@ jobs:
             SIGN_SOURCE="Repository debug.keystore.base64"
             SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass android -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//' || true)
           elif [[ -f "debug.keystore" ]]; then
+            rm -f "$RUNNER_TEMP/upload-key.jks"
             keytool -importkeystore -noprompt \
               -srckeystore debug.keystore \
               -srcstorepass android \
@@ -129,6 +159,14 @@ jobs:
             SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass android -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//' || true)
           else
             echo "::error::No stable signing keystore found (missing KEYSTORE_BASE64 secret, debug.keystore.base64, and debug.keystore). Refusing to generate a random keystore because that breaks in-place Android updates (forces users to uninstall first)."
+            {
+              echo "### Missing Signing Keystore"
+              echo "No stable keystore was found in GitHub Secrets or the repository."
+              echo "To enable seamless in-place updates (no uninstall required), add these under **Settings -> Secrets and variables -> Actions**:"
+              echo "- \`KEYSTORE_BASE64\`: contents of \`debug.keystore.base64\` (or your permanent release keystore encoded as base64)"
+              echo "- \`STORE_PASSWORD\`: \`android\` (for \`debug.keystore.base64\`) or your keystore password"
+              echo "- \`KEY_PASSWORD\`: \`android\` (for \`debug.keystore.base64\`) or your key password"
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           echo "Signing source: ${SIGN_SOURCE}"

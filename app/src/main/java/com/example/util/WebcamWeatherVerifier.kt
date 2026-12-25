@@ -330,7 +330,7 @@ object WebcamWeatherVerifier {
     private fun downloadAndClassify(url: String): WebcamSkyClassification? {
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "ZephyrWeatherAndroid/1.5.9")
+            .header("User-Agent", "ZephyrWeatherAndroid/1.52")
             .build()
         return NetworkModule.sharedOkHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return@use null
