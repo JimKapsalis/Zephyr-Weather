@@ -3,7 +3,7 @@ name: Build & Publish Zephyr Weather Release APK
 on:
   push:
     branches: [ main, master ]
-    tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]
+    tags: [ 'v[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+' ]
   workflow_dispatch:
 
 permissions:
@@ -26,8 +26,8 @@ jobs:
           TAG_NAME="v${VERSION_NAME}"
           APK_NAME="ZephyrWeather.${VERSION_NAME}.apk"
 
-          if [[ ! "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "ERROR: versionName '$VERSION_NAME' must follow strict X.Y.Z semver."
+          if [[ ! "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "ERROR: versionName '$VERSION_NAME' must follow X.Y or X.Y.Z semver."
             exit 1
           fi
 
