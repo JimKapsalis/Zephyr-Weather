@@ -18,7 +18,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Resolve & Validate App Version (Strict vX.Y.Z Tag Policy)
+      - name: Resolve & Validate App Version (vX.Y or vX.Y.Z Tag Policy)
         id: version
         run: |
           VERSION_NAME=$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
@@ -144,17 +144,25 @@ jobs:
           fi
           gradle :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Prepare Release APK & SHA-256 Checksum
+      - name: Prepare Release APK, Clean Stale Artifacts & Compute SHA-256
         env:
           APK_NAME: ${{ steps.version.outputs.apk_name }}
         run: |
           mkdir -p public/assets releases
+          # Remove any stale versioned APK/SHA-256 files in the runner workspace
+          find . -maxdepth 1 -type f \( -name 'ZephyrWeather.*.apk' -o -name 'ZephyrWeather.*.apk.sha256' \) ! -name "$APK_NAME" ! -name "${APK_NAME}.sha256" -delete
+          find releases -maxdepth 1 -type f \( -name 'ZephyrWeather.*.apk' -o -name 'ZephyrWeather.*.apk.sha256' \) ! -name "$APK_NAME" ! -name "${APK_NAME}.sha256" -delete
+          find public/assets -maxdepth 1 -type f \( -name 'ZephyrWeather.*.apk' -o -name 'ZephyrWeather.*.apk.sha256' \) ! -name "$APK_NAME" ! -name "${APK_NAME}.sha256" -delete
+
+          test -s app/build/outputs/apk/release/app-release.apk || { echo "::error::Missing or empty app-release.apk"; exit 1; }
           cp app/build/outputs/apk/release/app-release.apk "$APK_NAME"
           cp app/build/outputs/apk/release/app-release.apk "ZephyrWeather.apk"
           cp app/build/outputs/apk/release/app-release.apk "public/assets/$APK_NAME"
           cp app/build/outputs/apk/release/app-release.apk "releases/$APK_NAME"
           sha256sum "$APK_NAME" > "${APK_NAME}.sha256"
           sha256sum "ZephyrWeather.apk" > "ZephyrWeather.apk.sha256"
+          (cd releases && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")
+          (cd public/assets && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")
           ls -lh "$APK_NAME" "ZephyrWeather.apk" "releases/$APK_NAME" "public/assets/$APK_NAME"
           cat "${APK_NAME}.sha256"
 
@@ -178,16 +186,32 @@ jobs:
         run: |
           NOTES_FILE="releases/RELEASE_NOTES_${TAG_NAME}.md"
           if [[ ! -f "$NOTES_FILE" ]]; then
-            NOTES_FILE="CHANGELOG.md"
+            echo "::warning::Release notes file '$NOTES_FILE' not found; falling back to auto-generated summary."
+            NOTES_FILE="$RUNNER_TEMP/release_notes_fallback.md"
+            printf '## Zephyr Weather %s (Build %s)\n\nOfficial release APK built automatically via GitHub Actions.\n' "$TAG_NAME" "$VERSION_CODE" > "$NOTES_FILE"
           fi
           RELEASE_TITLE="Zephyr Weather ${TAG_NAME} (Build ${VERSION_CODE})"
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" "$APK_NAME" "${APK_NAME}.sha256" "ZephyrWeather.apk" "ZephyrWeather.apk.sha256" --clobber
-            gh release edit "$TAG_NAME" --title "$RELEASE_TITLE" --notes-file "$NOTES_FILE" --latest
+            gh release edit "$TAG_NAME" --title "$RELEASE_TITLE" --notes-file "$NOTES_FILE" --draft=false --prerelease=false --latest
           else
             gh release create "$TAG_NAME" "$APK_NAME" "${APK_NAME}.sha256" "ZephyrWeather.apk" "ZephyrWeather.apk.sha256" \
+              --target "$GITHUB_SHA" \
               --title "$RELEASE_TITLE" \
               --notes-file "$NOTES_FILE" \
               --latest
           fi
+
+          # Verify the published release is visible and marked latest
+          PUBLISHED_URL=$(gh release view "$TAG_NAME" --json url --jq '.url')
+          PUBLISHED_ASSETS=$(gh release view "$TAG_NAME" --json assets --jq '.assets[].name' | tr '\n' ' ')
+          echo "Published: ${RELEASE_TITLE} -> ${PUBLISHED_URL}"
+          echo "Assets: ${PUBLISHED_ASSETS}"
+          {
+            echo "### Published ${RELEASE_TITLE}"
+            echo "- **Release URL**: ${PUBLISHED_URL}"
+            echo "- **Tag**: \`${TAG_NAME}\`"
+            echo "- **Assets**: \`${PUBLISHED_ASSETS}\`"
+            echo "- **SHA-256**: \`$(cat "${APK_NAME}.sha256")\`"
+          } >> "$GITHUB_STEP_SUMMARY"

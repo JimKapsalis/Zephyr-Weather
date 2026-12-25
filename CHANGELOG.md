@@ -4,7 +4,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.52] — Build 33 (Latest Official Release)
+## [v1.52] — Build 34 (Latest Official Release)
 
 ### 🎯 Forecast Accuracy Upgrades
 - **Time-Aligned 4-Model Hourly Fusion**: Fixed 33 hour-offset misalignments across ECMWF, ICON, and GFS for precipitation, probability, snow, wind speed/gusts/direction, clouds, freezing level, weather code, UV, and humidity.

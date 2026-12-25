@@ -108,7 +108,7 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.52 (Build 33)",
+    appVersionLabel: String = "v1.52 (Build 34)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
     latestReleaseTag: String = "v1.52",
@@ -1222,14 +1222,14 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.52 Build 33)
+        // Section 8: GitHub Releases App Updater (v1.52 Build 34)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## Zephyr Weather v1.52 (Build 33)\n• Βελτιωμένη ακρίβεια 4 μοντέλων (ευθυγράμμιση 33 ωριαίων πεδίων, φιλτράρισμα ακραίων τιμών, βαθμονόμηση υψομέτρου METAR & 3ωρη προσαρμογή).\n• Ζωντανή απόκλιση & ποσοστό σύγκλισης μοντέλων.\n• Ανανεωμένο ραντάρ, νέα εικονίδια & φόντο συννεφιάς, ρολόι 12h/24h, widgets & ειδοποιήσεις Android 16–18."
+                    "## Zephyr Weather v1.52 (Build 34)\n• Βελτιωμένη ακρίβεια 4 μοντέλων (ευθυγράμμιση 33 ωριαίων πεδίων, φιλτράρισμα ακραίων τιμών, βαθμονόμηση υψομέτρου METAR & 3ωρη προσαρμογή).\n• Ζωντανή απόκλιση & ποσοστό σύγκλισης μοντέλων.\n• Ανανεωμένο ραντάρ, νέα εικονίδια & φόντο συννεφιάς, ρολόι 12h/24h, widgets & ειδοποιήσεις Android 16–18."
                 } else {
-                    "## Zephyr Weather v1.52 (Build 33)\n• Major forecast accuracy upgrade (33 hourly model alignments fixed, metric-aware outlier filtering, METAR lapse-rate calibration & 3h bias decay).\n• Live inter-model spread & Match % confidence.\n• Reworked radar, cloud-only icons & live cloud skies, 12h/24h clock, redesigned widgets & Android 16–18 Live Updates."
+                    "## Zephyr Weather v1.52 (Build 34)\n• Major forecast accuracy upgrade (33 hourly model alignments fixed, metric-aware outlier filtering, METAR lapse-rate calibration & 3h bias decay).\n• Live inter-model spread & Match % confidence.\n• Reworked radar, cloud-only icons & live cloud skies, 12h/24h clock, redesigned widgets & Android 16–18 Live Updates."
                 }
             }
 

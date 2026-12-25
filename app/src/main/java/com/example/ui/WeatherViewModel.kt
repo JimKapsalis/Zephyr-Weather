@@ -1853,6 +1853,8 @@ class WeatherViewModel(
             var remoteNotes: String? = null
             var hasNewerRelease = false
             var resolvedTotalDownloads = _uiState.value.totalApkDownloads
+            var checkErrorKind: GitHubCheckErrorKind? = null
+            var checkErrorCode: Int? = null
 
             runCatching {
                 val appCtx = context.applicationContext ?: context
@@ -1861,25 +1863,26 @@ class WeatherViewModel(
                 val owner = slugParts.getOrNull(0) ?: "JimKapsalis"
                 val repo = slugParts.getOrNull(1) ?: "Zephyr-Weather"
 
-                val allReleases = withTimeoutOrNull(5_500L) {
+                var fetchError: Throwable? = null
+                val allReleases = withTimeoutOrNull(7_000L) {
                     withContext(Dispatchers.IO) {
                         runCatching {
                             NetworkModule.geoLocationLookupService.getAllGitHubReleases(
                                 owner = owner,
                                 repo = repo
                             )
-                        }.getOrNull()
+                        }.onFailure { fetchError = it }.getOrNull()
                     }
                 }
                 val fallbackRelease = if (allReleases.isNullOrEmpty()) {
-                    withTimeoutOrNull(5_000L) {
+                    withTimeoutOrNull(6_000L) {
                         withContext(Dispatchers.IO) {
                             runCatching {
                                 NetworkModule.geoLocationLookupService.getLatestGitHubRelease(
                                     owner = owner,
                                     repo = repo
                                 )
-                            }.getOrNull()
+                            }.onFailure { if (fetchError == null) fetchError = it }.getOrNull()
                         }
                     }
                 } else null
@@ -1897,7 +1900,31 @@ class WeatherViewModel(
                     fallbackDownloadFloor = resolvedTotalDownloads
                 )
 
-                if (resolvedInfo != null) {
+                if (resolvedInfo == null) {
+                    val err = fetchError
+                    when (err) {
+                        is retrofit2.HttpException -> {
+                            checkErrorCode = err.code()
+                            checkErrorKind = if (err.code() == 403 || err.code() == 429) {
+                                GitHubCheckErrorKind.RATE_LIMITED
+                            } else if (err.code() == 404) {
+                                GitHubCheckErrorKind.NOT_FOUND
+                            } else {
+                                GitHubCheckErrorKind.HTTP_ERROR
+                            }
+                        }
+                        null -> {
+                            checkErrorKind = if (allReleases == null && fallbackRelease == null) {
+                                GitHubCheckErrorKind.NETWORK_ERROR
+                            } else {
+                                GitHubCheckErrorKind.NO_PUBLISHED_RELEASES
+                            }
+                        }
+                        else -> {
+                            checkErrorKind = GitHubCheckErrorKind.NETWORK_ERROR
+                        }
+                    }
+                } else {
                     remoteTag = resolvedInfo.versionTag
                     remoteDownloadUrl = resolvedInfo.downloadUrl
                     remotePageUrl = resolvedInfo.pageUrl
@@ -1947,19 +1974,16 @@ class WeatherViewModel(
                 hasNewerRelease || fetchedRemoteTag.equals(CURRENT_APP_VERSION_TAG, ignoreCase = true)
             )
             val resolvedTag = if (isRemoteSameOrNewer) fetchedRemoteTag else CURRENT_APP_VERSION_TAG
-            val doneStatus = if (hasNewerRelease) {
-                if (currentLang == AppLanguage.GREEK) {
-                    "🚀 Νέα έκδοση διαθέσιμη στο GitHub Releases: $resolvedTag ($resolvedTotalDownloads λήψεις)! Πατήστε «Λήψη Τελευταίου APK»."
-                } else {
-                    "🚀 New release available on GitHub Releases: $resolvedTag ($resolvedTotalDownloads downloads)! Tap 'Download Latest APK' below."
-                }
-            } else {
-                if (currentLang == AppLanguage.GREEK) {
-                    "✓ Εγκατεστημένη η τελευταία έκδοση $CURRENT_APP_VERSION_TAG • $resolvedTotalDownloads Συνολικές Λήψεις APK"
-                } else {
-                    "✓ Up to date ($CURRENT_APP_VERSION_TAG) • $resolvedTotalDownloads Total APK Downloads"
-                }
-            }
+            val doneStatus = formatGitHubUpdateCheckStatus(
+                currentTag = CURRENT_APP_VERSION_TAG,
+                resolvedTag = resolvedTag,
+                totalDownloads = resolvedTotalDownloads,
+                hasNewerRelease = hasNewerRelease,
+                remoteResolved = fetchedRemoteTag != null,
+                errorKind = checkErrorKind,
+                errorCode = checkErrorCode,
+                isGreek = currentLang == AppLanguage.GREEK
+            )
             val checkedNow = System.currentTimeMillis()
             _uiState.update { state ->
                 state.copy(
@@ -3154,7 +3178,71 @@ class WeatherViewModel(
         private const val GITHUB_SYNC_THROTTLE_MS = 12L * 60L * 60L * 1000L
         private const val RESUME_REFRESH_MIN_GAP_MS = 3L * 60L * 1000L
         private const val OTHER_CITIES_REFRESH_THROTTLE_MS = 15L * 60L * 1000L
-        private val STRICT_SEMVER_TAG_REGEX = Regex("""^v\d+\.\d+\.\d+$""")
+        private val STRICT_SEMVER_TAG_REGEX = Regex("""^v\d+\.\d+(?:\.\d+)?$""")
+
+        enum class GitHubCheckErrorKind {
+            RATE_LIMITED,
+            NOT_FOUND,
+            HTTP_ERROR,
+            NO_PUBLISHED_RELEASES,
+            NETWORK_ERROR
+        }
+
+        fun formatGitHubUpdateCheckStatus(
+            currentTag: String,
+            resolvedTag: String,
+            totalDownloads: Int,
+            hasNewerRelease: Boolean,
+            remoteResolved: Boolean,
+            errorKind: GitHubCheckErrorKind?,
+            errorCode: Int? = null,
+            isGreek: Boolean
+        ): String {
+            if (hasNewerRelease) {
+                return if (isGreek) {
+                    "🚀 Νέα έκδοση διαθέσιμη στο GitHub Releases: $resolvedTag ($totalDownloads λήψεις)! Πατήστε «Λήψη Τελευταίου APK»."
+                } else {
+                    "🚀 New release available on GitHub Releases: $resolvedTag ($totalDownloads downloads)! Tap 'Download Latest APK' below."
+                }
+            }
+            if (remoteResolved) {
+                return if (isGreek) {
+                    "✓ Εγκατεστημένη η τελευταία έκδοση $currentTag • $totalDownloads Συνολικές Λήψεις APK"
+                } else {
+                    "✓ Up to date ($currentTag) • $totalDownloads Total APK Downloads"
+                }
+            }
+            return when (errorKind) {
+                GitHubCheckErrorKind.RATE_LIMITED -> if (isGreek) {
+                    "⚠ Το GitHub περιόρισε προσωρινά τα αιτήματα. Δοκιμάστε ξανά σε λίγο."
+                } else {
+                    "⚠ GitHub API rate limit reached. Please try again in a few minutes."
+                }
+                GitHubCheckErrorKind.NOT_FOUND -> if (isGreek) {
+                    "⚠ Δεν βρέθηκε αποθετήριο ή δημοσιευμένη έκδοση στο GitHub Releases."
+                } else {
+                    "⚠ No published release or repository found on GitHub Releases."
+                }
+                GitHubCheckErrorKind.NO_PUBLISHED_RELEASES -> if (isGreek) {
+                    "⚠ Δεν υπάρχουν ακόμη δημοσιευμένες εκδόσεις στο GitHub Releases (πρόχειρες/prerelease παραλείπονται)."
+                } else {
+                    "⚠ No published releases found on GitHub Releases yet (drafts and prereleases are skipped)."
+                }
+                GitHubCheckErrorKind.HTTP_ERROR -> {
+                    val codeLabel = errorCode?.let { " ($it)" }.orEmpty()
+                    if (isGreek) {
+                        "⚠ Αποτυχία ελέγχου GitHub$codeLabel. Δοκιμάστε ξανά."
+                    } else {
+                        "⚠ GitHub update check failed$codeLabel. Please try again."
+                    }
+                }
+                else -> if (isGreek) {
+                    "⚠ Αδυναμία σύνδεσης με το GitHub Releases. Ελέγξτε το δίκτυο και δοκιμάστε ξανά."
+                } else {
+                    "⚠ Could not reach GitHub Releases. Check your connection and try again."
+                }
+            }
+        }
 
         fun extractSemanticVersionToken(raw: String): String? {
             // Matches version numbers like "v1.2", "1.2", "1.5.0", or "ZephyrWeather.1.5.0.apk"
@@ -3216,7 +3304,8 @@ class WeatherViewModel(
             fallbackDownloadFloor: Int = 0
         ): ResolvedGitHubReleaseInfo? {
             val validReleases = releases.filter {
-                it.tagName.isNotBlank() || !it.name.isNullOrBlank() || !it.assets.isNullOrEmpty()
+                !it.draft && !it.prerelease &&
+                    (it.tagName.isNotBlank() || !it.name.isNullOrBlank() || !it.assets.isNullOrEmpty())
             }
             if (validReleases.isEmpty()) return null
 

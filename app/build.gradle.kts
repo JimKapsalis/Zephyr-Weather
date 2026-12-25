@@ -16,7 +16,7 @@ android {
     applicationId = "com.jimkapsalis.zephyrweather"
     minSdk = 24
     targetSdk = 36
-    versionCode = 33
+    versionCode = 34
     versionName = "1.52"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -211,36 +211,17 @@ tasks.matching { it.name == "assembleRelease" || it.name == "packageRelease" }.c
     if (builtApk != null) {
       val releasesDir = file("${rootDir}/releases").apply { mkdirs() }
       val assetsDir = file("${rootDir}/public/assets").apply { mkdirs() }
-      listOf(
-        "ZephyrWeather.1.apk",
-        "ZephyrWeather.1.2.apk",
-        "ZephyrWeather.1.3.apk",
-        "ZephyrWeather.1.3.1.apk",
-        "ZephyrWeather.1.3.5.apk",
-        "ZephyrWeather.1.3.6.apk",
-        "ZephyrWeather.1.3.7.apk",
-        "ZephyrWeather.1.3.8.apk",
-        "ZephyrWeather.1.4.0.apk",
-        "ZephyrWeather.1.4.1.apk",
-        "ZephyrWeather.1.4.2.apk",
-        "ZephyrWeather.1.4.5.apk",
-        "ZephyrWeather.1.4.6.apk",
-        "ZephyrWeather.1.4.7.apk",
-        "ZephyrWeather.1.4.8.apk",
-        "ZephyrWeather.1.5.0.apk",
-        "ZephyrWeather.1.5.1.apk",
-        "ZephyrWeather.1.5.5.apk",
-        "ZephyrWeather.1.5.6.apk",
-        "ZephyrWeather.1.5.7.apk",
-        "ZephyrWeather.1.5.8.apk",
-        "ZephyrWeather.1.5.9.apk",
-        "ZephyrWeather.1.5.10.apk",
-        "ZephyrWeather.1.5.11.apk"
-      ).forEach { oldName ->
-        if (oldName != targetApkName) {
-          file("${rootDir}/${oldName}").delete()
-          file("${releasesDir}/${oldName}").delete()
-          file("${assetsDir}/${oldName}").delete()
+      val targetShaName = "${targetApkName}.sha256"
+      listOf(rootDir, releasesDir, assetsDir).forEach { dir ->
+        dir.listFiles()?.forEach { file ->
+          val name = file.name
+          val isVersionedApk = name.startsWith("ZephyrWeather.") &&
+            name != "ZephyrWeather.apk" &&
+            name != "ZephyrWeather.apk.sha256" &&
+            (name.endsWith(".apk") || name.endsWith(".apk.sha256"))
+          if (isVersionedApk && name != targetApkName && name != targetShaName) {
+            file.delete()
+          }
         }
       }
       builtApk.copyTo(file("${rootDir}/${targetApkName}"), overwrite = true)

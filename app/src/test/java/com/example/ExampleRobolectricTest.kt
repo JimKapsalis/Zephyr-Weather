@@ -744,9 +744,9 @@ class ExampleRobolectricTest {
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
         assertEquals("1.52", BuildConfig.VERSION_NAME)
-        assertEquals(33, BuildConfig.VERSION_CODE)
+        assertEquals(34, BuildConfig.VERSION_CODE)
         assertEquals("v1.52", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(33, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals(34, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
         assertEquals("ZephyrWeather.1.52.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
         assertEquals("v1.52", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.52.apk"))
         assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
@@ -1076,6 +1076,98 @@ class ExampleRobolectricTest {
             "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.0/ZephyrWeather.1.5.0.apk",
             messyVsClean?.downloadUrl
         )
+
+        // Verify v1.52 beats v1.5.11 and draft/prerelease entries are ignored
+        val filtered = com.example.ui.WeatherViewModel.resolveBestGitHubRelease(
+            releases = listOf(
+                com.example.network.GitHubReleaseResponse(
+                    tagName = "v9.9.9",
+                    draft = true,
+                    assets = listOf(
+                        com.example.network.GitHubReleaseAssetDto(
+                            name = "ZephyrWeather.9.9.9.apk",
+                            browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v9.9.9/ZephyrWeather.9.9.9.apk",
+                            downloadCount = 999
+                        )
+                    )
+                ),
+                com.example.network.GitHubReleaseResponse(
+                    tagName = "v8.0.0",
+                    prerelease = true,
+                    assets = listOf(
+                        com.example.network.GitHubReleaseAssetDto(
+                            name = "ZephyrWeather.8.0.0.apk",
+                            browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v8.0.0/ZephyrWeather.8.0.0.apk",
+                            downloadCount = 500
+                        )
+                    )
+                ),
+                com.example.network.GitHubReleaseResponse(
+                    tagName = "v1.52",
+                    name = "Zephyr Weather v1.52 (Build 34)",
+                    assets = listOf(
+                        com.example.network.GitHubReleaseAssetDto(
+                            name = "ZephyrWeather.1.52.apk",
+                            browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.52/ZephyrWeather.1.52.apk",
+                            downloadCount = 42
+                        )
+                    )
+                ),
+                com.example.network.GitHubReleaseResponse(
+                    tagName = "v1.5.11",
+                    name = "Zephyr Weather v1.5.11 (Build 33)",
+                    assets = listOf(
+                        com.example.network.GitHubReleaseAssetDto(
+                            name = "ZephyrWeather.1.5.11.apk",
+                            browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.5.11/ZephyrWeather.1.5.11.apk",
+                            downloadCount = 100
+                        )
+                    )
+                )
+            ),
+            owner = "JimKapsalis",
+            repo = "Zephyr-Weather"
+        )
+        assertEquals("v1.52", filtered?.versionTag)
+        assertEquals("ZephyrWeather.1.52.apk", filtered?.apkFileName)
+        assertEquals(142, filtered?.totalDownloads)
+
+        // Verify error outcomes never falsely report "Up to date"
+        val rateLimitedMsg = com.example.ui.WeatherViewModel.formatGitHubUpdateCheckStatus(
+            currentTag = "v1.52",
+            resolvedTag = "v1.52",
+            totalDownloads = 0,
+            hasNewerRelease = false,
+            remoteResolved = false,
+            errorKind = com.example.ui.WeatherViewModel.Companion.GitHubCheckErrorKind.RATE_LIMITED,
+            errorCode = 403,
+            isGreek = false
+        )
+        assertFalse(rateLimitedMsg.contains("Up to date", ignoreCase = true))
+        assertTrue(rateLimitedMsg.contains("rate limit", ignoreCase = true))
+
+        val networkMsgEl = com.example.ui.WeatherViewModel.formatGitHubUpdateCheckStatus(
+            currentTag = "v1.52",
+            resolvedTag = "v1.52",
+            totalDownloads = 0,
+            hasNewerRelease = false,
+            remoteResolved = false,
+            errorKind = com.example.ui.WeatherViewModel.Companion.GitHubCheckErrorKind.NETWORK_ERROR,
+            isGreek = true
+        )
+        assertFalse(networkMsgEl.contains("τελευταία έκδοση", ignoreCase = true))
+        assertTrue(networkMsgEl.contains("GitHub", ignoreCase = true))
+
+        val upToDateMsg = com.example.ui.WeatherViewModel.formatGitHubUpdateCheckStatus(
+            currentTag = "v1.52",
+            resolvedTag = "v1.52",
+            totalDownloads = 142,
+            hasNewerRelease = false,
+            remoteResolved = true,
+            errorKind = null,
+            isGreek = false
+        )
+        assertTrue(upToDateMsg.contains("Up to date (v1.52)"))
     }
 
     @Test

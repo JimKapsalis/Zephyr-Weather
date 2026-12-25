@@ -544,26 +544,26 @@ fun WeatherParticleSystem(
                 val shimmerPulse = 0.86f + 0.14f * sin(phase * twoPi)
                 if (!isOvercast) {
                     if (isNightClouds) {
-                        // Cool moonlight corona + 4-point diffraction stars peeking through clouds
+                        // Subtle dark-night moon glow + delicate stars peeking between dark drifting clouds
                         drawCircle(
-                            color = Color(0xFFBAE6FD).copy(alpha = 0.085f * shimmerPulse),
+                            color = Color(0xFF93C5FD).copy(alpha = 0.055f * shimmerPulse),
                             center = Offset(w * 0.78f, h * 0.13f),
-                            radius = w * 0.28f
+                            radius = w * 0.26f
                         )
-                        for (s in 0 until 14) {
+                        for (s in 0 until 18) {
                             val sx = ((s * 67 + 17) % 100) / 100f * w
-                            val sy = ((s * 37 + 9) % 100) / 100f * (h * 0.34f)
+                            val sy = ((s * 37 + 9) % 100) / 100f * (h * 0.42f)
                             val twinkle = 0.28f + 0.72f * abs(sin(phase * twoPi * (1 + (s % 2)) + s * 0.9f))
-                            if (s % 4 == 0) {
+                            if (s % 5 == 0) {
                                 drawFourPointStarSparkle(
                                     center = Offset(sx, sy),
-                                    radius = 5.5f + twinkle * 2.5f,
-                                    color = Color(0xFFF8FAFC).copy(alpha = 0.25f + 0.45f * twinkle)
+                                    radius = 5.0f + twinkle * 2.2f,
+                                    color = Color(0xFFE2E8F0).copy(alpha = 0.22f + 0.42f * twinkle)
                                 )
                             } else {
                                 drawCircle(
-                                    color = Color(0xFFF8FAFC).copy(alpha = 0.16f + 0.36f * twinkle),
-                                    radius = 1.4f,
+                                    color = Color(0xFFF1F5F9).copy(alpha = 0.14f + 0.34f * twinkle),
+                                    radius = 1.35f,
                                     center = Offset(sx, sy)
                                 )
                             }
@@ -583,44 +583,49 @@ fun WeatherParticleSystem(
                         )
                     }
                 } else if (isNightClouds) {
-                    // Subtle diffused overcast moon glow behind thick cloud deck (no bare moon/stars)
+                    // Very subtle dim midnight haze behind dark overcast clouds
                     drawCircle(
-                        color = Color(0xFF94A3B8).copy(alpha = 0.065f * shimmerPulse),
+                        color = Color(0xFF475569).copy(alpha = 0.035f * shimmerPulse),
                         center = Offset(w * 0.62f, h * 0.18f),
-                        radius = w * 0.42f
+                        radius = w * 0.38f
                     )
                 }
 
                 // Multi-layer parallax volumetric cumulus & alto cloud banks
                 val cloudCount = when {
+                    isOvercast && isNightClouds && isCompactOverlay -> 2
+                    isOvercast && isNightClouds -> 4
                     isOvercast && isCompactOverlay -> 3
                     isOvercast -> 6
                     isCompactOverlay -> 2
                     else -> 4
                 }
                 val bodyTone = when {
-                    isNightClouds && isOvercast -> Color(0xFF334155)
-                    isNightClouds -> Color(0xFF475569)
+                    isNightClouds && isOvercast -> Color(0xFF0F172A)
+                    isNightClouds -> Color(0xFF1E293B)
                     isOvercast -> Color(0xFFCBD5E1)
                     else -> Color(0xFFE2E8F0)
                 }
                 val shadowTone = when {
-                    isNightClouds -> Color(0xFF0F172A)
+                    isNightClouds -> Color(0xFF020617)
                     isOvercast -> Color(0xFF64748B)
                     else -> Color(0xFF94A3B8)
                 }
                 val crestTone = when {
-                    isNightClouds && isOvercast -> Color(0xFF94A3B8)
-                    isNightClouds -> Color(0xFFCBD5E1)
+                    isNightClouds && isOvercast -> Color(0xFF334155)
+                    isNightClouds -> Color(0xFF475569)
                     isOvercast -> Color(0xFFF1F5F9)
                     else -> Color(0xFFFFFFFF)
                 }
                 val rimTone = when {
-                    isNightClouds -> Color(0xFFBAE6FD)
+                    isNightClouds && isOvercast -> Color(0xFF475569)
+                    isNightClouds -> Color(0xFF64748B)
                     isOvercast -> Color(0xFFFFFFFF)
                     else -> Color(0xFFFEF9C3)
                 }
                 val spacingY = when {
+                    isOvercast && isNightClouds && isCompactOverlay -> 0.18f
+                    isOvercast && isNightClouds -> 0.115f
                     isOvercast && isCompactOverlay -> 0.16f
                     isOvercast -> 0.085f
                     isCompactOverlay -> 0.18f
@@ -633,14 +638,14 @@ fun WeatherParticleSystem(
                     val cy = h * ((if (isOvercast) 0.06f else 0.09f) + c * spacingY) +
                         sin(phase * twoPi + c * 1.4f) * (h * 0.012f)
                     val rScale = when {
-                        isOvercast && c % 2 == 0 -> 0.19f
-                        isOvercast -> 0.145f
-                        c % 2 == 0 -> 0.155f
-                        else -> 0.115f
+                        isOvercast && c % 2 == 0 -> 0.18f
+                        isOvercast -> 0.135f
+                        c % 2 == 0 -> 0.15f
+                        else -> 0.11f
                     }
                     val alphaMul = when {
-                        isNightClouds && isOvercast -> if (c % 2 == 0) 0.25f else 0.17f
-                        isNightClouds -> if (c % 2 == 0) 0.21f else 0.14f
+                        isNightClouds && isOvercast -> if (c % 2 == 0) 0.20f else 0.14f
+                        isNightClouds -> if (c % 2 == 0) 0.16f else 0.11f
                         isOvercast -> if (c % 2 == 0) 0.29f else 0.21f
                         else -> if (c % 2 == 0) 0.25f else 0.17f
                     }
@@ -649,9 +654,9 @@ fun WeatherParticleSystem(
                         centerY = cy,
                         baseRadius = w * rScale,
                         crestColor = crestTone.copy(alpha = alphaMul),
-                        bodyColor = bodyTone.copy(alpha = alphaMul * 0.88f),
-                        shadowColor = shadowTone.copy(alpha = alphaMul * 0.68f),
-                        rimLightColor = rimTone.copy(alpha = alphaMul * 1.05f)
+                        bodyColor = bodyTone.copy(alpha = alphaMul * 0.90f),
+                        shadowColor = shadowTone.copy(alpha = alphaMul * 0.85f),
+                        rimLightColor = rimTone.copy(alpha = alphaMul * 0.72f)
                     )
                 }
             }
@@ -1059,30 +1064,31 @@ fun WeatherParticleSystem(
             val crest = when {
                 visualSpec.particleEffect == SkyParticleEffect.SUNRISE_DAWN -> Color(0xFFFEF3C7)
                 visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK -> Color(0xFFFDE68A)
-                isNightAmbient -> Color(0xFFCBD5E1)
+                isNightAmbient -> Color(0xFF475569)
                 else -> Color.White
             }
             val body = when {
                 visualSpec.particleEffect == SkyParticleEffect.SUNRISE_DAWN -> Color(0xFFFDBA74)
                 visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK -> Color(0xFFFB7185)
-                isNightAmbient -> Color(0xFF475569)
+                isNightAmbient -> Color(0xFF1E293B)
                 else -> Color(0xFFE2E8F0)
             }
-            val shadow = if (isNightAmbient) Color(0xFF0F172A) else Color(0xFF94A3B8)
+            val shadow = if (isNightAmbient) Color(0xFF020617) else Color(0xFF94A3B8)
             for (c in 0 until ambientCount) {
                 val p = ((c * 0.37f) + phase * (if (c % 2 == 0) 1f else 0.7f)) % 1f
                 val cx = -w * 0.25f + p * (w * 1.50f)
                 val cy = h * (0.12f + c * (if (isCompactOverlay) 0.16f else 0.11f)) +
                     sin(phase * twoPi + c * 1.3f) * (h * 0.01f)
-                val baseAlpha = (0.10f + 0.13f * coverStrength) * (if (c % 2 == 0) 1f else 0.78f)
+                val baseAlpha = (if (isNightAmbient) (0.09f + 0.09f * coverStrength) else (0.10f + 0.13f * coverStrength)) *
+                    (if (c % 2 == 0) 1f else 0.78f)
                 drawRealisticVolumetricCloud(
                     centerX = cx,
                     centerY = cy,
                     baseRadius = w * (0.11f + (c % 2) * 0.035f + coverStrength * 0.025f),
                     crestColor = crest.copy(alpha = baseAlpha),
-                    bodyColor = body.copy(alpha = baseAlpha * 0.85f),
-                    shadowColor = shadow.copy(alpha = baseAlpha * 0.62f),
-                    rimLightColor = crest.copy(alpha = baseAlpha * 1.08f)
+                    bodyColor = body.copy(alpha = baseAlpha * 0.88f),
+                    shadowColor = shadow.copy(alpha = baseAlpha * (if (isNightAmbient) 0.82f else 0.62f)),
+                    rimLightColor = crest.copy(alpha = baseAlpha * (if (isNightAmbient) 0.70f else 1.08f))
                 )
             }
         }
@@ -1325,11 +1331,14 @@ fun WeatherSkyBackdrop(
         else -> R.drawable.img_sky_clear_day
     }
 
+    val isOvercastNight = isCloudyNight && (visualSpec.code == 3 || coverPct >= 80)
+
     // Photorealistic exposure + live dawn/dusk depth grading so white frosted glass stays crisp
     val topScrimAlpha = when {
-        isNightScene && (isStormyScene || isSnowScene) -> 0.66f
-        isCloudyNight -> 0.44f
-        isNightScene -> 0.34f
+        isNightScene && (isStormyScene || isSnowScene) -> 0.68f
+        isOvercastNight -> 0.70f
+        isCloudyNight -> 0.58f
+        isNightScene -> 0.40f
         isSunriseScene -> 0.32f - clampedProgress * 0.06f
         isSunsetScene -> 0.24f + clampedProgress * 0.14f
         isStormyScene -> 0.44f
@@ -1338,9 +1347,10 @@ fun WeatherSkyBackdrop(
         else -> 0.38f
     }
     val midScrimAlpha = when {
-        isNightScene && (isStormyScene || isSnowScene) -> 0.56f
-        isCloudyNight -> 0.30f
-        isNightScene -> 0.22f
+        isNightScene && (isStormyScene || isSnowScene) -> 0.58f
+        isOvercastNight -> 0.56f
+        isCloudyNight -> 0.44f
+        isNightScene -> 0.28f
         isSunriseScene -> 0.20f - clampedProgress * 0.04f
         isSunsetScene -> 0.18f + clampedProgress * 0.08f
         isStormyScene -> 0.32f
@@ -1349,9 +1359,10 @@ fun WeatherSkyBackdrop(
         else -> 0.28f
     }
     val bottomScrimAlpha = when {
-        isNightScene && (isStormyScene || isSnowScene) -> 0.82f
-        isCloudyNight -> 0.66f
-        isNightScene -> 0.62f
+        isNightScene && (isStormyScene || isSnowScene) -> 0.84f
+        isOvercastNight -> 0.86f
+        isCloudyNight -> 0.78f
+        isNightScene -> 0.66f
         isSunriseScene -> 0.54f
         isSunsetScene -> 0.56f + clampedProgress * 0.12f
         else -> 0.68f
@@ -1363,10 +1374,10 @@ fun WeatherSkyBackdrop(
     val scrimBrush = remember(topColor, bottomColor, topScrimAlpha, midScrimAlpha, bottomScrimAlpha) {
         Brush.verticalGradient(
             colorStops = arrayOf(
-                0.00f to Color(0xFF030B17).copy(alpha = topScrimAlpha),
+                0.00f to Color(0xFF01040B).copy(alpha = topScrimAlpha),
                 0.28f to topColor.copy(alpha = midScrimAlpha),
-                0.68f to bottomColor.copy(alpha = (midScrimAlpha + 0.18f).coerceAtMost(0.68f)),
-                1.00f to Color(0xFF020814).copy(alpha = bottomScrimAlpha)
+                0.68f to bottomColor.copy(alpha = (midScrimAlpha + 0.18f).coerceAtMost(0.76f)),
+                1.00f to Color(0xFF010308).copy(alpha = bottomScrimAlpha)
             )
         )
     }
@@ -1386,8 +1397,10 @@ fun WeatherSkyBackdrop(
             ) { activeSkyDrawable ->
                 val unscaledBitmap = rememberUnscaledSkyBitmap(activeSkyDrawable)
                 val photoAlpha = when {
-                    isNightScene && (isStormyScene || isSnowScene) -> 0.56f
-                    isNightScene -> 0.88f
+                    isNightScene && (isStormyScene || isSnowScene) -> 0.50f
+                    isOvercastNight -> 0.36f
+                    isCloudyNight -> 0.44f
+                    isNightScene -> 0.84f
                     else -> 0.84f
                 }
                 if (unscaledBitmap != null) {
@@ -1502,49 +1515,60 @@ fun HeroWeatherSceneOverlay(
                 )
             }
 
-            if (visualSpec.isNight || visualSpec.particleEffect == SkyParticleEffect.STARFIELD) {
+            val isNightHero = visualSpec.isNight || visualSpec.particleEffect == SkyParticleEffect.STARFIELD
+            val isOvercastNightHero = isNightHero && (visualSpec.code == 3 || (cloudCoverPercent ?: 0) >= 80)
+            if (isNightHero) {
                 val pulse = 0.88f + 0.12f * breathe
-                drawCircle(
-                    color = Color(0xFF38BDF8).copy(alpha = 0.10f * pulse),
-                    center = focal,
-                    radius = w * 0.34f
-                )
-                drawCircle(
-                    color = Color(0xFFFEF9C3).copy(alpha = 0.14f * pulse),
-                    center = focal,
-                    radius = w * 0.18f
-                )
-                for (s in 0..6) {
-                    val twinkle = 0.32f + 0.68f * abs(sin(phase * twoPi * 2f + s * 1.05f))
-                    val sx = w * (0.52f + (s * 0.072f) % 0.44f)
-                    val sy = h * (0.11f + (s % 3) * 0.20f)
-                    if (s % 2 == 0) {
-                        drawFourPointStarSparkle(
-                            center = Offset(sx, sy),
-                            radius = 5.2f + twinkle * 2.8f,
-                            color = Color(0xFFFEF9C3).copy(alpha = 0.68f * twinkle)
-                        )
-                    } else {
-                        drawCircle(
-                            color = Color(0xFFBAE6FD).copy(alpha = 0.52f * twinkle),
-                            radius = 1.8f,
-                            center = Offset(sx, sy)
+                if (isOvercastNightHero) {
+                    // Moody dim midnight glow without bright moon/shooting star
+                    drawCircle(
+                        color = Color(0xFF334155).copy(alpha = 0.08f * pulse),
+                        center = focal,
+                        radius = w * 0.30f
+                    )
+                } else {
+                    drawCircle(
+                        color = Color(0xFF38BDF8).copy(alpha = 0.09f * pulse),
+                        center = focal,
+                        radius = w * 0.34f
+                    )
+                    drawCircle(
+                        color = Color(0xFFFEF9C3).copy(alpha = 0.12f * pulse),
+                        center = focal,
+                        radius = w * 0.18f
+                    )
+                    for (s in 0..6) {
+                        val twinkle = 0.32f + 0.68f * abs(sin(phase * twoPi * 2f + s * 1.05f))
+                        val sx = w * (0.52f + (s * 0.072f) % 0.44f)
+                        val sy = h * (0.11f + (s % 3) * 0.20f)
+                        if (s % 2 == 0) {
+                            drawFourPointStarSparkle(
+                                center = Offset(sx, sy),
+                                radius = 5.2f + twinkle * 2.8f,
+                                color = Color(0xFFFEF9C3).copy(alpha = 0.68f * twinkle)
+                            )
+                        } else {
+                            drawCircle(
+                                color = Color(0xFFBAE6FD).copy(alpha = 0.52f * twinkle),
+                                radius = 1.8f,
+                                center = Offset(sx, sy)
+                            )
+                        }
+                    }
+                    // Subtle gliding shooting star across upper-right corner of the hero card
+                    if (phase in 0.45f..0.60f) {
+                        val t = (phase - 0.45f) / 0.15f
+                        val hx = w * (0.56f + t * 0.32f)
+                        val hy = h * (0.08f + t * 0.14f)
+                        val mAlpha = sin(t * PI.toFloat()).coerceIn(0f, 1f) * 0.72f
+                        drawLine(
+                            color = Color(0xFFE0F2FE).copy(alpha = mAlpha),
+                            start = Offset(hx - 28f * (1f - t * 0.3f), hy - 12f * (1f - t * 0.3f)),
+                            end = Offset(hx, hy),
+                            strokeWidth = 1.6f,
+                            cap = StrokeCap.Round
                         )
                     }
-                }
-                // Subtle gliding shooting star across upper-right corner of the hero card
-                if (phase in 0.45f..0.60f) {
-                    val t = (phase - 0.45f) / 0.15f
-                    val hx = w * (0.56f + t * 0.32f)
-                    val hy = h * (0.08f + t * 0.14f)
-                    val mAlpha = sin(t * PI.toFloat()).coerceIn(0f, 1f) * 0.72f
-                    drawLine(
-                        color = Color(0xFFE0F2FE).copy(alpha = mAlpha),
-                        start = Offset(hx - 28f * (1f - t * 0.3f), hy - 12f * (1f - t * 0.3f)),
-                        end = Offset(hx, hy),
-                        strokeWidth = 1.6f,
-                        cap = StrokeCap.Round
-                    )
                 }
             }
 
@@ -1660,25 +1684,29 @@ fun HeroWeatherSceneOverlay(
                 SkyParticleEffect.CLOUDS, SkyParticleEffect.FOG -> {
                     val isOvercastHero = visualSpec.code == 3 || (cloudCoverPercent ?: 0) >= 80
                     val drift = sin(phase * twoPi) * (w * 0.08f)
+                    val heroCrest = if (isNightHero) Color(0xFF475569) else Color(0xFFE2E8F0)
+                    val heroBody = if (isNightHero) Color(0xFF1E293B) else Color(0xFF94A3B8)
+                    val heroShadow = if (isNightHero) Color(0xFF020617) else Color(0xFF475569)
+                    val heroRim = if (isNightHero) Color(0xFF64748B) else Color.White
                     if (isOvercastHero) {
                         drawRealisticVolumetricCloud(
                             centerX = focal.x - w * 0.14f - drift * 0.6f,
                             centerY = focal.y + h * 0.02f,
                             baseRadius = w * 0.115f,
-                            crestColor = Color(0xFFE2E8F0).copy(alpha = 0.17f),
-                            bodyColor = Color(0xFF94A3B8).copy(alpha = 0.13f),
-                            shadowColor = Color(0xFF475569).copy(alpha = 0.10f),
-                            rimLightColor = Color.White.copy(alpha = 0.18f)
+                            crestColor = heroCrest.copy(alpha = if (isNightHero) 0.18f else 0.17f),
+                            bodyColor = heroBody.copy(alpha = if (isNightHero) 0.15f else 0.13f),
+                            shadowColor = heroShadow.copy(alpha = if (isNightHero) 0.18f else 0.10f),
+                            rimLightColor = heroRim.copy(alpha = if (isNightHero) 0.12f else 0.18f)
                         )
                     }
                     drawRealisticVolumetricCloud(
                         centerX = focal.x + drift,
                         centerY = focal.y + h * (if (isOvercastHero) 0.14f else 0.10f),
                         baseRadius = w * (if (isOvercastHero) 0.125f else 0.10f),
-                        crestColor = Color.White.copy(alpha = if (isOvercastHero) 0.18f else 0.15f),
-                        bodyColor = Color(0xFFE2E8F0).copy(alpha = if (isOvercastHero) 0.14f else 0.12f),
-                        shadowColor = Color(0xFF94A3B8).copy(alpha = 0.09f),
-                        rimLightColor = Color.White.copy(alpha = 0.20f)
+                        crestColor = (if (isNightHero) Color(0xFF334155) else Color.White).copy(alpha = if (isOvercastHero) 0.18f else 0.15f),
+                        bodyColor = (if (isNightHero) Color(0xFF0F172A) else Color(0xFFE2E8F0)).copy(alpha = if (isOvercastHero) 0.16f else 0.12f),
+                        shadowColor = heroShadow.copy(alpha = if (isNightHero) 0.18f else 0.09f),
+                        rimLightColor = heroRim.copy(alpha = if (isNightHero) 0.12f else 0.20f)
                     )
                 }
 
@@ -1687,14 +1715,17 @@ fun HeroWeatherSceneOverlay(
                     if (ambientHeroClouds >= 30) {
                         val drift = sin(phase * twoPi) * (w * 0.06f)
                         val strength = ((ambientHeroClouds - 25f) / 75f).coerceIn(0.3f, 1f)
+                        val ambCrest = if (isNightHero) Color(0xFF475569) else Color.White
+                        val ambBody = if (isNightHero) Color(0xFF1E293B) else Color(0xFFE2E8F0)
+                        val ambShadow = if (isNightHero) Color(0xFF020617) else Color(0xFF94A3B8)
                         drawRealisticVolumetricCloud(
                             centerX = focal.x - w * 0.04f + drift,
                             centerY = focal.y + h * 0.14f,
                             baseRadius = w * (0.085f + 0.025f * strength),
-                            crestColor = Color.White.copy(alpha = 0.10f + 0.08f * strength),
-                            bodyColor = Color(0xFFE2E8F0).copy(alpha = 0.08f + 0.06f * strength),
-                            shadowColor = Color(0xFF94A3B8).copy(alpha = 0.05f + 0.04f * strength),
-                            rimLightColor = Color.White.copy(alpha = 0.12f + 0.08f * strength)
+                            crestColor = ambCrest.copy(alpha = 0.09f + 0.07f * strength),
+                            bodyColor = ambBody.copy(alpha = 0.08f + 0.06f * strength),
+                            shadowColor = ambShadow.copy(alpha = 0.07f + 0.06f * strength),
+                            rimLightColor = ambCrest.copy(alpha = 0.08f + 0.07f * strength)
                         )
                     }
                 }
