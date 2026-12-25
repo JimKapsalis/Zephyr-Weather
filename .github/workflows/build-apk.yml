@@ -94,7 +94,7 @@ jobs:
             echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
             SIGN_SOURCE="GitHub Secret KEYSTORE_BASE64"
-            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass "$SECRET_STORE_PASSWORD" -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//')
+            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass "$SECRET_STORE_PASSWORD" -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//' || true)
           elif [[ -f "debug.keystore.base64" ]]; then
             base64 -d debug.keystore.base64 > "$RUNNER_TEMP/debug.keystore"
             cp "$RUNNER_TEMP/debug.keystore" debug.keystore
@@ -111,7 +111,7 @@ jobs:
             echo "STORE_PASSWORD=android" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
             SIGN_SOURCE="Repository debug.keystore.base64"
-            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass android -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//')
+            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass android -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//' || true)
           elif [[ -f "debug.keystore" ]]; then
             keytool -importkeystore -noprompt \
               -srckeystore debug.keystore \
@@ -126,7 +126,7 @@ jobs:
             echo "STORE_PASSWORD=android" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
             SIGN_SOURCE="Repository debug.keystore"
-            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass android -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//')
+            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass android -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//' || true)
           else
             echo "::error::No stable signing keystore found (missing KEYSTORE_BASE64 secret, debug.keystore.base64, and debug.keystore). Refusing to generate a random keystore because that breaks in-place Android updates (forces users to uninstall first)."
             exit 1
