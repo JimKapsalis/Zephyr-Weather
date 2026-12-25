@@ -1389,6 +1389,8 @@ class WeatherRepository(
 
         if (resolved < 51 && (precipMm >= 0.35 || (precipProb >= 70 && precipMm >= 0.15))) {
             resolved = if (tempC <= 1.5) 71 else 61
+        } else if (resolved in 0..2 && cloudCover >= 85) {
+            resolved = 3
         }
         return resolved
     }
@@ -2487,6 +2489,7 @@ class WeatherRepository(
                     if (rawDCode in 51..89 || rawDCode in 95..99) rawDCode else 61
                 }
                 rawDCode in 51..99 -> cloudCodeFromCover(dayAvgCloud)
+                rawDCode in 0..2 && dayAvgCloud >= 85 -> 3
                 else -> rawDCode
             }
             val dProb = when {

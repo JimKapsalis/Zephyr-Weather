@@ -24,7 +24,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,7 +70,6 @@ fun WhatsNewChangelogDialog(
     remoteReleaseNotes: String? = null,
     isUpcomingUpdatePreview: Boolean = false,
     onDownloadUpdate: (() -> Unit)? = null,
-    onOpenFeedback: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val isGreek = language == AppLanguage.GREEK
@@ -102,12 +100,20 @@ fun WhatsNewChangelogDialog(
                 bodyEl = "Εναλλαγή μεταξύ 24ωρης (προεπιλογή) και 12ωρης ώρας στις Ρυθμίσεις, με συγχρονισμό σε όλα τα 4 ανασχεδιασμένα Liquid Glass widgets."
             ),
             ChangelogHighlight(
-                icon = WeatherIcons.Send,
+                icon = WeatherIcons.NavRadarActive,
                 accent = CyanZephyr,
-                titleEn = "Android 16–18 Live Updates & Feedback",
-                titleEl = "Ειδοποιήσεις Android 16–18 & Σχόλια",
-                bodyEn = "Added promoted ongoing alert support on Android 16–18+, hardened background webcam checks, and made sending feedback faster from Settings.",
-                bodyEl = "Προστέθηκε υποστήριξη προωθημένων ειδοποιήσεων σε Android 16–18+, βελτιωμένος έλεγχος καμερών στο παρασκήνιο και ταχύτερη αποστολή σχολίων."
+                titleEn = "Reworked Radar & Android 16–18 Alerts",
+                titleEl = "Νέο Ραντάρ & Ειδοποιήσεις Android 16–18",
+                bodyEn = "Smoother non-flickering radar playback with background frame prefetching, live rotating wind compass, 12h/24h timeline labels, and promoted ongoing alert support on Android 16–18+.",
+                bodyEl = "Ομαλή αναπαραγωγή ραντάρ χωρίς αναβοσβήσιμο, δυναμική πυξίδα ανέμου, ώρα 12h/24h στο χρονολόγιο και υποστήριξη προωθημένων ειδοποιήσεων σε Android 16–18+."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.CloudyOvercast,
+                accent = Color(0xFFCBD5E1),
+                titleEn = "Cloud-Only Icons & Live Cloud Skies",
+                titleEl = "Νέα Εικονίδια & Φόντο Συννεφιάς",
+                bodyEn = "Added dedicated overcast day, moon & clouds, and overcast night icons across the app and widgets, plus realistic cloudy day & night sky backgrounds with live drifting clouds.",
+                bodyEl = "Νέα εικονίδια πυκνής συννεφιάς ημέρας & νύχτας και φεγγαριού με σύννεφα σε εφαρμογή και widgets, μαζί με ρεαλιστικό φόντο και κινούμενα σύννεφα."
             )
         )
     }
@@ -355,33 +361,6 @@ fun WhatsNewChangelogDialog(
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
-                        }
-                        if (onOpenFeedback != null) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedButton(
-                                onClick = onOpenFeedback,
-                                shape = RoundedCornerShape(22.dp),
-                                border = BorderStroke(1.dp, CyanGlow.copy(alpha = 0.55f)),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = CyanGlow
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("whats_new_feedback_button")
-                            ) {
-                                Icon(
-                                    imageVector = WeatherIcons.Send,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (isGreek) "Αποστολή Σχολίων" else "Send Feedback",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
                         }
                     }
                 }

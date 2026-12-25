@@ -127,7 +127,8 @@ data class WeatherMapGridField(
 data class LiveGridOverlayResult(
     val bitmap: ImageBitmap?,
     val isLiveSatelliteIr: Boolean,
-    val gridField: WeatherMapGridField?
+    val gridField: WeatherMapGridField?,
+    val isLoading: Boolean = false
 )
 
 object LiveWeatherGridLoader {
@@ -199,6 +200,9 @@ object LiveWeatherGridLoader {
         return if (System.currentTimeMillis() - cached.fetchedAtEpochMs < GRID_CACHE_TTL_MS) cached else null
     }
 
+    fun supportsEumetsatLiveIr(latitude: Double, longitude: Double): Boolean =
+        latitude in -56.0..68.0 && longitude in -56.0..68.0
+
     /**
      * Fetches a real 5x5 gridded meteorological field (Temperature, Multi-level Clouds, Wind Vector,
      * Precipitation & Snowfall) for the exact visible Web Mercator viewport in ONE single Open-Meteo batch call.
@@ -206,11 +210,14 @@ object LiveWeatherGridLoader {
     suspend fun fetchViewportWeatherGrid(
         latitude: Double,
         longitude: Double,
-        zoom: Int
+        zoom: Int,
+        forceRefresh: Boolean = false
     ): WeatherMapGridField? = withContext(Dispatchers.IO) {
         val safeZoom = zoom.coerceIn(5, 14)
         val cacheKey = gridCacheKey(latitude, longitude, safeZoom)
-        getCachedGridField(latitude, longitude, safeZoom)?.let { return@withContext it }
+        if (!forceRefresh) {
+            getCachedGridField(latitude, longitude, safeZoom)?.let { return@withContext it }
+        }
 
         runCatching {
             val centerCoord = SatelliteTileLoader.computeWebMercatorTile(latitude, longitude, safeZoom)
@@ -245,7 +252,7 @@ object LiveWeatherGridLoader {
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.9")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.11")
                 .build()
 
             httpClient.newCall(request).execute().use { response ->
@@ -339,7 +346,7 @@ object LiveWeatherGridLoader {
         zoom: Int
     ): Bitmap? = withContext(Dispatchers.IO) {
         // EUMETSAT Meteosat Full Disk reliable coverage region
-        if (latitude !in -56.0..68.0 || longitude !in -56.0..68.0) return@withContext null
+        if (!supportsEumetsatLiveIr(latitude, longitude)) return@withContext null
 
         val safeZoom = zoom.coerceIn(5, 13)
         // Bucket timestamp to 15-minute Meteosat scan slots
@@ -361,7 +368,7 @@ object LiveWeatherGridLoader {
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.9")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.11")
                 .header("Accept", "image/png,image/*")
                 .build()
 
@@ -608,30 +615,43 @@ fun rememberLiveWeatherMapOverlay(
     zoom: Int,
     layerMode: RadarLayerMode,
     hourIndex: Int,
-    preferLiveSatelliteClouds: Boolean
+    preferLiveSatelliteClouds: Boolean,
+    isLoopPlaying: Boolean = false,
+    refreshKey: Int = 0
 ): LiveGridOverlayResult {
     var gridField by remember(latitude, longitude, zoom) {
         mutableStateOf(LiveWeatherGridLoader.getCachedGridField(latitude, longitude, zoom))
     }
-    var overlayBitmap by remember(latitude, longitude, zoom, layerMode, hourIndex, preferLiveSatelliteClouds) {
+    // Retain last rendered overlay across hourIndex changes to eliminate flicker during playback.
+    var overlayBitmap by remember(latitude, longitude, zoom, layerMode) {
         mutableStateOf<ImageBitmap?>(null)
     }
-    var isLiveSatIr by remember(latitude, longitude, zoom, layerMode, hourIndex, preferLiveSatelliteClouds) {
+    var isLiveSatIr by remember(latitude, longitude, zoom, layerMode) {
+        mutableStateOf(false)
+    }
+    var isLoading by remember(latitude, longitude, zoom, layerMode) {
         mutableStateOf(false)
     }
 
-    // 1. Fetch real 5x5 Open-Meteo spatial grid once per viewport (cached 10 minutes across all layers & 12 hours!)
-    LaunchedEffect(latitude, longitude, zoom) {
-        val fetched = LiveWeatherGridLoader.fetchViewportWeatherGrid(latitude, longitude, zoom)
+    // 1. Fetch real 5x5 Open-Meteo spatial grid once per viewport (cached 10 minutes across all layers & 12 hours)
+    LaunchedEffect(latitude, longitude, zoom, refreshKey) {
+        isLoading = gridField == null
+        val fetched = LiveWeatherGridLoader.fetchViewportWeatherGrid(
+            latitude = latitude,
+            longitude = longitude,
+            zoom = zoom,
+            forceRefresh = refreshKey > 0
+        )
         if (fetched != null) {
             gridField = fetched
         }
+        isLoading = false
     }
 
     // 2. Render or fetch the exact real meteorological overlay for the selected layer + hour
-    LaunchedEffect(gridField, latitude, longitude, zoom, layerMode, hourIndex, preferLiveSatelliteClouds) {
-        if (layerMode == RadarLayerMode.CLOUDS && preferLiveSatelliteClouds && hourIndex == 0) {
-            // Try real-time EUMETSAT Meteosat IR 10.8µm live satellite cloud deck first (Europe/Med/Africa)
+    LaunchedEffect(gridField, latitude, longitude, zoom, layerMode, hourIndex, preferLiveSatelliteClouds, isLoopPlaying) {
+        if (layerMode == RadarLayerMode.CLOUDS && preferLiveSatelliteClouds && !isLoopPlaying && hourIndex == 0) {
+            // Use real-time EUMETSAT Meteosat IR 10.8µm live satellite cloud deck when resting on Now
             val eumBmp = LiveWeatherGridLoader.fetchEumetsatLiveCloudOverlay(latitude, longitude, zoom)
             if (eumBmp != null) {
                 overlayBitmap = eumBmp.asImageBitmap()
@@ -656,6 +676,7 @@ fun rememberLiveWeatherMapOverlay(
     return LiveGridOverlayResult(
         bitmap = overlayBitmap,
         isLiveSatelliteIr = isLiveSatIr,
-        gridField = gridField
+        gridField = gridField,
+        isLoading = isLoading && overlayBitmap == null
     )
 }

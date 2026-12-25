@@ -1227,9 +1227,9 @@ fun SettingsTabScreen(
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## Zephyr Weather v1.5.11 (Build 33)\n• Βελτιωμένη ακρίβεια 4 μοντέλων (ευθυγράμμιση 33 ωριαίων πεδίων, φιλτράρισμα ακραίων τιμών, βαθμονόμηση υψομέτρου METAR & 3ωρη προσαρμογή).\n• Ζωντανή απόκλιση & ποσοστό σύγκλισης μοντέλων.\n• Ρολόι 12h/24h, ανασχεδιασμένα widgets, ειδοποιήσεις Android 16–18 & ειδοποίηση σχολίων."
+                    "## Zephyr Weather v1.5.11 (Build 33)\n• Βελτιωμένη ακρίβεια 4 μοντέλων (ευθυγράμμιση 33 ωριαίων πεδίων, φιλτράρισμα ακραίων τιμών, βαθμονόμηση υψομέτρου METAR & 3ωρη προσαρμογή).\n• Ζωντανή απόκλιση & ποσοστό σύγκλισης μοντέλων.\n• Ανανεωμένο ραντάρ, νέα εικονίδια & φόντο συννεφιάς, ρολόι 12h/24h, widgets & ειδοποιήσεις Android 16–18."
                 } else {
-                    "## Zephyr Weather v1.5.11 (Build 33)\n• Major forecast accuracy upgrade (33 hourly model alignments fixed, metric-aware outlier filtering, METAR lapse-rate calibration & 3h bias decay).\n• Live inter-model spread & Match % confidence.\n• 12h/24h clock option, redesigned widgets, Android 16–18 Live Updates & feedback notice."
+                    "## Zephyr Weather v1.5.11 (Build 33)\n• Major forecast accuracy upgrade (33 hourly model alignments fixed, metric-aware outlier filtering, METAR lapse-rate calibration & 3h bias decay).\n• Live inter-model spread & Match % confidence.\n• Reworked radar, cloud-only icons & live cloud skies, 12h/24h clock, redesigned widgets & Android 16–18 Live Updates."
                 }
             }
 

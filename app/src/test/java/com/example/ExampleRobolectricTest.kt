@@ -125,6 +125,7 @@ class ExampleRobolectricTest {
         val allowedIcons = setOf(
             WeatherIcons.WbSunny,
             WeatherIcons.PartlySunny,
+            WeatherIcons.CloudyOvercast,
             WeatherIcons.Foggy,
             WeatherIcons.Grain,
             WeatherIcons.SnowCloud,
@@ -204,7 +205,11 @@ class ExampleRobolectricTest {
     @Test
     fun `verify sky atmosphere presets resolve live, sunrise, sunset, snow clouds, snow storm, and night moon background weather conditions`() {
         val presets = com.example.model.SkyAtmospherePreset.entries
-        assertEquals(10, presets.size)
+        assertEquals(11, presets.size)
+
+        val overcastPresetSpec = com.example.model.SkyAtmospherePreset.OVERCAST_CLOUDS.resolveVisualSpec(liveCode = 0, liveIsDay = true)
+        assertEquals(WeatherIcons.CloudyOvercast, overcastPresetSpec.icon)
+        assertEquals(com.example.model.SkyParticleEffect.CLOUDS, overcastPresetSpec.particleEffect)
 
         val liveSpec = com.example.model.SkyAtmospherePreset.LIVE_GPS.resolveVisualSpec(liveCode = 65, liveIsDay = true)
         assertEquals(com.example.model.SkyParticleEffect.RAIN, liveSpec.particleEffect)
@@ -253,24 +258,33 @@ class ExampleRobolectricTest {
         val thunderSpec = com.example.model.WmoWeatherMapper.resolve(95, isDay = true)
         val clearNightSpec = com.example.model.WmoWeatherMapper.resolve(0, isDay = false)
         val cloudyNightSpec = com.example.model.WmoWeatherMapper.resolve(2, isDay = false)
+        val overcastNightSpec = com.example.model.WmoWeatherMapper.resolve(3, isDay = false)
 
         assertEquals(WeatherIcons.WbSunny, clearSpec.icon)
         assertEquals(WeatherIcons.WbSunny, mostlySunnySpec.icon)
         assertEquals(WeatherIcons.PartlySunny, partlySunnySpec.icon)
-        assertEquals(WeatherIcons.PartlySunny, cloudySpec.icon)
+        assertEquals(WeatherIcons.CloudyOvercast, cloudySpec.icon)
+        assertEquals(WeatherIcons.CloudyOvercast, WeatherIcons.Cloud)
         assertEquals(WeatherIcons.Foggy, fogSpec.icon)
         assertEquals(WeatherIcons.Grain, rainSpec.icon)
         assertEquals(WeatherIcons.Thunderstorm, thunderSpec.icon)
         assertEquals(WeatherIcons.NightsStay, clearNightSpec.icon)
-        assertEquals(WeatherIcons.NightsStay, cloudyNightSpec.icon)
+        assertEquals(WeatherIcons.PartlyCloudyNight, cloudyNightSpec.icon)
+        assertEquals(WeatherIcons.OvercastNight, overcastNightSpec.icon)
+        assertEquals(com.example.model.SkyParticleEffect.CLOUDS, cloudySpec.particleEffect)
+        assertEquals(com.example.model.SkyParticleEffect.CLOUDS, cloudyNightSpec.particleEffect)
+        assertEquals(com.example.model.SkyParticleEffect.CLOUDS, overcastNightSpec.particleEffect)
         assertTrue(com.example.model.WmoWeatherMapper.isNightHourLabel("22:00"))
         assertTrue(com.example.model.WmoWeatherMapper.isNightHourLabel("03:00"))
         assertFalse(com.example.model.WmoWeatherMapper.isNightHourLabel("11:58"))
         assertEquals(Color.Unspecified, partlySunnySpec.resolvedIconTint())
+        assertEquals(Color.Unspecified, cloudySpec.resolvedIconTint())
         assertEquals(Color.Unspecified, fogSpec.resolvedIconTint())
         assertEquals(Color.Unspecified, rainSpec.resolvedIconTint())
         assertEquals(Color.Unspecified, thunderSpec.resolvedIconTint())
         assertEquals(Color.Unspecified, clearNightSpec.resolvedIconTint())
+        assertEquals(Color.Unspecified, cloudyNightSpec.resolvedIconTint())
+        assertEquals(Color.Unspecified, overcastNightSpec.resolvedIconTint())
     }
 
     @Test
@@ -298,8 +312,10 @@ class ExampleRobolectricTest {
         )
         assertEquals(R.drawable.ic_widget_sun, com.example.widget.ZephyrWidgetManager.iconResForCode(0, isDay = true))
         assertEquals(R.drawable.ic_widget_moon, com.example.widget.ZephyrWidgetManager.iconResForCode(0, isDay = false))
-        assertEquals(R.drawable.ic_widget_moon, com.example.widget.ZephyrWidgetManager.iconResForCode(2, isDay = false))
+        assertEquals(R.drawable.ic_widget_partly_cloudy_night, com.example.widget.ZephyrWidgetManager.iconResForCode(2, isDay = false))
         assertEquals(R.drawable.ic_widget_partly_sunny, com.example.widget.ZephyrWidgetManager.iconResForCode(2, isDay = true))
+        assertEquals(R.drawable.ic_widget_cloudy, com.example.widget.ZephyrWidgetManager.iconResForCode(3, isDay = true))
+        assertEquals(R.drawable.ic_widget_overcast_night, com.example.widget.ZephyrWidgetManager.iconResForCode(3, isDay = false))
         assertEquals(R.drawable.ic_widget_fog, com.example.widget.ZephyrWidgetManager.iconResForCode(45, isDay = true))
         assertEquals(R.drawable.ic_widget_rain, com.example.widget.ZephyrWidgetManager.iconResForCode(61, isDay = true))
         assertEquals(R.drawable.ic_widget_thunderstorm, com.example.widget.ZephyrWidgetManager.iconResForCode(95, isDay = false))

@@ -52,9 +52,10 @@ data class RainViewerFrame(
     val path: String,
     val isNowcast: Boolean
 ) {
-    fun formatClockLabel(timezoneId: String?): String {
+    fun formatClockLabel(timezoneId: String?, use24HourClock: Boolean = true): String {
         return runCatching {
-            val sdf = SimpleDateFormat("HH:mm", Locale.US)
+            val pattern = if (use24HourClock) "HH:mm" else "h:mm a"
+            val sdf = SimpleDateFormat(pattern, Locale.US)
             if (!timezoneId.isNullOrBlank()) {
                 sdf.timeZone = TimeZone.getTimeZone(timezoneId)
             }
@@ -157,7 +158,7 @@ object SatelliteTileLoader {
             runCatching {
                 val requestBuilder = Request.Builder()
                     .url(RAINVIEWER_API_URL)
-                    .header("User-Agent", "ZephyrWeatherAndroid/1.5.9")
+                    .header("User-Agent", "ZephyrWeatherAndroid/1.5.11")
                 if (forceRefresh) {
                     requestBuilder
                         .cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
@@ -176,7 +177,7 @@ object SatelliteTileLoader {
                     if (radarObj != null) {
                         val past = radarObj.optJSONArray("past")
                         if (past != null) {
-                            val startIdx = (past.length() - 6).coerceAtLeast(0)
+                            val startIdx = (past.length() - 8).coerceAtLeast(0)
                             for (i in startIdx until past.length()) {
                                 val item = past.optJSONObject(i) ?: continue
                                 val ts = item.optLong("time", 0L)
@@ -248,6 +249,32 @@ object SatelliteTileLoader {
             safeBaseZoom
         )
         return radarOverlayCache.get(key)
+    }
+
+    /**
+     * Warm adjacent RainViewer Doppler frames in the background so playback loops smoothly
+     * without blanking between timestamps.
+     */
+    suspend fun prefetchRainViewerFrames(
+        host: String,
+        frames: List<RainViewerFrame>,
+        latitude: Double,
+        longitude: Double,
+        zoom: Int
+    ) = withContext(Dispatchers.IO) {
+        if (host.isBlank() || frames.isEmpty()) return@withContext
+        frames.forEach { frame ->
+            if (getCachedRainViewerOverlay(frame.path, latitude, longitude, zoom, isInfrared = false) == null) {
+                fetchRainViewerOverlayMosaic(
+                    host = host,
+                    framePath = frame.path,
+                    latitude = latitude,
+                    longitude = longitude,
+                    zoom = zoom,
+                    isInfrared = false
+                )
+            }
+        }
     }
 
     fun getCachedTownSatelliteMosaic(
@@ -585,7 +612,7 @@ object SatelliteTileLoader {
         return runCatching {
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.9 (Android)")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.11 (Android)")
                 .header("Accept", "image/png,image/jpeg,image/*")
                 .build()
             httpClient.newCall(request).execute().use { response ->
@@ -610,9 +637,8 @@ fun rememberTownSatelliteImageBitmap(
     zoom: Int = 10,
     mapStyle: SatelliteMapStyle = SatelliteMapStyle.HYBRID_SATELLITE
 ): ImageBitmap? {
-    // Synchronously read any already-cached tile for this exact city so switching to Radar shows
-    // the real location immediately on frame 1 with zero wrong-location flash.
-    var imageBitmap by remember(latitude, longitude) {
+    // Include zoom and mapStyle in remember keys so style/range switches read the exact cached tile immediately.
+    var imageBitmap by remember(latitude, longitude, zoom, mapStyle) {
         val cached = SatelliteTileLoader.getCachedTownSatelliteMosaic(latitude, longitude, zoom, mapStyle)
         mutableStateOf<ImageBitmap?>(cached?.asImageBitmap())
     }
@@ -638,10 +664,13 @@ fun rememberTownSatelliteImageBitmap(
 }
 
 @Composable
-fun rememberRainViewerTimeline(): RainViewerTimeline? {
+fun rememberRainViewerTimeline(refreshKey: Int = 0): RainViewerTimeline? {
     var timeline by remember { mutableStateOf<RainViewerTimeline?>(null) }
-    LaunchedEffect(Unit) {
-        timeline = SatelliteTileLoader.fetchRainViewerTimeline()
+    LaunchedEffect(refreshKey) {
+        val fetched = SatelliteTileLoader.fetchRainViewerTimeline(forceRefresh = refreshKey > 0)
+        if (fetched != null) {
+            timeline = fetched
+        }
     }
     return timeline
 }
@@ -655,7 +684,8 @@ fun rememberRainViewerOverlayBitmap(
     zoom: Int,
     isInfrared: Boolean
 ): ImageBitmap? {
-    var overlayBitmap by remember(host, framePath, latitude, longitude, zoom, isInfrared) {
+    // Retain the last drawn frame while a new timestamp loads so loop playback never blinks blank.
+    var overlayBitmap by remember(latitude, longitude, zoom, isInfrared) {
         val cached = SatelliteTileLoader.getCachedRainViewerOverlay(framePath, latitude, longitude, zoom, isInfrared)
         mutableStateOf<ImageBitmap?>(cached?.asImageBitmap())
     }
@@ -678,7 +708,9 @@ fun rememberRainViewerOverlayBitmap(
             zoom = zoom,
             isInfrared = isInfrared
         )
-        overlayBitmap = fetched?.asImageBitmap()
+        if (fetched != null) {
+            overlayBitmap = fetched.asImageBitmap()
+        }
     }
 
     return overlayBitmap

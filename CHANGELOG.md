@@ -15,7 +15,8 @@ All notable changes to **Zephyr Weather** are documented in this file.
 ### ✨ New Features & Improvements
 - **12-Hour / 24-Hour Clock Option**: Added clock format toggle (default 24h) synced across the hero badge, dials, and home screen widgets.
 - **Redesigned Home Screen Widgets & Android 16–18 Live Updates**: Upgraded all 4 Liquid Glass widgets and added promoted ongoing severe alert notification readiness.
-- **One-Time Feedback Notice & Camera Polish**: Added a quick English/Greek notice jumping straight to Feedback in Settings, hardened Windy webcam loading, and removed the visible "Cam verified" badge while keeping background verification active.
+- **Reworked Radar & Camera Polish**: Upgraded the live radar viewport, smooth frame prefetching, smart scroll/pinch gestures, live telemetry dock, hardened Windy webcam loading, and removed the visible "Cam verified" badge while keeping background verification active.
+- **Cloud-Only Icons & Dynamic Cloud Backgrounds**: Added dedicated `CloudyOvercast`, `PartlyCloudyNight`, and `OvercastNight` icons (plus matching widget icons), promoted 85%+ cloud cover to overcast, and added realistic overcast day & cloudy night sky backgrounds with live drifting clouds tied to your location's real cloud cover.
 
 ---
 

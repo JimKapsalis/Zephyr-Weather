@@ -350,8 +350,247 @@ object WeatherIcons {
         }.build()
     }
 
-    val FilterDrama: ImageVector by lazy { PartlySunny }
-    val Cloud: ImageVector by lazy { PartlySunny }
+    /**
+     * 2d. ALL-DAY CLOUDS / OVERCAST (Πυκνή Συννεφιά χωρίς Ήλιο) — Dual-Layer Sculpted Cloud Deck with Zero Sun.
+     */
+    val CloudyOvercast: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "CloudyOvercast",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // Rear slate-silver cloud shadow
+            path(fill = SolidColor(Color(0xFF64748B))) {
+                moveTo(19.0f, 9.8f)
+                curveTo(18.4f, 7.0f, 16.0f, 5.0f, 13.0f, 5.0f)
+                curveTo(10.5f, 5.0f, 8.4f, 6.4f, 7.3f, 8.5f)
+                curveTo(5.3f, 8.8f, 3.8f, 10.5f, 3.8f, 12.6f)
+                curveTo(3.8f, 14.9f, 5.7f, 16.8f, 8.0f, 16.8f)
+                horizontalLineTo(18.7f)
+                curveTo(20.9f, 16.8f, 22.6f, 15.1f, 22.6f, 13.0f)
+                curveTo(22.6f, 11.0f, 21.0f, 9.9f, 19.0f, 9.8f)
+                close()
+            }
+            // Rear sunlit cool silver-grey crest
+            path(fill = SolidColor(Color(0xFFCBD5E1))) {
+                moveTo(18.8f, 9.3f)
+                curveTo(18.2f, 6.6f, 15.9f, 4.7f, 13.0f, 4.7f)
+                curveTo(10.6f, 4.7f, 8.6f, 6.0f, 7.6f, 8.0f)
+                curveTo(5.7f, 8.3f, 4.2f, 9.9f, 4.2f, 11.9f)
+                curveTo(4.2f, 14.1f, 6.0f, 15.9f, 8.2f, 15.9f)
+                horizontalLineTo(18.5f)
+                curveTo(20.6f, 15.9f, 22.2f, 14.3f, 22.2f, 12.3f)
+                curveTo(22.2f, 10.4f, 20.7f, 9.4f, 18.8f, 9.3f)
+                close()
+            }
+            // Foreground cloud underbelly shadow
+            path(fill = SolidColor(Color(0xFF94A3B8))) {
+                moveTo(16.2f, 12.7f)
+                curveTo(15.6f, 9.8f, 13.1f, 7.7f, 10.1f, 7.7f)
+                curveTo(7.7f, 7.7f, 5.5f, 9.0f, 4.5f, 11.1f)
+                curveTo(2.4f, 11.4f, 0.8f, 13.2f, 0.8f, 15.5f)
+                curveTo(0.8f, 18.0f, 2.8f, 20.0f, 5.3f, 20.0f)
+                horizontalLineTo(16.0f)
+                curveTo(18.2f, 20.0f, 20.0f, 18.2f, 20.0f, 16.0f)
+                curveTo(20.0f, 13.9f, 18.3f, 12.8f, 16.2f, 12.7f)
+                close()
+            }
+            // Foreground mid volume
+            path(fill = SolidColor(Color(0xFFE2E8F0))) {
+                moveTo(16.0f, 12.2f)
+                curveTo(15.4f, 9.4f, 13.0f, 7.4f, 10.1f, 7.4f)
+                curveTo(7.8f, 7.4f, 5.7f, 8.7f, 4.7f, 10.7f)
+                curveTo(2.7f, 11.0f, 1.1f, 12.7f, 1.1f, 14.9f)
+                curveTo(1.1f, 17.3f, 3.0f, 19.2f, 5.4f, 19.2f)
+                horizontalLineTo(15.8f)
+                curveTo(17.9f, 19.2f, 19.6f, 17.5f, 19.6f, 15.4f)
+                curveTo(19.6f, 13.4f, 18.0f, 12.3f, 16.0f, 12.2f)
+                close()
+            }
+            // Foreground pearl-white top dome
+            path(fill = SolidColor(Color.White)) {
+                moveTo(15.8f, 11.7f)
+                curveTo(15.2f, 9.1f, 12.9f, 7.2f, 10.1f, 7.2f)
+                curveTo(7.9f, 7.2f, 5.9f, 8.4f, 4.9f, 10.3f)
+                curveTo(3.0f, 10.6f, 1.5f, 12.2f, 1.5f, 14.3f)
+                curveTo(1.5f, 16.6f, 3.3f, 18.4f, 5.6f, 18.4f)
+                horizontalLineTo(15.6f)
+                curveTo(17.6f, 18.4f, 19.2f, 16.8f, 19.2f, 14.8f)
+                curveTo(19.2f, 12.9f, 17.7f, 11.8f, 15.8f, 11.7f)
+                close()
+            }
+        }.build()
+    }
+
+    /**
+     * 2e. PARTLY CLOUDY NIGHT (Φεγγάρι με Σύννεφα) — Golden-Silver Crescent Moon + Star + Night Cloud.
+     */
+    val PartlyCloudyNight: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "PartlyCloudyNight",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // Soft cool lunar halo behind moon
+            path(fill = SolidColor(Color(0xFF93C5FD).copy(alpha = 0.24f))) {
+                moveTo(9.2f, 1.6f)
+                curveTo(5.6f, 1.6f, 2.7f, 4.5f, 2.7f, 8.1f)
+                curveTo(2.7f, 11.7f, 5.6f, 14.6f, 9.2f, 14.6f)
+                curveTo(12.8f, 14.6f, 15.7f, 11.7f, 15.7f, 8.1f)
+                curveTo(15.7f, 4.5f, 12.8f, 1.6f, 9.2f, 1.6f)
+                close()
+            }
+            // Crescent Moon peeking above left side of cloud
+            path(fill = SolidColor(Color(0xFFFACC15))) {
+                moveTo(10.5f, 2.4f)
+                curveTo(7.1f, 3.0f, 4.5f, 6.0f, 4.5f, 9.6f)
+                curveTo(4.5f, 13.5f, 7.7f, 16.7f, 11.6f, 16.7f)
+                curveTo(14.1f, 16.7f, 16.3f, 15.4f, 17.5f, 13.4f)
+                curveTo(16.9f, 13.6f, 16.3f, 13.7f, 15.6f, 13.7f)
+                curveTo(11.9f, 13.7f, 8.9f, 10.7f, 8.9f, 7.0f)
+                curveTo(8.9f, 5.3f, 9.5f, 3.7f, 10.5f, 2.4f)
+                close()
+            }
+            // Bright pale rim highlight on crescent
+            path(fill = SolidColor(Color(0xFFFEF9C3))) {
+                moveTo(9.1f, 4.1f)
+                curveTo(7.0f, 5.0f, 5.6f, 7.1f, 5.6f, 9.5f)
+                curveTo(5.6f, 12.7f, 8.2f, 15.3f, 11.4f, 15.3f)
+                curveTo(12.9f, 15.3f, 14.3f, 14.7f, 15.3f, 13.7f)
+                curveTo(12.0f, 13.3f, 9.2f, 10.6f, 9.0f, 7.1f)
+                curveTo(8.9f, 6.0f, 9.0f, 5.0f, 9.1f, 4.1f)
+                close()
+            }
+            // Twinkling star top-left
+            path(fill = SolidColor(Color(0xFFE0F2FE))) {
+                moveTo(3.4f, 2.2f)
+                lineTo(3.85f, 3.45f)
+                lineTo(5.1f, 3.9f)
+                lineTo(3.85f, 4.35f)
+                lineTo(3.4f, 5.6f)
+                lineTo(2.95f, 4.35f)
+                lineTo(1.7f, 3.9f)
+                lineTo(2.95f, 3.45f)
+                close()
+            }
+            // Deep slate night cloud shadow
+            path(fill = SolidColor(Color(0xFF475569))) {
+                moveTo(19.4f, 13.8f)
+                curveTo(18.8f, 10.8f, 16.3f, 8.7f, 13.3f, 8.7f)
+                curveTo(10.8f, 8.7f, 8.6f, 10.1f, 7.5f, 12.2f)
+                curveTo(5.1f, 12.5f, 3.3f, 14.5f, 3.3f, 17.0f)
+                curveTo(3.3f, 19.7f, 5.5f, 21.9f, 8.2f, 21.9f)
+                horizontalLineTo(19.1f)
+                curveTo(21.5f, 21.9f, 23.4f, 20.0f, 23.4f, 17.6f)
+                curveTo(23.4f, 15.4f, 21.6f, 13.9f, 19.4f, 13.8f)
+                close()
+            }
+            // Mid moonlit silver-blue cloud volume
+            path(fill = SolidColor(Color(0xFFCBD5E1))) {
+                moveTo(19.2f, 13.3f)
+                curveTo(18.6f, 10.4f, 16.2f, 8.4f, 13.3f, 8.4f)
+                curveTo(10.8f, 8.4f, 8.7f, 9.8f, 7.7f, 11.8f)
+                curveTo(5.4f, 12.1f, 3.6f, 14.0f, 3.6f, 16.4f)
+                curveTo(3.6f, 18.9f, 5.7f, 21.0f, 8.3f, 21.0f)
+                horizontalLineTo(18.9f)
+                curveTo(21.2f, 21.0f, 23.0f, 19.2f, 23.0f, 16.9f)
+                curveTo(23.0f, 14.8f, 21.3f, 13.4f, 19.2f, 13.3f)
+                close()
+            }
+            // Luminous frosted cloud crest
+            path(fill = SolidColor(Color(0xFFF1F5F9))) {
+                moveTo(18.9f, 12.8f)
+                curveTo(18.3f, 10.1f, 16.0f, 8.1f, 13.3f, 8.1f)
+                curveTo(10.9f, 8.1f, 8.9f, 9.4f, 7.9f, 11.3f)
+                curveTo(5.7f, 11.6f, 4.0f, 13.4f, 4.0f, 15.7f)
+                curveTo(4.0f, 18.1f, 5.9f, 20.0f, 8.3f, 20.0f)
+                horizontalLineTo(18.7f)
+                curveTo(20.9f, 20.0f, 22.6f, 18.3f, 22.6f, 16.2f)
+                curveTo(22.6f, 14.2f, 21.0f, 12.9f, 18.9f, 12.8f)
+                close()
+            }
+        }.build()
+    }
+
+    /**
+     * 2f. OVERCAST NIGHT CLOUDS (Πυκνή Νυχτερινή Συννεφιά χωρίς Φεγγάρι) — Deep Slate-Indigo & Frosted Silver Cloud Deck.
+     */
+    val OvercastNight: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "OvercastNight",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // Deep indigo-slate back cloud
+            path(fill = SolidColor(Color(0xFF334155))) {
+                moveTo(19.0f, 9.8f)
+                curveTo(18.4f, 7.0f, 16.0f, 5.0f, 13.0f, 5.0f)
+                curveTo(10.5f, 5.0f, 8.4f, 6.4f, 7.3f, 8.5f)
+                curveTo(5.3f, 8.8f, 3.8f, 10.5f, 3.8f, 12.6f)
+                curveTo(3.8f, 14.9f, 5.7f, 16.8f, 8.0f, 16.8f)
+                horizontalLineTo(18.7f)
+                curveTo(20.9f, 16.8f, 22.6f, 15.1f, 22.6f, 13.0f)
+                curveTo(22.6f, 11.0f, 21.0f, 9.9f, 19.0f, 9.8f)
+                close()
+            }
+            path(fill = SolidColor(Color(0xFF64748B))) {
+                moveTo(18.8f, 9.3f)
+                curveTo(18.2f, 6.6f, 15.9f, 4.7f, 13.0f, 4.7f)
+                curveTo(10.6f, 4.7f, 8.6f, 6.0f, 7.6f, 8.0f)
+                curveTo(5.7f, 8.3f, 4.2f, 9.9f, 4.2f, 11.9f)
+                curveTo(4.2f, 14.1f, 6.0f, 15.9f, 8.2f, 15.9f)
+                horizontalLineTo(18.5f)
+                curveTo(20.6f, 15.9f, 22.2f, 14.3f, 22.2f, 12.3f)
+                curveTo(22.2f, 10.4f, 20.7f, 9.4f, 18.8f, 9.3f)
+                close()
+            }
+            // Foreground dark slate underbelly
+            path(fill = SolidColor(Color(0xFF475569))) {
+                moveTo(16.2f, 12.7f)
+                curveTo(15.6f, 9.8f, 13.1f, 7.7f, 10.1f, 7.7f)
+                curveTo(7.7f, 7.7f, 5.5f, 9.0f, 4.5f, 11.1f)
+                curveTo(2.4f, 11.4f, 0.8f, 13.2f, 0.8f, 15.5f)
+                curveTo(0.8f, 18.0f, 2.8f, 20.0f, 5.3f, 20.0f)
+                horizontalLineTo(16.0f)
+                curveTo(18.2f, 20.0f, 20.0f, 18.2f, 20.0f, 16.0f)
+                curveTo(20.0f, 13.9f, 18.3f, 12.8f, 16.2f, 12.7f)
+                close()
+            }
+            // Cool silver-grey mid body
+            path(fill = SolidColor(Color(0xFF94A3B8))) {
+                moveTo(16.0f, 12.2f)
+                curveTo(15.4f, 9.4f, 13.0f, 7.4f, 10.1f, 7.4f)
+                curveTo(7.8f, 7.4f, 5.7f, 8.7f, 4.7f, 10.7f)
+                curveTo(2.7f, 11.0f, 1.1f, 12.7f, 1.1f, 14.9f)
+                curveTo(1.1f, 17.3f, 3.0f, 19.2f, 5.4f, 19.2f)
+                horizontalLineTo(15.8f)
+                curveTo(17.9f, 19.2f, 19.6f, 17.5f, 19.6f, 15.4f)
+                curveTo(19.6f, 13.4f, 18.0f, 12.3f, 16.0f, 12.2f)
+                close()
+            }
+            // Subtle moonlit silver top crest
+            path(fill = SolidColor(Color(0xFFCBD5E1))) {
+                moveTo(15.8f, 11.7f)
+                curveTo(15.2f, 9.1f, 12.9f, 7.2f, 10.1f, 7.2f)
+                curveTo(7.9f, 7.2f, 5.9f, 8.4f, 4.9f, 10.3f)
+                curveTo(3.0f, 10.6f, 1.5f, 12.2f, 1.5f, 14.3f)
+                curveTo(1.5f, 16.6f, 3.3f, 18.4f, 5.6f, 18.4f)
+                horizontalLineTo(15.6f)
+                curveTo(17.6f, 18.4f, 19.2f, 16.8f, 19.2f, 14.8f)
+                curveTo(19.2f, 12.9f, 17.7f, 11.8f, 15.8f, 11.7f)
+                close()
+            }
+        }.build()
+    }
+
+    val FilterDrama: ImageVector by lazy { CloudyOvercast }
+    val Cloud: ImageVector by lazy { CloudyOvercast }
 
     /**
      * 3. CLOUDS WITH RAIN (Σύννεφα με Βροχή) — Sculpted Cloud + Glowing Cyan Raindrops.

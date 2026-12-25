@@ -1979,6 +1979,7 @@ fun CurrentWeatherHeroSection(
         Box(modifier = Modifier.fillMaxWidth()) {
             com.example.ui.components.HeroWeatherSceneOverlay(
                 visualSpec = visualSpec,
+                cloudCoverPercent = bundle?.current?.cloudCoverPercent,
                 modifier = Modifier.matchParentSize()
             )
 

@@ -571,6 +571,7 @@ fun ZephyrWeatherApp(
                 visualSpec = visualSpec,
                 solarTransitionProgress = solarTransitionProgress,
                 showLiveParticles = state.activeTab == WeatherNavTab.FORECAST && !isSetupScreenVisible,
+                cloudCoverPercent = activeBundle?.current?.cloudCoverPercent,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -1076,7 +1077,6 @@ fun ZephyrWeatherApp(
                             language = state.language,
                             versionLabel = state.appVersionLabel,
                             remoteReleaseNotes = state.installedVersionReleaseNotes,
-                            onOpenFeedback = { viewModel.openFeedbackFromNotice() },
                             onDismiss = { viewModel.dismissWhatsNewDialog() }
                         )
                     } else if (state.showUpcomingReleaseChangelogDialog && state.isNewGitHubReleaseAvailable) {

@@ -62,7 +62,8 @@ enum class SkyAtmospherePreset(
     THUNDERSTORM("storm", "Thunderstorm", "Καταιγίδα", 95, false),
     SNOW_CRYSTALS("snow", "Snow Clouds", "Σύννεφα Χιονιού", 73, true),
     SNOW_STORM("snow_storm", "Snow Storm", "Χιονοθύελλα", 75, true),
-    DRIFTING_CLOUDS("clouds", "Cloud Deck", "Συννεφιά", 2, true);
+    DRIFTING_CLOUDS("clouds", "Cloud Deck", "Συννεφιά", 2, true),
+    OVERCAST_CLOUDS("overcast", "Overcast", "Πυκνή Συννεφιά", 3, true);
 
     fun localizedLabel(lang: AppLanguage): String =
         if (lang == AppLanguage.GREEK) labelEl else labelEn
@@ -362,12 +363,17 @@ data class WeatherVisualSpec(
  * Maps WMO weather codes to weather icons & atmospheric sky textures:
  * - Daytime:
  *   1. Sun Only (`WeatherIcons.WbSunny`) -> codes 0, 1
- *   2. Sun with White Clouds (`WeatherIcons.PartlySunny`) -> codes 2, 3
- *   3. Foggy & Mist (`WeatherIcons.Foggy`) -> codes 45, 48
- *   4. White Clouds with Rain (`WeatherIcons.Grain`) -> codes 51, 53, 55, 61, 63, 65, 80, 81, 82
- *   5. Snow Clouds & Snowfall (`WeatherIcons.SnowCloud`) -> codes 56, 66, 71, 73, 77, 85
- *   6. Snow Storm / Blizzard (`WeatherIcons.SnowStorm`) -> codes 57, 67, 75, 86
- *   7. Thunderstorm (`WeatherIcons.Thunderstorm`) -> codes 95, 96, 99
+ *   2. Sun with White Clouds (`WeatherIcons.PartlySunny`) -> code 2
+ *   3. All-Day Clouds / Overcast (`WeatherIcons.CloudyOvercast`) -> code 3
+ *   4. Foggy & Mist (`WeatherIcons.Foggy`) -> codes 45, 48
+ *   5. White Clouds with Rain (`WeatherIcons.Grain`) -> codes 51, 53, 55, 61, 63, 65, 80, 81, 82
+ *   6. Snow Clouds & Snowfall (`WeatherIcons.SnowCloud`) -> codes 56, 66, 71, 73, 77, 85
+ *   7. Snow Storm / Blizzard (`WeatherIcons.SnowStorm`) -> codes 57, 67, 75, 86
+ *   8. Thunderstorm (`WeatherIcons.Thunderstorm`) -> codes 95, 96, 99
+ * - Nighttime:
+ *   1. Moon & Stars (`WeatherIcons.NightsStay`) -> codes 0, 1
+ *   2. Moon & Clouds (`WeatherIcons.PartlyCloudyNight`) -> code 2
+ *   3. Overcast Night Clouds (`WeatherIcons.OvercastNight`) -> code 3
  */
 object WmoWeatherMapper {
     fun isNightHourLabel(hourLabel: String): Boolean {
@@ -420,7 +426,7 @@ object WmoWeatherMapper {
         isSunset: Boolean = false,
         isSunrise: Boolean = false
     ): WeatherVisualSpec {
-        if (isSunrise && code < 51) {
+        if (isSunrise && code < 3) {
             return WeatherVisualSpec(
                 code = code,
                 label = "Golden Sunrise",
@@ -437,7 +443,7 @@ object WmoWeatherMapper {
             )
         }
 
-        if (isSunset && code < 51) {
+        if (isSunset && code < 3) {
             return WeatherVisualSpec(
                 code = code,
                 label = "Golden Sunset",
@@ -540,43 +546,43 @@ object WmoWeatherMapper {
                     labelEl = "Φεγγάρι με Σύννεφα",
                     summary = "Luminous crescent moon shining through drifting moonlit night clouds.",
                     summaryEl = "Φεγγάρι με φωτισμένα νυχτερινά σύννεφα στον ουρανό.",
-                    icon = WeatherIcons.NightsStay,
-                    iconTint = Color(0xFFFDE047),
-                    gradientTop = Color(0xFF040A1A),
-                    gradientMid = Color(0xFF102244),
-                    gradientBottom = Color(0xFF040914),
-                    particleEffect = SkyParticleEffect.STARFIELD,
+                    icon = WeatherIcons.PartlyCloudyNight,
+                    iconTint = Color(0xFF93C5FD),
+                    gradientTop = Color(0xFF050D20),
+                    gradientMid = Color(0xFF132645),
+                    gradientBottom = Color(0xFF050A16),
+                    particleEffect = SkyParticleEffect.CLOUDS,
                     isNight = true
                 )
             }
             3 -> if (isDay) {
                 WeatherVisualSpec(
                     code = code,
-                    label = "Cloudy Sky",
-                    labelEl = "Συννεφιά",
-                    summary = "White clouds drifting across the sky with intervals of sun.",
-                    summaryEl = "Λευκά σύννεφα στον ορίζοντα με ανοίγματα ηλιοφάνειας.",
-                    icon = WeatherIcons.PartlySunny,
+                    label = "Overcast",
+                    labelEl = "Πυκνή Συννεφιά",
+                    summary = "Dense overcast cloud deck across the sky with soft diffused daylight.",
+                    summaryEl = "Πυκνή συννεφιά όλη μέρα με διάχυτο φως στον ουρανό.",
+                    icon = WeatherIcons.CloudyOvercast,
                     iconTint = Color(0xFFCBD5E1),
-                    gradientTop = Color(0xFF1C2D42),
-                    gradientMid = Color(0xFF30465E),
-                    gradientBottom = Color(0xFF0E1929),
+                    gradientTop = Color(0xFF1E2D3D),
+                    gradientMid = Color(0xFF33475B),
+                    gradientBottom = Color(0xFF111C2A),
                     particleEffect = SkyParticleEffect.CLOUDS,
                     isNight = false
                 )
             } else {
                 WeatherVisualSpec(
                     code = code,
-                    label = "Cloudy Night",
-                    labelEl = "Νυχτερινή Συννεφιά",
-                    summary = "Deep night sky with moonlight filtering through dense drifting clouds.",
-                    summaryEl = "Νυχτερινός ουρανός με φεγγάρι και πυκνά κινούμενα σύννεφα.",
-                    icon = WeatherIcons.NightsStay,
-                    iconTint = Color(0xFFFDE047),
-                    gradientTop = Color(0xFF050C1D),
-                    gradientMid = Color(0xFF122340),
-                    gradientBottom = Color(0xFF040812),
-                    particleEffect = SkyParticleEffect.STARFIELD,
+                    label = "Overcast Night",
+                    labelEl = "Πυκνή Νυχτερινή Συννεφιά",
+                    summary = "Dense clouds blanketing the night sky with diffused ambient glow.",
+                    summaryEl = "Πυκνή νεφοκάλυψη στον νυχτερινό ουρανό.",
+                    icon = WeatherIcons.OvercastNight,
+                    iconTint = Color(0xFF94A3B8),
+                    gradientTop = Color(0xFF070F1E),
+                    gradientMid = Color(0xFF16243A),
+                    gradientBottom = Color(0xFF060C16),
+                    particleEffect = SkyParticleEffect.CLOUDS,
                     isNight = true
                 )
             }

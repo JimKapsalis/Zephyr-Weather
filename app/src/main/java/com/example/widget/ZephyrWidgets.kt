@@ -62,11 +62,12 @@ object ZephyrWidgetManager {
 
     fun iconResForCode(code: Int, isDay: Boolean): Int = when (code) {
         0, 1 -> if (isDay) R.drawable.ic_widget_sun else R.drawable.ic_widget_moon
-        2, 3 -> if (isDay) R.drawable.ic_widget_partly_sunny else R.drawable.ic_widget_moon
+        2 -> if (isDay) R.drawable.ic_widget_partly_sunny else R.drawable.ic_widget_partly_cloudy_night
+        3 -> if (isDay) R.drawable.ic_widget_cloudy else R.drawable.ic_widget_overcast_night
         45, 48 -> R.drawable.ic_widget_fog
         in 51..86 -> R.drawable.ic_widget_rain
         95, 96, 99 -> R.drawable.ic_widget_thunderstorm
-        else -> if (isDay) R.drawable.ic_widget_partly_sunny else R.drawable.ic_widget_moon
+        else -> if (isDay) R.drawable.ic_widget_cloudy else R.drawable.ic_widget_overcast_night
     }
 
     fun formatCompactWindSpeed(windKmh: Double, units: WeatherUnits): String {

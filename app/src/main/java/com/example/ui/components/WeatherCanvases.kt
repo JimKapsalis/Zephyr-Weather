@@ -11,6 +11,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -57,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
@@ -363,6 +368,7 @@ private const val ICON_ANIMATION_FRAME_STEP_NS = 28_000_000L // ~36fps smooth sh
 fun WeatherParticleSystem(
     visualSpec: WeatherVisualSpec,
     isCompactOverlay: Boolean = false,
+    cloudCoverPercent: Int? = null,
     modifier: Modifier = Modifier
 ) {
     val particles = remember(visualSpec.particleEffect, isCompactOverlay) {
@@ -534,72 +540,117 @@ fun WeatherParticleSystem(
 
             SkyParticleEffect.CLOUDS -> {
                 val isNightClouds = visualSpec.isNight
+                val isOvercast = visualSpec.code == 3 || (cloudCoverPercent ?: 0) >= 80
                 val shimmerPulse = 0.86f + 0.14f * sin(phase * twoPi)
-                if (isNightClouds) {
-                    // Cool moonlight corona + 4-point diffraction stars peeking through clouds
-                    drawCircle(
-                        color = Color(0xFFBAE6FD).copy(alpha = 0.075f * shimmerPulse),
-                        center = Offset(w * 0.78f, h * 0.13f),
-                        radius = w * 0.28f
-                    )
-                    for (s in 0 until 16) {
-                        val sx = ((s * 67 + 17) % 100) / 100f * w
-                        val sy = ((s * 37 + 9) % 100) / 100f * (h * 0.36f)
-                        val twinkle = 0.28f + 0.72f * abs(sin(phase * twoPi * (1 + (s % 2)) + s * 0.9f))
-                        if (s % 4 == 0) {
-                            drawFourPointStarSparkle(
-                                center = Offset(sx, sy),
-                                radius = 5.5f + twinkle * 2.5f,
-                                color = Color(0xFFF8FAFC).copy(alpha = 0.25f + 0.45f * twinkle)
-                            )
-                        } else {
-                            drawCircle(
-                                color = Color(0xFFF8FAFC).copy(alpha = 0.16f + 0.36f * twinkle),
-                                radius = 1.4f,
-                                center = Offset(sx, sy)
-                            )
+                if (!isOvercast) {
+                    if (isNightClouds) {
+                        // Cool moonlight corona + 4-point diffraction stars peeking through clouds
+                        drawCircle(
+                            color = Color(0xFFBAE6FD).copy(alpha = 0.085f * shimmerPulse),
+                            center = Offset(w * 0.78f, h * 0.13f),
+                            radius = w * 0.28f
+                        )
+                        for (s in 0 until 14) {
+                            val sx = ((s * 67 + 17) % 100) / 100f * w
+                            val sy = ((s * 37 + 9) % 100) / 100f * (h * 0.34f)
+                            val twinkle = 0.28f + 0.72f * abs(sin(phase * twoPi * (1 + (s % 2)) + s * 0.9f))
+                            if (s % 4 == 0) {
+                                drawFourPointStarSparkle(
+                                    center = Offset(sx, sy),
+                                    radius = 5.5f + twinkle * 2.5f,
+                                    color = Color(0xFFF8FAFC).copy(alpha = 0.25f + 0.45f * twinkle)
+                                )
+                            } else {
+                                drawCircle(
+                                    color = Color(0xFFF8FAFC).copy(alpha = 0.16f + 0.36f * twinkle),
+                                    radius = 1.4f,
+                                    center = Offset(sx, sy)
+                                )
+                            }
                         }
+                    } else {
+                        val driftX = w * (0.76f + 0.05f * sin(phase * twoPi))
+                        val driftY = h * 0.12f
+                        drawCircle(
+                            color = Color(0xFFFFFBEB).copy(alpha = 0.12f * shimmerPulse),
+                            center = Offset(driftX, driftY),
+                            radius = w * 0.30f
+                        )
+                        drawCircle(
+                            color = Color(0xFFFEF9C3).copy(alpha = 0.10f * shimmerPulse),
+                            center = Offset(driftX, driftY),
+                            radius = w * 0.16f
+                        )
                     }
-                } else {
-                    val driftX = w * (0.76f + 0.05f * sin(phase * twoPi))
-                    val driftY = h * 0.12f
+                } else if (isNightClouds) {
+                    // Subtle diffused overcast moon glow behind thick cloud deck (no bare moon/stars)
                     drawCircle(
-                        color = Color(0xFFFFFBEB).copy(alpha = 0.12f * shimmerPulse),
-                        center = Offset(driftX, driftY),
-                        radius = w * 0.30f
-                    )
-                    drawCircle(
-                        color = Color(0xFFFEF9C3).copy(alpha = 0.10f * shimmerPulse),
-                        center = Offset(driftX, driftY),
-                        radius = w * 0.16f
+                        color = Color(0xFF94A3B8).copy(alpha = 0.065f * shimmerPulse),
+                        center = Offset(w * 0.62f, h * 0.18f),
+                        radius = w * 0.42f
                     )
                 }
 
-                // Multi-layer parallax volumetric cumulus & alto cloud banks with sunlit silver rims
-                val cloudCount = if (isCompactOverlay) 2 else 4
-                val bodyTone = if (isNightClouds) Color(0xFF334155) else Color(0xFFE2E8F0)
-                val shadowTone = if (isNightClouds) Color(0xFF0F172A) else Color(0xFF94A3B8)
-                val crestTone = if (isNightClouds) Color(0xFF94A3B8) else Color(0xFFFFFFFF)
-                val rimTone = if (isNightClouds) Color(0xFFBAE6FD) else Color(0xFFFEF9C3)
+                // Multi-layer parallax volumetric cumulus & alto cloud banks
+                val cloudCount = when {
+                    isOvercast && isCompactOverlay -> 3
+                    isOvercast -> 6
+                    isCompactOverlay -> 2
+                    else -> 4
+                }
+                val bodyTone = when {
+                    isNightClouds && isOvercast -> Color(0xFF334155)
+                    isNightClouds -> Color(0xFF475569)
+                    isOvercast -> Color(0xFFCBD5E1)
+                    else -> Color(0xFFE2E8F0)
+                }
+                val shadowTone = when {
+                    isNightClouds -> Color(0xFF0F172A)
+                    isOvercast -> Color(0xFF64748B)
+                    else -> Color(0xFF94A3B8)
+                }
+                val crestTone = when {
+                    isNightClouds && isOvercast -> Color(0xFF94A3B8)
+                    isNightClouds -> Color(0xFFCBD5E1)
+                    isOvercast -> Color(0xFFF1F5F9)
+                    else -> Color(0xFFFFFFFF)
+                }
+                val rimTone = when {
+                    isNightClouds -> Color(0xFFBAE6FD)
+                    isOvercast -> Color(0xFFFFFFFF)
+                    else -> Color(0xFFFEF9C3)
+                }
+                val spacingY = when {
+                    isOvercast && isCompactOverlay -> 0.16f
+                    isOvercast -> 0.085f
+                    isCompactOverlay -> 0.18f
+                    else -> 0.095f
+                }
                 for (c in 0 until cloudCount) {
                     val layerSpeed = if (c % 2 == 0) 1f else 2f
-                    val progress = ((c * 0.29f) + phase * layerSpeed) % 1f
-                    val cx = -w * 0.28f + progress * (w * 1.56f)
-                    val cy = h * (0.09f + c * (if (isCompactOverlay) 0.18f else 0.095f)) +
+                    val progress = ((c * (1f / cloudCount.coerceAtLeast(1))) + phase * layerSpeed) % 1f
+                    val cx = -w * 0.30f + progress * (w * 1.60f)
+                    val cy = h * ((if (isOvercast) 0.06f else 0.09f) + c * spacingY) +
                         sin(phase * twoPi + c * 1.4f) * (h * 0.012f)
-                    val rScale = if (c % 2 == 0) 0.145f else 0.105f
-                    val alphaMul = if (isNightClouds) {
-                        if (c % 2 == 0) 0.18f else 0.12f
-                    } else {
-                        if (c % 2 == 0) 0.24f else 0.16f
+                    val rScale = when {
+                        isOvercast && c % 2 == 0 -> 0.19f
+                        isOvercast -> 0.145f
+                        c % 2 == 0 -> 0.155f
+                        else -> 0.115f
+                    }
+                    val alphaMul = when {
+                        isNightClouds && isOvercast -> if (c % 2 == 0) 0.25f else 0.17f
+                        isNightClouds -> if (c % 2 == 0) 0.21f else 0.14f
+                        isOvercast -> if (c % 2 == 0) 0.29f else 0.21f
+                        else -> if (c % 2 == 0) 0.25f else 0.17f
                     }
                     drawRealisticVolumetricCloud(
                         centerX = cx,
                         centerY = cy,
                         baseRadius = w * rScale,
                         crestColor = crestTone.copy(alpha = alphaMul),
-                        bodyColor = bodyTone.copy(alpha = alphaMul * 0.85f),
-                        shadowColor = shadowTone.copy(alpha = alphaMul * 0.65f),
+                        bodyColor = bodyTone.copy(alpha = alphaMul * 0.88f),
+                        shadowColor = shadowTone.copy(alpha = alphaMul * 0.68f),
                         rimLightColor = rimTone.copy(alpha = alphaMul * 1.05f)
                     )
                 }
@@ -988,6 +1039,53 @@ fun WeatherParticleSystem(
                 }
             }
         }
+
+        // Layer ambient drifting background clouds on clear/sun/moon/dawn/dusk skies when the location actually has clouds
+        val ambientCover = cloudCoverPercent ?: 0
+        val needsAmbientClouds = ambientCover >= 25 && (
+            visualSpec.particleEffect == SkyParticleEffect.SUN_RAYS ||
+                visualSpec.particleEffect == SkyParticleEffect.STARFIELD ||
+                visualSpec.particleEffect == SkyParticleEffect.SUNRISE_DAWN ||
+                visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK
+            )
+        if (needsAmbientClouds) {
+            val isNightAmbient = visualSpec.isNight || visualSpec.particleEffect == SkyParticleEffect.STARFIELD
+            val ambientCount = when {
+                ambientCover >= 65 -> if (isCompactOverlay) 2 else 3
+                ambientCover >= 45 -> 2
+                else -> 1
+            }
+            val coverStrength = ((ambientCover - 20f) / 80f).coerceIn(0.25f, 1.0f)
+            val crest = when {
+                visualSpec.particleEffect == SkyParticleEffect.SUNRISE_DAWN -> Color(0xFFFEF3C7)
+                visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK -> Color(0xFFFDE68A)
+                isNightAmbient -> Color(0xFFCBD5E1)
+                else -> Color.White
+            }
+            val body = when {
+                visualSpec.particleEffect == SkyParticleEffect.SUNRISE_DAWN -> Color(0xFFFDBA74)
+                visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK -> Color(0xFFFB7185)
+                isNightAmbient -> Color(0xFF475569)
+                else -> Color(0xFFE2E8F0)
+            }
+            val shadow = if (isNightAmbient) Color(0xFF0F172A) else Color(0xFF94A3B8)
+            for (c in 0 until ambientCount) {
+                val p = ((c * 0.37f) + phase * (if (c % 2 == 0) 1f else 0.7f)) % 1f
+                val cx = -w * 0.25f + p * (w * 1.50f)
+                val cy = h * (0.12f + c * (if (isCompactOverlay) 0.16f else 0.11f)) +
+                    sin(phase * twoPi + c * 1.3f) * (h * 0.01f)
+                val baseAlpha = (0.10f + 0.13f * coverStrength) * (if (c % 2 == 0) 1f else 0.78f)
+                drawRealisticVolumetricCloud(
+                    centerX = cx,
+                    centerY = cy,
+                    baseRadius = w * (0.11f + (c % 2) * 0.035f + coverStrength * 0.025f),
+                    crestColor = crest.copy(alpha = baseAlpha),
+                    bodyColor = body.copy(alpha = baseAlpha * 0.85f),
+                    shadowColor = shadow.copy(alpha = baseAlpha * 0.62f),
+                    rimLightColor = crest.copy(alpha = baseAlpha * 1.08f)
+                )
+            }
+        }
     }
 }
 
@@ -1179,6 +1277,7 @@ fun WeatherSkyBackdrop(
     visualSpec: WeatherVisualSpec,
     solarTransitionProgress: Float = 0.5f,
     showLiveParticles: Boolean = true,
+    cloudCoverPercent: Int? = null,
     modifier: Modifier = Modifier
 ) {
     val topColor by animateColorAsState(
@@ -1204,40 +1303,54 @@ fun WeatherSkyBackdrop(
         visualSpec.particleEffect == SkyParticleEffect.THUNDER
     val isSnowScene = visualSpec.particleEffect == SkyParticleEffect.SNOW ||
         visualSpec.particleEffect == SkyParticleEffect.SNOW_STORM
+    val coverPct = cloudCoverPercent ?: 0
+    val isOvercastDay = !isNightScene && !isStormyScene && !isSnowScene && !isSunriseScene && !isSunsetScene &&
+        (visualSpec.code == 3 || coverPct >= 80)
+    val isCloudyNight = isNightScene && !isStormyScene && !isSnowScene &&
+        (visualSpec.code in 2..3 || visualSpec.particleEffect == SkyParticleEffect.CLOUDS || coverPct >= 40)
+    val isPartlyCloudyDay = !isNightScene && !isStormyScene && !isSnowScene && !isSunriseScene && !isSunsetScene &&
+        (visualSpec.code == 2 || visualSpec.particleEffect == SkyParticleEffect.CLOUDS ||
+            visualSpec.particleEffect == SkyParticleEffect.FOG || coverPct >= 40)
     val clampedProgress = solarTransitionProgress.coerceIn(0f, 1f)
 
     val textureRes = when {
         isSunriseScene -> R.drawable.img_sky_sunrise_dawn
         isSunsetScene -> R.drawable.img_sunset_dusk
+        isCloudyNight -> R.drawable.img_sky_cloudy_night
         isNightScene -> R.drawable.img_night_moon
         isSnowScene -> R.drawable.img_sky_snow_winter
         isStormyScene -> R.drawable.img_sky_rain_storm
-        visualSpec.particleEffect == SkyParticleEffect.CLOUDS ||
-            visualSpec.particleEffect == SkyParticleEffect.FOG -> R.drawable.img_sky_cloudy_day
+        isOvercastDay -> R.drawable.img_sky_overcast_day
+        isPartlyCloudyDay -> R.drawable.img_sky_cloudy_day
         else -> R.drawable.img_sky_clear_day
     }
 
     // Photorealistic exposure + live dawn/dusk depth grading so white frosted glass stays crisp
     val topScrimAlpha = when {
         isNightScene && (isStormyScene || isSnowScene) -> 0.66f
+        isCloudyNight -> 0.44f
         isNightScene -> 0.34f
         isSunriseScene -> 0.32f - clampedProgress * 0.06f
         isSunsetScene -> 0.24f + clampedProgress * 0.14f
         isStormyScene -> 0.44f
         isSnowScene -> 0.44f
+        isOvercastDay -> 0.44f
         else -> 0.38f
     }
     val midScrimAlpha = when {
         isNightScene && (isStormyScene || isSnowScene) -> 0.56f
+        isCloudyNight -> 0.30f
         isNightScene -> 0.22f
         isSunriseScene -> 0.20f - clampedProgress * 0.04f
         isSunsetScene -> 0.18f + clampedProgress * 0.08f
         isStormyScene -> 0.32f
         isSnowScene -> 0.34f
+        isOvercastDay -> 0.34f
         else -> 0.28f
     }
     val bottomScrimAlpha = when {
         isNightScene && (isStormyScene || isSnowScene) -> 0.82f
+        isCloudyNight -> 0.66f
         isNightScene -> 0.62f
         isSunriseScene -> 0.54f
         isSunsetScene -> 0.56f + clampedProgress * 0.12f
@@ -1347,6 +1460,7 @@ fun WeatherSkyBackdrop(
             WeatherParticleSystem(
                 visualSpec = visualSpec,
                 isCompactOverlay = false,
+                cloudCoverPercent = cloudCoverPercent,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -1360,6 +1474,7 @@ fun WeatherSkyBackdrop(
 @Composable
 fun HeroWeatherSceneOverlay(
     visualSpec: WeatherVisualSpec,
+    cloudCoverPercent: Int? = null,
     modifier: Modifier = Modifier
 ) {
     val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 10f)) }
@@ -1543,19 +1658,46 @@ fun HeroWeatherSceneOverlay(
                 }
 
                 SkyParticleEffect.CLOUDS, SkyParticleEffect.FOG -> {
+                    val isOvercastHero = visualSpec.code == 3 || (cloudCoverPercent ?: 0) >= 80
                     val drift = sin(phase * twoPi) * (w * 0.08f)
+                    if (isOvercastHero) {
+                        drawRealisticVolumetricCloud(
+                            centerX = focal.x - w * 0.14f - drift * 0.6f,
+                            centerY = focal.y + h * 0.02f,
+                            baseRadius = w * 0.115f,
+                            crestColor = Color(0xFFE2E8F0).copy(alpha = 0.17f),
+                            bodyColor = Color(0xFF94A3B8).copy(alpha = 0.13f),
+                            shadowColor = Color(0xFF475569).copy(alpha = 0.10f),
+                            rimLightColor = Color.White.copy(alpha = 0.18f)
+                        )
+                    }
                     drawRealisticVolumetricCloud(
                         centerX = focal.x + drift,
-                        centerY = focal.y + h * 0.10f,
-                        baseRadius = w * 0.095f,
-                        crestColor = Color.White.copy(alpha = 0.14f),
-                        bodyColor = Color(0xFFE2E8F0).copy(alpha = 0.11f),
-                        shadowColor = Color(0xFF94A3B8).copy(alpha = 0.07f),
-                        rimLightColor = Color.White.copy(alpha = 0.16f)
+                        centerY = focal.y + h * (if (isOvercastHero) 0.14f else 0.10f),
+                        baseRadius = w * (if (isOvercastHero) 0.125f else 0.10f),
+                        crestColor = Color.White.copy(alpha = if (isOvercastHero) 0.18f else 0.15f),
+                        bodyColor = Color(0xFFE2E8F0).copy(alpha = if (isOvercastHero) 0.14f else 0.12f),
+                        shadowColor = Color(0xFF94A3B8).copy(alpha = 0.09f),
+                        rimLightColor = Color.White.copy(alpha = 0.20f)
                     )
                 }
 
-                else -> {}
+                else -> {
+                    val ambientHeroClouds = cloudCoverPercent ?: 0
+                    if (ambientHeroClouds >= 30) {
+                        val drift = sin(phase * twoPi) * (w * 0.06f)
+                        val strength = ((ambientHeroClouds - 25f) / 75f).coerceIn(0.3f, 1f)
+                        drawRealisticVolumetricCloud(
+                            centerX = focal.x - w * 0.04f + drift,
+                            centerY = focal.y + h * 0.14f,
+                            baseRadius = w * (0.085f + 0.025f * strength),
+                            crestColor = Color.White.copy(alpha = 0.10f + 0.08f * strength),
+                            bodyColor = Color(0xFFE2E8F0).copy(alpha = 0.08f + 0.06f * strength),
+                            shadowColor = Color(0xFF94A3B8).copy(alpha = 0.05f + 0.04f * strength),
+                            rimLightColor = Color.White.copy(alpha = 0.12f + 0.08f * strength)
+                        )
+                    }
+                }
             }
         }
     }
@@ -2685,7 +2827,7 @@ fun LottieStyleWeatherHeroBadge(
     }
 }
 
-private val RadarLayerMode.accentColor: Color
+internal val RadarLayerMode.accentColor: Color
     get() = when (this) {
         RadarLayerMode.RAIN -> CyanZephyr
         RadarLayerMode.WIND -> EmeraldBreeze
@@ -2801,8 +2943,8 @@ fun LiveWeatherRadarCanvas(
     val isResumed = rememberIsAppResumed()
     val pausedState = LocalWeatherAnimationsPaused.current
     val flowPhaseState = remember { mutableStateOf(0f) }
-    LaunchedEffect(layerMode, satelliteOnlyMode, isResumed, pausedState) {
-        if (!isResumed || layerMode != RadarLayerMode.WIND || satelliteOnlyMode) return@LaunchedEffect
+    LaunchedEffect(satelliteOnlyMode, isResumed, pausedState) {
+        if (!isResumed || satelliteOnlyMode) return@LaunchedEffect
         val cycleDurationNs = 3200.0 * 1_000_000.0
         var wasPaused = false
         snapshotFlow { pausedState.value }.collectLatest { isPaused ->
@@ -2912,22 +3054,36 @@ fun LiveWeatherRadarCanvas(
                             )
                         }
                         .pointerInput(Unit) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                val curScale = currentScaleState.value
-                                val curPan = currentPanState.value
-                                val nextScale = (curScale * zoom).coerceIn(1.0f, 4.5f)
-                                if (nextScale <= 1.01f) {
-                                    onZoomPanChange(1.0f, Offset.Zero)
-                                } else {
-                                    val maxPanX = (size.width / 2f) * (nextScale - 1f) * 0.85f
-                                    val maxPanY = (size.height / 2f) * (nextScale - 1f) * 0.85f
-                                    val rawPan = curPan + pan
-                                    val clampedPan = Offset(
-                                        rawPan.x.coerceIn(-maxPanX, maxPanX),
-                                        rawPan.y.coerceIn(-maxPanY, maxPanY)
-                                    )
-                                    onZoomPanChange(nextScale, clampedPan)
-                                }
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val pressedCount = event.changes.count { it.pressed }
+                                    val curScale = currentScaleState.value
+                                    val curPan = currentPanState.value
+                                    if (pressedCount >= 2 || curScale > 1.02f) {
+                                        val zoomChange = if (pressedCount >= 2) event.calculateZoom() else 1f
+                                        val panChange = event.calculatePan()
+                                        if (zoomChange != 1f || panChange != Offset.Zero) {
+                                            val nextScale = (curScale * zoomChange).coerceIn(1.0f, 4.5f)
+                                            if (nextScale <= 1.01f) {
+                                                onZoomPanChange(1.0f, Offset.Zero)
+                                            } else {
+                                                val maxPanX = (size.width / 2f) * (nextScale - 1f) * 0.85f
+                                                val maxPanY = (size.height / 2f) * (nextScale - 1f) * 0.85f
+                                                val rawPan = curPan + panChange
+                                                val clampedPan = Offset(
+                                                    rawPan.x.coerceIn(-maxPanX, maxPanX),
+                                                    rawPan.y.coerceIn(-maxPanY, maxPanY)
+                                                )
+                                                onZoomPanChange(nextScale, clampedPan)
+                                            }
+                                            event.changes.forEach { change ->
+                                                if (change.positionChanged()) change.consume()
+                                            }
+                                        }
+                                    }
+                                } while (event.changes.any { it.pressed })
                             }
                         }
                 } else {
@@ -3128,46 +3284,46 @@ fun LiveWeatherRadarCanvas(
                         }
                     }
             )
+        }
 
-            // 4. Real Regional Temperature Probes (NW / NE / SW / SE) from the live 5x5 Open-Meteo grid
-            if (!satelliteOnlyMode && layerMode == RadarLayerMode.TEMP && liveGridField != null) {
-                val nwTemp = remember(liveGridField, timelineIndex, units) {
-                    units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.22f, 0.24f).toDouble(), includeUnit = false)
-                }
-                val neTemp = remember(liveGridField, timelineIndex, units) {
-                    units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.78f, 0.24f).toDouble(), includeUnit = false)
-                }
-                val swTemp = remember(liveGridField, timelineIndex, units) {
-                    units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.22f, 0.74f).toDouble(), includeUnit = false)
-                }
-                val seTemp = remember(liveGridField, timelineIndex, units) {
-                    units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.78f, 0.74f).toDouble(), includeUnit = false)
-                }
-                RadarMapProbeChip(
-                    label = nwTemp,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 26.dp, top = 56.dp)
-                )
-                RadarMapProbeChip(
-                    label = neTemp,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 26.dp, top = 56.dp)
-                )
-                RadarMapProbeChip(
-                    label = swTemp,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 26.dp, bottom = 58.dp)
-                )
-                RadarMapProbeChip(
-                    label = seTemp,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 56.dp, bottom = 58.dp)
-                )
+        // 4. Real Regional Temperature Probes (NW / NE / SW / SE) kept unscaled outside graphicsLayer for razor sharpness
+        if (!satelliteOnlyMode && layerMode == RadarLayerMode.TEMP && liveGridField != null && zoomScale <= 1.6f) {
+            val nwTemp = remember(liveGridField, timelineIndex, units) {
+                units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.22f, 0.24f).toDouble(), includeUnit = false)
             }
+            val neTemp = remember(liveGridField, timelineIndex, units) {
+                units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.78f, 0.24f).toDouble(), includeUnit = false)
+            }
+            val swTemp = remember(liveGridField, timelineIndex, units) {
+                units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.22f, 0.74f).toDouble(), includeUnit = false)
+            }
+            val seTemp = remember(liveGridField, timelineIndex, units) {
+                units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.78f, 0.74f).toDouble(), includeUnit = false)
+            }
+            RadarMapProbeChip(
+                label = nwTemp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 24.dp, top = 60.dp)
+            )
+            RadarMapProbeChip(
+                label = neTemp,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 24.dp, top = 60.dp)
+            )
+            RadarMapProbeChip(
+                label = swTemp,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 24.dp, bottom = 60.dp)
+            )
+            RadarMapProbeChip(
+                label = seTemp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 62.dp, bottom = 60.dp)
+            )
         }
     }
 }

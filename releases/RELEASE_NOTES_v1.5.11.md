@@ -11,5 +11,6 @@
 - **12-Hour / 24-Hour Clock Option**: Switch between 24h (default) and 12h clock formats in Settings, synced across the hero header, dials, and home screen widgets.
 - **Redesigned Home Screen Widgets**: Upgraded all 4 Liquid Glass widgets with sharper daylight solar progress, dynamic AQI badges, rain chips, and 12h/24h `TextClock` support.
 - **Android 16–18 Live Updates Readiness**: Added promoted ongoing severe alert notification support (`POST_PROMOTED_NOTIFICATIONS`) with safe compatibility fallbacks.
-- **One-Time Feedback Notice**: Added a quick prompt inviting users to tap Feedback in Settings to share bugs and ideas directly.
+- **Reworked Radar & Live Telemetry Dock**: Upgraded the radar viewport, frame prefetching, smart scroll/pinch gestures, unit-aware telemetry readouts, and dynamic wind compass.
+- **Cloud-Only Icons & Dynamic Cloud Backgrounds**: Added pure overcast day, partly cloudy night, and overcast night icons across the app and widgets, promoted 85%+ cloud cover to overcast, and added realistic overcast day and cloudy night sky backgrounds with live drifting clouds.
 - **Silent Background Webcam Verification & Cleaner Hero UI**: Removed the visible "Cam verified" badge while keeping background sky verification and hardened Windy image loading.
