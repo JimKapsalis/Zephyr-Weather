@@ -93,6 +93,8 @@ jobs:
             echo "KEYSTORE_PATH=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
             echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
+            SIGN_SOURCE="GitHub Secret KEYSTORE_BASE64"
+            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass "$SECRET_STORE_PASSWORD" -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//')
           elif [[ -f "debug.keystore.base64" ]]; then
             base64 -d debug.keystore.base64 > "$RUNNER_TEMP/debug.keystore"
             cp "$RUNNER_TEMP/debug.keystore" debug.keystore
@@ -108,6 +110,8 @@ jobs:
             echo "KEYSTORE_PATH=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
             echo "STORE_PASSWORD=android" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
+            SIGN_SOURCE="Repository debug.keystore.base64"
+            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass android -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//')
           elif [[ -f "debug.keystore" ]]; then
             keytool -importkeystore -noprompt \
               -srckeystore debug.keystore \
@@ -121,15 +125,16 @@ jobs:
             echo "KEYSTORE_PATH=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
             echo "STORE_PASSWORD=android" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
+            SIGN_SOURCE="Repository debug.keystore"
+            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass android -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//')
           else
-            keytool -genkeypair -v -keystore "$RUNNER_TEMP/upload-key.jks" \
-              -storepass android -keypass android -alias upload \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Zephyr Weather, OU=Android, O=Zephyr, C=GR"
-            echo "KEYSTORE_PATH=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=android" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
+            echo "::error::No stable signing keystore found (missing KEYSTORE_BASE64 secret, debug.keystore.base64, and debug.keystore). Refusing to generate a random keystore because that breaks in-place Android updates (forces users to uninstall first)."
+            exit 1
           fi
+          echo "Signing source: ${SIGN_SOURCE}"
+          echo "Signing certificate SHA-256: ${SIGN_CERT_SHA256:-unknown}"
+          echo "SIGN_SOURCE=${SIGN_SOURCE}" >> "$GITHUB_ENV"
+          echo "SIGN_CERT_SHA256=${SIGN_CERT_SHA256:-unknown}" >> "$GITHUB_ENV"
 
       - name: Run Unit & Robolectric Tests
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
@@ -213,5 +218,7 @@ jobs:
             echo "- **Release URL**: ${PUBLISHED_URL}"
             echo "- **Tag**: \`${TAG_NAME}\`"
             echo "- **Assets**: \`${PUBLISHED_ASSETS}\`"
-            echo "- **SHA-256**: \`$(cat "${APK_NAME}.sha256")\`"
+            echo "- **Signing Source**: \`${SIGN_SOURCE:-unknown}\`"
+            echo "- **Signing Cert SHA-256**: \`${SIGN_CERT_SHA256:-unknown}\`"
+            echo "- **APK SHA-256**: \`$(cat "${APK_NAME}.sha256")\`"
           } >> "$GITHUB_STEP_SUMMARY"
