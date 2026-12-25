@@ -158,7 +158,7 @@ object SatelliteTileLoader {
             runCatching {
                 val requestBuilder = Request.Builder()
                     .url(RAINVIEWER_API_URL)
-                    .header("User-Agent", "ZephyrWeatherAndroid/1.5.11")
+                    .header("User-Agent", "ZephyrWeatherAndroid/1.52")
                 if (forceRefresh) {
                     requestBuilder
                         .cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
@@ -612,7 +612,7 @@ object SatelliteTileLoader {
         return runCatching {
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.11 (Android)")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.52 (Android)")
                 .header("Accept", "image/png,image/jpeg,image/*")
                 .build()
             httpClient.newCall(request).execute().use { response ->

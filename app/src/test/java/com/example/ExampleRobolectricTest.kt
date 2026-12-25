@@ -743,36 +743,37 @@ class ExampleRobolectricTest {
     @Test
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
-        assertEquals("1.5.11", BuildConfig.VERSION_NAME)
+        assertEquals("1.52", BuildConfig.VERSION_NAME)
         assertEquals(33, BuildConfig.VERSION_CODE)
-        assertEquals("v1.5.11", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals("v1.52", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
         assertEquals(33, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.5.11.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.5.11", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.11.apk"))
+        assertEquals("ZephyrWeather.1.52.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.52", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.52.apk"))
         assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.6", "v1.5.11"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.6.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.11", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.11.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.10.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.9.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.8.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.11"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.11"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.53", "v1.52"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.53.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.52", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.52.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.11.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.10.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.9.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.8.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.52"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.52"))
 
         // Verify drag-to-scrub bottom navigation bar coordinate mapping & clamping
         assertEquals(0, com.example.ui.components.resolveNavTabIndex(-40f, 500f, 5))
@@ -964,14 +965,14 @@ class ExampleRobolectricTest {
                 )
             ),
             com.example.network.GitHubReleaseResponse(
-                tagName = "v1.6.0",
-                name = "Zephyr Weather v1.6.0 (Build 25)",
+                tagName = "v2.0.0",
+                name = "Zephyr Weather v2.0.0 (Build 34)",
                 body = "Next release improvements",
-                htmlUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.6.0",
+                htmlUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v2.0.0",
                 assets = listOf(
                     com.example.network.GitHubReleaseAssetDto(
-                        name = "ZephyrWeather.1.6.0.apk",
-                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.6.0/ZephyrWeather.1.6.0.apk",
+                        name = "ZephyrWeather.2.0.0.apk",
+                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v2.0.0/ZephyrWeather.2.0.0.apk",
                         downloadCount = 1510
                     )
                 )
@@ -996,10 +997,10 @@ class ExampleRobolectricTest {
             fallbackDownloadFloor = 1803
         )
         assertTrue(resolved != null)
-        assertEquals("v1.6.0", resolved!!.versionTag)
-        assertEquals("ZephyrWeather.1.6.0.apk", resolved.apkFileName)
+        assertEquals("v2.0.0", resolved!!.versionTag)
+        assertEquals("ZephyrWeather.2.0.0.apk", resolved.apkFileName)
         assertEquals(
-            "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.6.0/ZephyrWeather.1.6.0.apk",
+            "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v2.0.0/ZephyrWeather.2.0.0.apk",
             resolved.downloadUrl
         )
         assertEquals(2240, resolved.totalDownloads)
@@ -1427,14 +1428,14 @@ class ExampleRobolectricTest {
                 accept: String,
                 userAgent: String
             ): com.example.network.GitHubReleaseResponse = com.example.network.GitHubReleaseResponse(
-                tagName = "v1.6.0",
-                name = "Zephyr Weather v1.6.0",
+                tagName = "v2.0.0",
+                name = "Zephyr Weather v2.0.0",
                 body = "New mountain radar layers and storm alerts",
-                htmlUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.6.0",
+                htmlUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v2.0.0",
                 assets = listOf(
                     com.example.network.GitHubReleaseAssetDto(
-                        name = "ZephyrWeather.1.6.0.apk",
-                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.6.0/ZephyrWeather.1.6.0.apk",
+                        name = "ZephyrWeather.2.0.0.apk",
+                        browserDownloadUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v2.0.0/ZephyrWeather.2.0.0.apk",
                         size = 2_200_000L,
                         downloadCount = 1_420
                     )
@@ -1467,13 +1468,13 @@ class ExampleRobolectricTest {
             apiService = fakeGitHubApi
         )
         assertTrue("Background updater must execute check", checkResult.checked)
-        assertTrue("Background updater must detect v1.6.0 as newer than v1.5.0", checkResult.hasNewerRelease)
-        assertEquals("v1.6.0", checkResult.resolvedVersionTag)
+        assertTrue("Background updater must detect v2.0.0 as newer than v1.52", checkResult.hasNewerRelease)
+        assertEquals("v2.0.0", checkResult.resolvedVersionTag)
         val persistedUpdate = prefs.loadCachedGitHubUpdateInfo()
         org.junit.Assert.assertNotNull("CachedGitHubUpdateInfo must be saved after background discovery", persistedUpdate)
-        assertEquals("v1.6.0", persistedUpdate?.versionTag)
+        assertEquals("v2.0.0", persistedUpdate?.versionTag)
         assertEquals(
-            "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v1.6.0/ZephyrWeather.1.6.0.apk",
+            "https://github.com/JimKapsalis/Zephyr-Weather/releases/download/v2.0.0/ZephyrWeather.2.0.0.apk",
             persistedUpdate?.downloadUrl
         )
         assertEquals(2_500, persistedUpdate?.totalDownloads)
