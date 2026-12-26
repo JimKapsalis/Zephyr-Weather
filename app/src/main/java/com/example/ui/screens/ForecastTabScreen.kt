@@ -490,31 +490,33 @@ private fun ForecastCityPageColumn(
         contentPadding = PaddingValues(top = 6.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.Top
     ) {
-            // 0. Home Screen City Search Bar & Quick City Chips
-            item(key = "home_search_and_chips", contentType = "search_bar") {
-                HomeCitySearchAndQuickSwitchCard(
-                    savedCities = savedCities,
-                    selectedCityId = selectedCityId,
-                    searchQuery = searchQuery,
-                    searchResults = searchResults,
-                    isSearching = isSearching,
-                    isLocatingGps = isLocatingGps,
-                    units = units,
-                    language = language,
-                    onSearchQueryChange = onSearchQueryChange,
-                    onSelectCity = onSelectCity,
-                    onAddAndSelectCity = onAddAndSelectCity,
-                    onRequestGpsLocation = onRequestGpsLocation,
-                    activeBundle = bundle,
-                    activeHeroSpec = activeHeroSpec,
-                    modifier = Modifier.zephyrSmoothReveal(
-                        revealKey = "home_search_and_chips",
-                        revealedKeys = revealedItemKeys,
-                        delayMillis = 0,
-                        durationMillis = 220,
-                        slideDistanceDp = 10.dp
+            // 0. Quick City Chips Row (city search lives in the Cities tab)
+            if (savedCities.isNotEmpty()) {
+                item(key = "home_search_and_chips", contentType = "search_bar") {
+                    HomeCitySearchAndQuickSwitchCard(
+                        savedCities = savedCities,
+                        selectedCityId = selectedCityId,
+                        searchQuery = searchQuery,
+                        searchResults = searchResults,
+                        isSearching = isSearching,
+                        isLocatingGps = isLocatingGps,
+                        units = units,
+                        language = language,
+                        onSearchQueryChange = onSearchQueryChange,
+                        onSelectCity = onSelectCity,
+                        onAddAndSelectCity = onAddAndSelectCity,
+                        onRequestGpsLocation = onRequestGpsLocation,
+                        activeBundle = bundle,
+                        activeHeroSpec = activeHeroSpec,
+                        modifier = Modifier.zephyrSmoothReveal(
+                            revealKey = "home_search_and_chips",
+                            revealedKeys = revealedItemKeys,
+                            delayMillis = 0,
+                            durationMillis = 220,
+                            slideDistanceDp = 10.dp
+                        )
                     )
-                )
+                }
             }
 
             if (bundle == null) {
