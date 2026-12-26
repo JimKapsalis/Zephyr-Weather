@@ -134,12 +134,7 @@ object LunarAstronomy {
 
     private fun currentMinutesInZone(timezoneId: String?, nowMillis: Long): Int {
         val tz = runCatching {
-            val cleaned = timezoneId?.trim().orEmpty()
-            if (cleaned.isBlank() || cleaned.equals("auto", ignoreCase = true)) {
-                TimeZone.getDefault()
-            } else {
-                TimeZone.getTimeZone(cleaned)
-            }
+            TimeZone.getTimeZone(com.example.data.WeatherRepository.resolveEffectiveTimezoneId(timezoneId))
         }.getOrDefault(TimeZone.getDefault())
         val offsetMillis = tz.getOffset(nowMillis)
         val localDayMillis = ((nowMillis + offsetMillis) % 86_400_000L + 86_400_000L) % 86_400_000L

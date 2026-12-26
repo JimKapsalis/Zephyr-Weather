@@ -18,6 +18,7 @@ class ZephyrApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.example.util.CrashRecoveryStore.install(applicationContext)
         runCatching {
             com.example.util.SevereWeatherNotifier.ensureChannelsCreated(applicationContext)
         }

@@ -420,6 +420,23 @@ object WmoWeatherMapper {
         return h * 60 + m
     }
 
+    /**
+     * Prevents stale cached or marginal daily forecasts from showing a rain-cloud icon
+     * next to negligible precipitation odds (e.g. 1% chance with <0.8 mm total).
+     */
+    fun resolveDisplayDailyWeatherCode(
+        weatherCode: Int,
+        maxPrecipProb: Int,
+        precipSumMm: Double,
+        fallbackCloudCode: Int = 2
+    ): Int {
+        val isLiquidRainCode = weatherCode in 51..67 || weatherCode in 80..82
+        if (isLiquidRainCode && maxPrecipProb in 0..14 && precipSumMm < 0.8) {
+            return fallbackCloudCode
+        }
+        return weatherCode
+    }
+
     fun resolve(
         code: Int,
         isDay: Boolean = true,
@@ -775,6 +792,20 @@ data class WeatherUnits(
         return if (includeAmPm) "$hour12:$minStr ${if (isPm) "PM" else "AM"}" else "$hour12:$minStr"
     }
 
+    /**
+     * Formats an hourly display label (e.g. "14:00", "Now", "Τώρα") respecting [use24HourClock].
+     * Collapses ":00" in 12-hour mode (e.g. "2 PM") for compact cards and chart ticks.
+     */
+    fun formatHourlyLabel(rawLabel: String, isGreek: Boolean = false, compact12h: Boolean = false): String {
+        val trimmed = rawLabel.trim()
+        if (trimmed.equals("Now", ignoreCase = true) || trimmed.equals("Τώρα", ignoreCase = true)) {
+            return if (isGreek) "Τώρα" else "Now"
+        }
+        if (use24HourClock) return trimmed
+        val formatted = formatClock(trimmed, includeAmPm = true)
+        return if (compact12h) formatted.replace(":00 ", " ") else formatted
+    }
+
     companion object {
         private val CLOCK_24H_REGEX = Regex("""^(\d{1,2}):(\d{2})$""")
     }
@@ -936,7 +967,44 @@ data class RainTimingOutlook(
     val rainRiskLevel: String,
     val rainAdvice: String,
     val hourlyRainTimeline: List<HourlyRainPoint>
-)
+) {
+    fun localizedOnsetLabel(
+        language: AppLanguage,
+        units: WeatherUnits
+    ): String {
+        val isGreek = language == AppLanguage.GREEK
+        val firstRain = hourlyRainTimeline.firstOrNull {
+            it.isRaining || (it.probabilityPercent >= 65 && it.precipMm >= 0.25)
+        }
+        if (nextRainOnsetLabel.startsWith("Precipitation active", ignoreCase = true)) {
+            return if (isGreek) "Βροχόπτωση σε εξέλιξη τώρα" else nextRainOnsetLabel
+        }
+        if (firstRain != null) {
+            val formattedHour = units.formatHourlyLabel(firstRain.hourLabel, isGreek = isGreek)
+            val tempStr = units.formatTemp(firstRain.tempC)
+            val windStr = units.formatWind(firstRain.windKmh)
+            return if (isGreek) {
+                if (firstRain.hourLabel.equals("Now", ignoreCase = true) ||
+                    firstRain.hourLabel.equals("Τώρα", ignoreCase = true)
+                ) {
+                    "Βροχή αναμένεται τώρα (${firstRain.probabilityPercent}%, $tempStr, άνεμος $windStr)"
+                } else {
+                    "Βροχή γύρω στις $formattedHour (${firstRain.probabilityPercent}%, $tempStr, άνεμος $windStr)"
+                }
+            } else {
+                "Rain expected around $formattedHour (${firstRain.probabilityPercent}% chance, $tempStr, wind $windStr)"
+            }
+        }
+        if (!hasRainInNext48h) {
+            return if (isGreek) {
+                "Δεν αναμένεται βροχόπτωση τις επόμενες 48 ώρες"
+            } else {
+                "No precipitation expected in the next 48 hours"
+            }
+        }
+        return nextRainOnsetLabel
+    }
+}
 
 @Immutable
 data class HourlyRainPoint(

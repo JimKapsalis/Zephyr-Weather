@@ -155,16 +155,7 @@ import kotlin.math.roundToInt
 @Composable
 fun rememberLiveGreeceClock(timezoneId: String?): String {
     val effectiveZoneId = remember(timezoneId) {
-        val trimmed = timezoneId?.trim().orEmpty()
-        if (trimmed.isBlank() ||
-            trimmed.equals("GMT", ignoreCase = true) ||
-            trimmed.equals("UTC", ignoreCase = true) ||
-            trimmed.equals("auto", ignoreCase = true)
-        ) {
-            "Europe/Athens"
-        } else {
-            trimmed
-        }
+        com.example.data.WeatherRepository.resolveEffectiveTimezoneId(timezoneId)
     }
     var currentClock by remember(effectiveZoneId) {
         mutableStateOf(formatClockInZone(effectiveZoneId))
@@ -469,6 +460,28 @@ private fun ForecastCityPageColumn(
     }
     val revealedItemKeys = remember(bundle?.cityId ?: selectedCityId) { HashSet<Any>() }
 
+    val activeHeroClock = rememberLiveGreeceClock(bundle?.timezoneId)
+    val activeSunrise = bundle?.daily?.firstOrNull()?.sunriseTime ?: "06:42"
+    val activeSunset = bundle?.daily?.firstOrNull()?.sunsetTime ?: "19:30"
+    val activeHeroSpec = remember(bundle?.current?.weatherCode, bundle?.current?.isDay, activeHeroClock, activeSunrise, activeSunset, skyAtmospherePreset) {
+        if (bundle != null) {
+            val isNight = resolveIsNightForClock(
+                apiIsDay = bundle.current.isDay,
+                clockLabel = activeHeroClock,
+                sunriseLabel = activeSunrise,
+                sunsetLabel = activeSunset
+            )
+            skyAtmospherePreset.resolveVisualSpec(
+                liveCode = bundle.current.weatherCode,
+                liveIsDay = !isNight,
+                liveIsSunset = WmoWeatherMapper.isSunsetClockTime(activeHeroClock, activeSunset),
+                liveIsSunrise = WmoWeatherMapper.isSunriseClockTime(activeHeroClock, activeSunrise)
+            )
+        } else {
+            null
+        }
+    }
+
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -492,6 +505,8 @@ private fun ForecastCityPageColumn(
                     onSelectCity = onSelectCity,
                     onAddAndSelectCity = onAddAndSelectCity,
                     onRequestGpsLocation = onRequestGpsLocation,
+                    activeBundle = bundle,
+                    activeHeroSpec = activeHeroSpec,
                     modifier = Modifier.zephyrSmoothReveal(
                         revealKey = "home_search_and_chips",
                         revealedKeys = revealedItemKeys,
@@ -614,8 +629,8 @@ private fun ForecastCityPageColumn(
                             modifier = Modifier.weight(1f)
                         ) {
                             ZephyrIconBadge(
-                                icon = WeatherIcons.WbSunny,
-                                tint = AmberSol,
+                                icon = activeHeroSpec?.icon ?: WeatherIcons.WbSunny,
+                                tint = activeHeroSpec?.iconTint ?: AmberSol,
                                 badgeSize = 30.dp,
                                 iconSize = 16.dp
                             )
@@ -736,8 +751,12 @@ private fun ForecastCityPageColumn(
                                     val feelsWord = if (language == AppLanguage.GREEK) "Αίσθηση" else "Feels"
                                     val rainWord = if (language == AppLanguage.GREEK) "βροχή" else "rain"
                                     val rhWord = if (language == AppLanguage.GREEK) "υγρασία" else "RH"
+                                    val inspectedHourLabel = units.formatHourlyLabel(
+                                        inspectedHour.displayHour,
+                                        isGreek = language == AppLanguage.GREEK
+                                    )
                                     Text(
-                                        text = "${inspectedHour.displayHour}: ${units.formatTemp(inspectedHour.tempC)} ($feelsWord ${units.formatTemp(inspectedHour.feelsLikeC)}) • ${inspectedHour.precipProbability}% $rainWord • ${units.formatWind(inspectedHour.windSpeedKmh)} • ${inspectedHour.humidity}% $rhWord",
+                                        text = "$inspectedHourLabel: ${units.formatTemp(inspectedHour.tempC)} ($feelsWord ${units.formatTemp(inspectedHour.feelsLikeC)}) • ${inspectedHour.precipProbability}% $rainWord • ${units.formatWind(inspectedHour.windSpeedKmh)} • ${inspectedHour.humidity}% $rhWord",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = CyanGlow,
@@ -825,6 +844,7 @@ private fun ForecastCityPageColumn(
             item(key = "rain_expected_section", contentType = "rain_expected") {
                 RainExpectedCard(
                     bundle = bundle,
+                    units = units,
                     language = language,
                     onNavigateToRadar = onNavigateToRadar,
                     modifier = Modifier
@@ -1476,21 +1496,24 @@ fun CircularObservatoryDashboardCard(
     val nextSunrise = bundle.daily.getOrNull(1)?.sunriseTime ?: sunrise
     val liveLocalNowClock = remember(bundle.timezoneId, bundle.currentLocalTimeLabel, bundle.cityId) {
         runCatching {
-            val tz = java.util.TimeZone.getTimeZone(bundle.timezoneId.ifBlank { "UTC" })
+            val tz = java.util.TimeZone.getTimeZone(
+                com.example.data.WeatherRepository.resolveEffectiveTimezoneId(bundle.timezoneId)
+            )
             val fmt = java.text.SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = tz }
             fmt.format(java.util.Date())
         }.getOrDefault(liveClockLabel)
     }
-    val solarCountdown = remember(liveLocalNowClock, sunrise, sunset, nextSunrise, isGreek) {
+    val solarCountdown = remember(liveLocalNowClock, sunrise, sunset, nextSunrise, isGreek, units.use24HourClock) {
         computeNextSolarCountdown(
             nowClockLabel = liveLocalNowClock,
             sunriseClock = sunrise,
             sunsetClock = sunset,
             nextSunriseClock = nextSunrise,
-            isGreek = isGreek
+            isGreek = isGreek,
+            use24HourClock = units.use24HourClock
         )
     }
-    val lunar = remember(sunrise, sunset, bundle.timezoneId, bundle.cityId) {
+    val lunar = remember(sunrise, sunset, bundle.timezoneId, bundle.cityId, liveLocalNowClock) {
         com.example.util.LunarAstronomy.compute(
             sunriseLabel = sunrise,
             sunsetLabel = sunset,
@@ -1659,7 +1682,7 @@ fun CircularObservatoryDashboardCard(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = sunrise,
+                                        text = units.formatClock(sunrise),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = AmberSol,
@@ -1690,7 +1713,7 @@ fun CircularObservatoryDashboardCard(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = goldenHourClock,
+                                        text = units.formatClock(goldenHourClock),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color(0xFFFDBA74),
@@ -1718,7 +1741,7 @@ fun CircularObservatoryDashboardCard(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = sunset,
+                                        text = units.formatClock(sunset),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = CyanGlow,
@@ -1821,7 +1844,7 @@ fun CircularObservatoryDashboardCard(
                                             )
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = lunar.moonriseTime,
+                                                text = units.formatClock(lunar.moonriseTime),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color(0xFFE2E8F0),
@@ -1848,7 +1871,7 @@ fun CircularObservatoryDashboardCard(
                                             )
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = lunar.moonsetTime,
+                                                text = units.formatClock(lunar.moonsetTime),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = Color(0xFFC4B5FD),
@@ -1980,6 +2003,7 @@ fun CurrentWeatherHeroSection(
             com.example.ui.components.HeroWeatherSceneOverlay(
                 visualSpec = visualSpec,
                 cloudCoverPercent = bundle?.current?.cloudCoverPercent,
+                windSpeedKmh = bundle?.current?.windSpeedKmh,
                 modifier = Modifier.matchParentSize()
             )
 
@@ -2273,7 +2297,7 @@ fun CurrentWeatherHeroSection(
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = bundle.rainOutlook.nextRainOnsetLabel,
+                                    text = bundle.rainOutlook.localizedOnsetLabel(language, units),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = CyanGlow,
                                     fontWeight = FontWeight.Bold,
@@ -2480,7 +2504,7 @@ private fun HourlyPillItem(
     }
     val rainPercent = if (item.weatherCode >= 51 && item.precipProbability == 0) 60 else item.precipProbability
     val showRainPercent = rainPercent > 0 || item.weatherCode >= 51
-    val hourText = if (item.displayHour == "Now" && isGreek) "Τώρα" else item.displayHour
+    val hourText = units.formatHourlyLabel(item.displayHour, isGreek = isGreek, compact12h = true)
 
     val pillFillColor = if (isSelected) CyanZephyr.copy(alpha = 0.26f) else GlassInnerDeep.copy(alpha = 0.48f)
     val pillBorderColor = if (isSelected) CyanZephyr.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f)
@@ -2552,7 +2576,6 @@ private fun DailyRangeRow(
     language: AppLanguage,
     onToggleExpand: () -> Unit
 ) {
-    val spec = remember(day.weatherCode) { WmoWeatherMapper.resolve(day.weatherCode, isDay = true) }
     val rainPercent = if (day.maxPrecipProb > 0) {
         day.maxPrecipProb
     } else if (day.precipSumMm >= 0.3) {
@@ -2560,7 +2583,15 @@ private fun DailyRangeRow(
     } else {
         0
     }
-    val showRainPercent = rainPercent >= 10 || day.weatherCode >= 51
+    val displayWeatherCode = remember(day.weatherCode, rainPercent, day.precipSumMm) {
+        WmoWeatherMapper.resolveDisplayDailyWeatherCode(
+            weatherCode = day.weatherCode,
+            maxPrecipProb = rainPercent,
+            precipSumMm = day.precipSumMm
+        )
+    }
+    val spec = remember(displayWeatherCode) { WmoWeatherMapper.resolve(displayWeatherCode, isDay = true) }
+    val showRainPercent = rainPercent >= 10 || displayWeatherCode >= 51
     val localizedDay = localizeDayLabel(day.dayLabel, language)
 
     val sharedPhase = if (isToday) com.example.ui.components.LocalSharedWeatherIconPhase.current else null
@@ -2859,7 +2890,7 @@ private fun DailyRangeRow(
                         ) {
                             DayDetailMiniStat(
                                 label = if (language == AppLanguage.GREEK) "Ανατολή/Δύση" else "Sunrise / Set",
-                                value = "${day.sunriseTime} • ${day.sunsetTime}",
+                                value = "${units.formatClock(day.sunriseTime)} • ${units.formatClock(day.sunsetTime)}",
                                 modifier = Modifier.weight(1f)
                             )
                             DayDetailMiniStat(
@@ -2913,7 +2944,11 @@ private fun DailyCompactHourChip(
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
-                text = if (item.displayHour == "Now" && language == AppLanguage.GREEK) "Τώρα" else item.displayHour,
+                text = units.formatHourlyLabel(
+                    item.displayHour,
+                    isGreek = language == AppLanguage.GREEK,
+                    compact12h = true
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = 0.78f),
                 maxLines = 1,
@@ -3239,7 +3274,8 @@ internal fun computeNextSolarCountdown(
     sunriseClock: String,
     sunsetClock: String,
     nextSunriseClock: String = sunriseClock,
-    isGreek: Boolean = false
+    isGreek: Boolean = false,
+    use24HourClock: Boolean = true
 ): SolarCountdownInfo {
     val nowMin = parseHourMinuteToMinutes(nowClockLabel) ?: 720
     val riseMin = parseHourMinuteToMinutes(sunriseClock) ?: 402
@@ -3252,11 +3288,12 @@ internal fun computeNextSolarCountdown(
         nowMin < riseMin -> (riseMin - nowMin).coerceAtLeast(0)
         else -> ((1440 - nowMin) + nextRiseMin).coerceAtLeast(0)
     }
-    val targetClock = when {
+    val rawTargetClock = when {
         isDaytime -> sunsetClock
         nowMin < riseMin -> sunriseClock
         else -> nextSunriseClock
     }
+    val targetClock = WeatherUnits(use24HourClock = use24HourClock).formatClock(rawTargetClock)
     val hours = remainingMinutes / 60
     val mins = remainingMinutes % 60
     val durationText = when {

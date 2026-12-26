@@ -397,8 +397,12 @@ class ExampleRobolectricTest {
         assertEquals("America/New_York", WeatherRepository.resolveEffectiveTimezoneId("America/New_York"))
         assertEquals("Asia/Tokyo", WeatherRepository.resolveEffectiveTimezoneId("Asia/Tokyo"))
         assertEquals("Europe/London", WeatherRepository.resolveEffectiveTimezoneId("Europe/London"))
-        assertEquals("Europe/Athens", WeatherRepository.resolveEffectiveTimezoneId("auto"))
-        assertEquals("Europe/Athens", WeatherRepository.resolveEffectiveTimezoneId(""))
+        assertEquals("GMT", WeatherRepository.resolveEffectiveTimezoneId("GMT"))
+        assertEquals("UTC", WeatherRepository.resolveEffectiveTimezoneId("UTC"))
+        val expectedDefaultTz = java.util.TimeZone.getDefault().id.takeIf { it.isNotBlank() } ?: "UTC"
+        assertEquals(expectedDefaultTz, WeatherRepository.resolveEffectiveTimezoneId("auto"))
+        assertEquals(expectedDefaultTz, WeatherRepository.resolveEffectiveTimezoneId(""))
+        assertEquals(expectedDefaultTz, WeatherRepository.resolveEffectiveTimezoneId("Not/A_Real_Zone"))
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         val fakeGeoService = object : com.example.network.GeoLocationLookupService {
@@ -743,37 +747,38 @@ class ExampleRobolectricTest {
     @Test
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
-        assertEquals("1.52", BuildConfig.VERSION_NAME)
-        assertEquals(34, BuildConfig.VERSION_CODE)
-        assertEquals("v1.52", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(34, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.52.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.52", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.52.apk"))
+        assertEquals("1.53", BuildConfig.VERSION_NAME)
+        assertEquals(35, BuildConfig.VERSION_CODE)
+        assertEquals("v1.53", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(35, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.53.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.53", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.53.apk"))
         assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.53", "v1.52"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.53.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.52", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.52.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.11.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.10.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.9.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.8.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.52"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.52"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.54", "v1.53"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.54.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.53", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.53.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.52.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.11.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.10.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.9.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.8.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.53"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.53"))
 
         // Verify drag-to-scrub bottom navigation bar coordinate mapping & clamping
         assertEquals(0, com.example.ui.components.resolveNavTabIndex(-40f, 500f, 5))
@@ -1862,6 +1867,264 @@ class ExampleRobolectricTest {
         val result = repo.fetchNearbyWebcams("Athens", 37.98, 23.72, forceRefresh = true)
         assertTrue(result is com.example.data.TownWebcamsUiState.Ready)
         assertEquals(listOf("images,location,player,urls", "images,location,urls", "images,location"), seenIncludes)
+    }
+
+    @Test
+    fun `verify crash recovery store persists reports, tracks loops, clears state, and onboarding icons load`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        com.example.util.CrashRecoveryStore.markHealthyLaunch(context)
+        org.junit.Assert.assertNull(com.example.util.CrashRecoveryStore.getPendingCrashReport(context))
+        assertEquals(0, com.example.util.CrashRecoveryStore.getConsecutiveCrashCount(context))
+
+        val err = IllegalStateException("Test region setup crash")
+        com.example.util.CrashRecoveryStore.recordCrash(context, "main", err, nowMs = 1_000_000L)
+        val firstReport = com.example.util.CrashRecoveryStore.getPendingCrashReport(context)
+        org.junit.Assert.assertNotNull(firstReport)
+        assertTrue(firstReport!!.contains("Test region setup crash"))
+        assertTrue(firstReport.contains("v${BuildConfig.VERSION_NAME}"))
+        assertEquals(1, com.example.util.CrashRecoveryStore.getConsecutiveCrashCount(context))
+
+        com.example.util.CrashRecoveryStore.recordCrash(context, "main", err, nowMs = 1_010_000L)
+        assertEquals(2, com.example.util.CrashRecoveryStore.getConsecutiveCrashCount(context))
+
+        val prefs = WeatherPreferences(context)
+        prefs.saveUseFahrenheit(true)
+        com.example.util.CrashRecoveryStore.clearSavedAppState(context)
+        assertFalse(prefs.loadUnits().useFahrenheit)
+        org.junit.Assert.assertNull(com.example.util.CrashRecoveryStore.getPendingCrashReport(context))
+        assertEquals(0, com.example.util.CrashRecoveryStore.getConsecutiveCrashCount(context))
+
+        // Ensure every WeatherIcons vector used in onboarding Step 0 & Step 1 builds cleanly
+        listOf(
+            WeatherIcons.ArrowForward,
+            WeatherIcons.ArrowBack,
+            WeatherIcons.AutoAwesome,
+            WeatherIcons.NavRadarActive,
+            WeatherIcons.NotificationsActive,
+            WeatherIcons.PartlySunny,
+            WeatherIcons.Videocam,
+            WeatherIcons.MyLocation,
+            WeatherIcons.Search,
+            WeatherIcons.Clear,
+            WeatherIcons.Close,
+            WeatherIcons.LocationOn,
+            WeatherIcons.AddCircle
+        ).forEach { icon ->
+            org.junit.Assert.assertNotNull(icon)
+        }
+    }
+
+    @Test
+    fun `verify sky backdrop, cloud cover reconciliation, and daily rain icons never contradict each other`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = WeatherRepository(WeatherDatabase.getInstance(context).cityDao())
+
+        // 1. Sky backdrop must always match the displayed visualSpec instead of swapping Clear Sky to dark overcast clouds
+        val clearDaySpec = com.example.model.WmoWeatherMapper.resolve(code = 0, isDay = true)
+        val clearNightSpec = com.example.model.WmoWeatherMapper.resolve(code = 0, isDay = false)
+        val partlyCloudyDaySpec = com.example.model.WmoWeatherMapper.resolve(code = 2, isDay = true)
+        val overcastDaySpec = com.example.model.WmoWeatherMapper.resolve(code = 3, isDay = true)
+        val cloudyNightSpec = com.example.model.WmoWeatherMapper.resolve(code = 2, isDay = false)
+
+        assertEquals(
+            com.example.R.drawable.img_sky_clear_day,
+            com.example.ui.components.resolveSkyBackdropDrawableRes(clearDaySpec, cloudCoverPercent = 85)
+        )
+        assertEquals(
+            com.example.R.drawable.img_night_moon,
+            com.example.ui.components.resolveSkyBackdropDrawableRes(clearNightSpec, cloudCoverPercent = 70)
+        )
+        assertEquals(
+            com.example.R.drawable.img_sky_cloudy_day,
+            com.example.ui.components.resolveSkyBackdropDrawableRes(partlyCloudyDaySpec, cloudCoverPercent = 55)
+        )
+        assertEquals(
+            com.example.R.drawable.img_sky_overcast_day,
+            com.example.ui.components.resolveSkyBackdropDrawableRes(overcastDaySpec, cloudCoverPercent = 90)
+        )
+        assertEquals(
+            com.example.R.drawable.img_sky_cloudy_night,
+            com.example.ui.components.resolveSkyBackdropDrawableRes(cloudyNightSpec, cloudCoverPercent = 65)
+        )
+
+        // 2. High cloud cover reconciles stale clear-sky codes so hero text/icon/chip/backdrop stay aligned
+        assertEquals(
+            3,
+            repo.resolveBestSnowAndWeatherCode(
+                primaryCode = 0, secondaryCode = null, tempC = 9.0, precipMm = 0.0,
+                snowfallCm = 0.0, precipProb = 1, windSpeedKmh = 10.0,
+                cloudCover = 82, freezingLevelM = 1800.0, elevationM = 40.0
+            )
+        )
+        assertEquals(
+            2,
+            repo.resolveBestSnowAndWeatherCode(
+                primaryCode = 0, secondaryCode = null, tempC = 9.0, precipMm = 0.0,
+                snowfallCm = 0.0, precipProb = 1, windSpeedKmh = 10.0,
+                cloudCover = 60, freezingLevelM = 1800.0, elevationM = 40.0
+            )
+        )
+        assertEquals(
+            0,
+            repo.resolveBestSnowAndWeatherCode(
+                primaryCode = 0, secondaryCode = null, tempC = 9.0, precipMm = 0.0,
+                snowfallCm = 0.0, precipProb = 1, windSpeedKmh = 10.0,
+                cloudCover = 18, freezingLevelM = 1800.0, elevationM = 40.0
+            )
+        )
+
+        // 3. Negligible daily rain odds (e.g. 1% with <0.8 mm) must not render a rain-cloud icon
+        assertEquals(
+            2,
+            com.example.model.WmoWeatherMapper.resolveDisplayDailyWeatherCode(
+                weatherCode = 61, maxPrecipProb = 1, precipSumMm = 0.0
+            )
+        )
+        assertEquals(
+            2,
+            com.example.model.WmoWeatherMapper.resolveDisplayDailyWeatherCode(
+                weatherCode = 51, maxPrecipProb = 10, precipSumMm = 0.5
+            )
+        )
+        assertEquals(
+            61,
+            com.example.model.WmoWeatherMapper.resolveDisplayDailyWeatherCode(
+                weatherCode = 61, maxPrecipProb = 92, precipSumMm = 4.2
+            )
+        )
+        assertEquals(
+            73,
+            com.example.model.WmoWeatherMapper.resolveDisplayDailyWeatherCode(
+                weatherCode = 73, maxPrecipProb = 10, precipSumMm = 0.4
+            )
+        )
+
+        // 4. Background & hero cloud drift speed scales smoothly with live wind speed (km/h)
+        val calmSpeed = com.example.ui.components.resolveCloudDriftSpeedMultiplier(0.0)
+        val breezeSpeed = com.example.ui.components.resolveCloudDriftSpeedMultiplier(15.0)
+        val strongSpeed = com.example.ui.components.resolveCloudDriftSpeedMultiplier(45.0)
+        val galeSpeed = com.example.ui.components.resolveCloudDriftSpeedMultiplier(110.0)
+        val fallbackSpeed = com.example.ui.components.resolveCloudDriftSpeedMultiplier(null)
+        assertTrue("Expected calm ($calmSpeed) < breeze ($breezeSpeed)", calmSpeed < breezeSpeed)
+        assertTrue("Expected breeze ($breezeSpeed) < strong ($strongSpeed)", breezeSpeed < strongSpeed)
+        assertTrue("Expected strong ($strongSpeed) < gale ($galeSpeed)", strongSpeed < galeSpeed)
+        assertEquals(0.45f, calmSpeed, 0.01f)
+        assertEquals(3.60f, galeSpeed, 0.01f)
+        assertTrue("Fallback wind speed must stay finite and positive", fallbackSpeed in 0.45f..3.60f)
+    }
+
+    @Test
+    fun `verify timezone, 12h clock, widget snow icons, startIndex, rain localization, cache key, and version parser fixes`() {
+        // 1. Widget snow vs rain icon mapping
+        listOf(56, 57, 66, 67, 71, 73, 75, 77, 85, 86).forEach { snowCode ->
+            assertEquals(
+                "Snow/freezing code $snowCode must use ic_widget_snow",
+                R.drawable.ic_widget_snow,
+                com.example.widget.ZephyrWidgetManager.iconResForCode(snowCode, isDay = true)
+            )
+            assertEquals(
+                "Night snow/freezing code $snowCode must use ic_widget_snow",
+                R.drawable.ic_widget_snow,
+                com.example.widget.ZephyrWidgetManager.iconResForCode(snowCode, isDay = false)
+            )
+        }
+        listOf(51, 61, 65, 80, 82).forEach { rainCode ->
+            assertEquals(
+                "Liquid rain code $rainCode must use ic_widget_rain",
+                R.drawable.ic_widget_rain,
+                com.example.widget.ZephyrWidgetManager.iconResForCode(rainCode, isDay = true)
+            )
+        }
+
+        // 2. Widget Greek short day names & city date/period resolution
+        assertEquals("Σήμ", com.example.widget.ZephyrWidgetManager.shortDayName("Today", 0, isGreek = true))
+        assertEquals("Δευ", com.example.widget.ZephyrWidgetManager.shortDayName("Mon", 1, isGreek = true))
+        assertEquals("Παρ", com.example.widget.ZephyrWidgetManager.shortDayName("Fri", 5, isGreek = true))
+        assertEquals("Mon", com.example.widget.ZephyrWidgetManager.shortDayName("Mon", 1, isGreek = false))
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = WeatherRepository(WeatherDatabase.getInstance(context).cityDao())
+        val tokyoBundle = repo.buildInstantPreviewBundle(
+            SavedCityEntity(
+                id = 999L,
+                name = "Tokyo",
+                regionName = "Tokyo",
+                countryName = "Japan",
+                latitude = 35.6895,
+                longitude = 139.6917,
+                timezoneId = "Asia/Tokyo"
+            )
+        )
+        // 2026-12-26T05:00:00Z -> 14:00 in Asia/Tokyo (Afternoon), 05:00 in GMT (Night/Morning boundary -> Morning)
+        val utcInstantMs = 1_798_261_200_000L // 2026-12-26T05:00:00Z
+        val tokyoPeriod = com.example.widget.ZephyrWidgetManager.resolveCityDateAndPeriod(tokyoBundle, isGreek = false, nowMillis = utcInstantMs).second
+        val gmtPeriod = com.example.widget.ZephyrWidgetManager.resolveCityDateAndPeriod(tokyoBundle.copy(timezoneId = "GMT"), isGreek = false, nowMillis = utcInstantMs).second
+        assertEquals("Afternoon", tokyoPeriod)
+        assertEquals("Morning", gmtPeriod)
+
+        // 3. 12-hour & 24-hour hourly label formatting and "Now" localization
+        val units12 = WeatherUnits(use24HourClock = false)
+        val units24 = WeatherUnits(use24HourClock = true)
+        assertEquals("Now", units12.formatHourlyLabel("Now", isGreek = false))
+        assertEquals("Τώρα", units12.formatHourlyLabel("Now", isGreek = true))
+        assertEquals("2:00 PM", units12.formatHourlyLabel("14:00", isGreek = false))
+        assertEquals("2 PM", units12.formatHourlyLabel("14:00", isGreek = false, compact12h = true))
+        assertEquals("14:00", units24.formatHourlyLabel("14:00", isGreek = false))
+
+        // 4. Solar countdown respects 12-hour clock mode
+        val solar12 = com.example.ui.screens.computeNextSolarCountdown("15:30", "07:00", "18:00", "07:01", isGreek = false, use24HourClock = false)
+        assertEquals("Sunshine left: 2h 30m • Sunset at 6:00 PM", solar12.detailLabel)
+
+        // 5. RainTimingOutlook localization + 12h clock formatting
+        val rainOutlook = com.example.model.RainTimingOutlook(
+            hasRainInNext48h = true,
+            nextRainOnsetLabel = "Rain expected around 14:00 (80% chance, 12°C, wind 15 km/h)",
+            peakRainWindowLabel = "",
+            totalRainNext7DaysMm = 6.0,
+            peakPrecipProbability = 80,
+            rainRiskLevel = "High Rain Chance",
+            rainAdvice = "",
+            hourlyRainTimeline = listOf(
+                com.example.model.HourlyRainPoint("14:00", 80, 1.4, 12.0, 15.0, isRaining = true)
+            )
+        )
+        assertEquals(
+            "Rain expected around 2:00 PM (80% chance, 12°C, wind 15 km/h)",
+            rainOutlook.localizedOnsetLabel(AppLanguage.ENGLISH, units12)
+        )
+        assertEquals(
+            "Βροχή γύρω στις 2:00 PM (80%, 12°C, άνεμος 15 km/h)",
+            rainOutlook.localizedOnsetLabel(AppLanguage.GREEK, units12)
+        )
+        assertEquals(
+            "Βροχή γύρω στις 14:00 (80%, 12°C, άνεμος 15 km/h)",
+            rainOutlook.localizedOnsetLabel(AppLanguage.GREEK, units24)
+        )
+
+        // 6. startIndex fallback chooses closest past hour on target date instead of jumping blindly to 0
+        val sampleTimes = listOf(
+            "2026-12-25T23:00",
+            "2026-12-26T00:00",
+            "2026-12-26T03:00",
+            "2026-12-26T06:00",
+            "2026-12-26T09:00",
+            "2026-12-26T12:00"
+        )
+        assertEquals(4, WeatherRepository.resolveHourlyStartIndex(sampleTimes, "2026-12-26T09", "2026-12-26T08", "2026-12-26"))
+        assertEquals(3, WeatherRepository.resolveHourlyStartIndex(sampleTimes, "2026-12-26T08", "2026-12-26T08", "2026-12-26"))
+        assertEquals(1, WeatherRepository.resolveHourlyStartIndex(sampleTimes, null, "2026-12-26T01", "2026-12-26"))
+
+        // 7. Cache key helper produces identical keys for startup & fetch
+        val keyA = WeatherRepository.buildBundleCacheKey(10L, com.example.model.WeatherProvider.BEST_MATCH, "2026-12-26", 37.9838, 23.7271)
+        val keyB = WeatherRepository.buildBundleCacheKey(10L, com.example.model.WeatherProvider.BEST_MATCH, "2026-12-26", 37.9839, 23.7274)
+        assertEquals(keyA, keyB)
+
+        // 8. Version parser ignores file sizes and handles 4-part / prerelease tokens cleanly
+        assertEquals("v1.53", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Download 2.4 MB — ZephyrWeather.1.53.apk"))
+        assertEquals(null, com.example.ui.WeatherViewModel.extractSemanticVersionToken("APK size 14.2 MB"))
+        assertEquals("v1.52.0.1", com.example.ui.WeatherViewModel.extractSemanticVersionToken("v1.52.0.1"))
+        assertTrue(com.example.ui.WeatherViewModel.compareSemanticVersions("v1.52.0.1", "v1.52.0") > 0)
+        assertEquals(0, com.example.ui.WeatherViewModel.compareSemanticVersions("v1.52-beta", "v1.52"))
     }
 
     private fun syncRealAppScreenshots(assetsDir: java.io.File) {

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AppLanguage
 import com.example.model.CityWeatherBundle
+import com.example.model.WeatherUnits
 import com.example.model.WmoWeatherMapper
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.TransformOrigin
@@ -60,7 +61,8 @@ fun RainExpectedCard(
     bundle: CityWeatherBundle,
     language: AppLanguage,
     onNavigateToRadar: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    units: WeatherUnits = WeatherUnits()
 ) {
     val isGreek = language == AppLanguage.GREEK
     val next24Hours = remember(bundle.hourly) { bundle.hourly.take(24) }
@@ -122,7 +124,7 @@ fun RainExpectedCard(
         }
 
         nextPrecipHour != null -> {
-            val timeLabel = nextPrecipHour.displayHour
+            val timeLabel = units.formatHourlyLabel(nextPrecipHour.displayHour, isGreek = isGreek)
             val prob = nextPrecipHour.precipProbability.coerceIn(0, 100)
             if (isGreek) {
                 val noun = if (nextPrecipIsSnow) "χιονόπτωση" else "βροχή"
@@ -322,7 +324,7 @@ fun RainExpectedCard(
                             val slotLabel = if (idx == 0) {
                                 if (isGreek) "Τώρα" else "Now"
                             } else {
-                                hour.displayHour
+                                units.formatHourlyLabel(hour.displayHour, isGreek = isGreek, compact12h = true)
                             }
 
                             Column(

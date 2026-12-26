@@ -108,10 +108,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.52 (Build 34)",
+    appVersionLabel: String = "v1.53 (Build 35)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.52",
+    latestReleaseTag: String = "v1.53",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 0,
@@ -1222,14 +1222,14 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.52 Build 34)
+        // Section 8: GitHub Releases App Updater (v1.53 Build 35)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## Zephyr Weather v1.52 (Build 34)\n• Βελτιωμένη ακρίβεια 4 μοντέλων (ευθυγράμμιση 33 ωριαίων πεδίων, φιλτράρισμα ακραίων τιμών, βαθμονόμηση υψομέτρου METAR & 3ωρη προσαρμογή).\n• Ζωντανή απόκλιση & ποσοστό σύγκλισης μοντέλων.\n• Ανανεωμένο ραντάρ, νέα εικονίδια & φόντο συννεφιάς, ρολόι 12h/24h, widgets & ειδοποιήσεις Android 16–18."
+                    "## Zephyr Weather v1.53 (Build 35)\n• Διορθώσεις ζώνης ώρας (GMT/UTC/auto), ρητή ζώνη στα αιτήματα Open-Meteo & πλήρης μορφοποίηση ρολογιού 12h/24h.\n• Νέο εικονίδιο χιονιού στα widgets, ασφαλείς ανανεώσεις, ελληνικές ημέρες & καθαρισμός GPS.\n• Σταθερότητα Android 17, συνέπεια ουρανού/βροχής, ταχύτητα νεφών βάσει ανέμου, ενοποιημένο cache & αναλυτής εκδόσεων."
                 } else {
-                    "## Zephyr Weather v1.52 (Build 34)\n• Major forecast accuracy upgrade (33 hourly model alignments fixed, metric-aware outlier filtering, METAR lapse-rate calibration & 3h bias decay).\n• Live inter-model spread & Match % confidence.\n• Reworked radar, cloud-only icons & live cloud skies, 12h/24h clock, redesigned widgets & Android 16–18 Live Updates."
+                    "## Zephyr Weather v1.53 (Build 35)\n• Timezone fixes (GMT/UTC/auto), explicit Open-Meteo timezones, and full 12h/24h clock formatting across cards & widgets.\n• Dedicated snow widget icon, race-safe widget refreshes, Greek short day names & cleaner GPS cleanup.\n• Android 17 crash hardening, sky/rain consistency, wind-speed cloud drift, unified cache keys, model offsets & hardened version parser."
                 }
             }
 

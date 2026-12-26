@@ -4,7 +4,31 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.52] — Build 34 (Latest Official Release)
+## [v1.53] — Build 35 (Latest Official Release)
+
+### 🕒 Timezone & 12-Hour Clock Fixes
+- **Accurate Non-Athens Timezones**: Preserved explicit `"GMT"` / `"UTC"` timezone IDs and mapped `"auto"`, blank, or invalid IDs to the device timezone instead of hardcoded `"Europe/Athens"`.
+- **Explicit Forecast Timezones**: Sent explicit city timezones (or `"auto"`) on all Open-Meteo forecast requests and fixed widget/lunar/UI timezone resolution.
+- **Consistent 12h / 24h Formatting**: Switched widget `TextClock` `format12Hour` from `"HH:mm"` to `"h:mm a"` and applied 12h/24h formatting across hourly pills, rain outlook cards, dashboard strips, and solar/lunar times.
+
+### 🧩 Widgets & Lifecycle
+- **Dedicated Snow Widget Icon**: Added `ic_widget_snow` and mapped snow and freezing-precipitation WMO codes to it instead of rain icons.
+- **Race-Safe Widget Refreshes**: Coalesced overlapping widget updates with a mutex, added single-finish `goAsync()` guards and receiver timeouts, enforced same-day rollover checks on cached widget bundles, and added Greek short day names in the Command widget.
+- **GPS Location Cleanup**: Hardened `LocationManager` cancellation and empty-provider completion so timed-out or null fixes exit promptly without leaking callbacks.
+
+### 🛡️ Stability & Sky Visuals
+- **Honor 200 / Android 17 Region Selection Crash Fix**: Hardened setup/region selection startup with `CrashRecoveryStore` protection.
+- **Sky & Icon Consistency**: Fixed clear-sky sun visuals conflicting with rainy daily/cloud-layer icons.
+- **Dynamic Wind-Speed Cloud Drift**: Scaled background cloud animation drift speed directly from live wind speed.
+
+### ⚡ Caching, Multi-Model Alignment & Localization
+- **Unified Cache Keys & Rollover Alignment**: Aligned RAM and disk cache coordinate rounding (`%.3f_%.3f`) and refreshed cached bundles across hour/day rollovers.
+- **Hourly Start Index & Model Time Offsets**: Added safe fallback ordering for hourly start index selection and applied missing secondary/tertiary/quaternary time offsets to UV, precip probability, freezing level, and daily hourly lookups.
+- **Rain Localization & Update Parser**: Localized rain onset labels for Greek and 12h clocks, and hardened the GitHub version parser to ignore file-size units (`MB`/`KB`/`GB`) and support 4-part versions.
+
+---
+
+## [v1.52] — Build 34
 
 ### 🎯 Forecast Accuracy Upgrades
 - **Time-Aligned 4-Model Hourly Fusion**: Fixed 33 hour-offset misalignments across ECMWF, ICON, and GFS for precipitation, probability, snow, wind speed/gusts/direction, clouds, freezing level, weather code, UV, and humidity.

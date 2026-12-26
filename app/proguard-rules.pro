@@ -3,7 +3,9 @@
 -keep class com.example.MainActivity { *; }
 -keep class com.example.network.** { *; }
 -keep class com.example.data.** { *; }
+-keep class com.example.model.** { *; }
 -keep class com.example.widget.** { *; }
+-keep class androidx.activity.OnBackPressedCallback { *; }
 -keep class com.example.util.WeatherBackgroundJobService { *; }
 -keep class com.example.util.AppUpdateBackgroundJobService { *; }
 -keep class com.example.util.WeatherAlarmReceiver { *; }

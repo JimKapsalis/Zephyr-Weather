@@ -1494,7 +1494,9 @@ class WeatherViewModel(
         searchJob = viewModelScope.launch {
             _uiState.update { it.copy(isSearching = true) }
             delay(280)
-            val results = repository.searchGlobalCities(query)
+            val results = runCatching {
+                repository.searchGlobalCities(query)
+            }.getOrDefault(emptyList())
             _uiState.update { it.copy(searchResults = results, isSearching = false) }
         }
     }
@@ -2630,7 +2632,7 @@ class WeatherViewModel(
                 }
 
                 val managerLiveJob = launch {
-                    val loc = requestFreshFixFromLocationManager(locManager, hasFine, timeoutMs - 50L)
+                    val loc = requestFreshFixFromLocationManager(context, locManager, hasFine, timeoutMs - 50L)
                     onCandidateLocation(loc)
                 }
 
@@ -2646,13 +2648,15 @@ class WeatherViewModel(
 
     @SuppressLint("MissingPermission")
     private suspend fun requestFreshFixFromLocationManager(
+        context: Context,
         locManager: LocationManager?,
         hasFinePermission: Boolean,
         timeoutMs: Long = 1350L
     ): Location? {
         if (locManager == null) return null
-        val cancellationSignals = mutableListOf<android.os.CancellationSignal>()
+        val cancellationSignals = java.util.concurrent.CopyOnWriteArrayList<android.os.CancellationSignal>()
         var activeListener: LocationListener? = null
+        val executorContext = appContext ?: context.applicationContext ?: context
         return try {
             withTimeoutOrNull(timeoutMs.coerceAtLeast(400L)) {
                 suspendCancellableCoroutine { cont ->
@@ -2699,6 +2703,7 @@ class WeatherViewModel(
                         cancellationSignals.forEach { sig -> runCatching { sig.cancel() } }
                     }
 
+                    val pendingCallbacks = java.util.concurrent.atomic.AtomicInteger(0)
                     var registeredAny = false
                     for (provider in candidateProviders) {
                         if (resumed.get()) break
@@ -2706,19 +2711,24 @@ class WeatherViewModel(
                             runCatching {
                                 val signal = android.os.CancellationSignal()
                                 cancellationSignals.add(signal)
+                                pendingCallbacks.incrementAndGet()
                                 locManager.getCurrentLocation(
                                     provider,
                                     signal,
-                                    ContextCompat.getMainExecutor(appContext ?: return@runCatching),
+                                    ContextCompat.getMainExecutor(executorContext),
                                     { loc ->
                                         if (loc != null && !isDefaultEmulatorMockCoords(loc.latitude, loc.longitude)) {
                                             runCatching { locManager.removeUpdates(listener) }
                                             cancellationSignals.forEach { sig -> runCatching { sig.cancel() } }
                                             safeResume(loc)
+                                        } else if (pendingCallbacks.decrementAndGet() <= 0) {
+                                            safeResume(null)
                                         }
                                     }
                                 )
                                 registeredAny = true
+                            }.onFailure {
+                                pendingCallbacks.decrementAndGet()
                             }
                         } else {
                             runCatching {
@@ -3245,11 +3255,16 @@ class WeatherViewModel(
         }
 
         fun extractSemanticVersionToken(raw: String): String? {
-            // Matches version numbers like "v1.2", "1.2", "1.5.0", or "ZephyrWeather.1.5.0.apk"
-            val regex = Regex("""(?:v|V|ZephyrWeather[._-]?)?(\d+\.\d+(?:\.\d+)?)(?:\.apk|\b)""")
-            val match = regex.find(raw) ?: return null
-            val digits = match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
-            return "v$digits"
+            // Prefer explicit APK or "v"-prefixed version tokens so file sizes like "2.4 MB" never masquerade as versions.
+            val apkRegex = Regex("""ZephyrWeather[._-](\d+\.\d+(?:\.\d+)*)(?=\.apk|\b)""", RegexOption.IGNORE_CASE)
+            apkRegex.find(raw)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { return "v$it" }
+
+            val vPrefixedRegex = Regex("""(?:^|[^A-Za-z0-9])[vV](\d+\.\d+(?:\.\d+)*)(?![.\d])""")
+            vPrefixedRegex.find(raw)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { return "v$it" }
+
+            val bareRegex = Regex("""(?<![.\d])(\d+\.\d+(?:\.\d+)*)(?![.\d])(?!\s*(?:KB|MB|GB|TB|ms|px|dp)\b)""", RegexOption.IGNORE_CASE)
+            val bareMatch = bareRegex.find(raw)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
+            return "v$bareMatch"
         }
 
         fun compareSemanticVersions(tagA: String, tagB: String): Int {

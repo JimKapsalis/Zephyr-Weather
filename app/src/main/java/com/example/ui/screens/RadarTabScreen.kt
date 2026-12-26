@@ -273,7 +273,7 @@ fun RadarTabScreen(
     val formattedActiveHourLabel = remember(activeHour, safeTimelineIdx, isGreek, units.use24HourClock) {
         when {
             safeTimelineIdx == 0 && isGreek -> "Τώρα"
-            safeTimelineIdx == 0 -> "Now"
+            safeTimelineIdx == 0 -> if (isGreek) "Τώρα" else "Now"
             activeHour == null -> "LIVE"
             else -> formatRadarHourLabel(activeHour.displayHour, units.use24HourClock)
         }
@@ -873,7 +873,7 @@ fun RadarTabScreen(
                                         val isSelected = idx == safeTimelineIdx
                                         val chipLabel = when {
                                             idx == 0 && isGreek -> "Τώρα"
-                                            idx == 0 -> "Now"
+                                            idx == 0 -> if (isGreek) "Τώρα" else "Now"
                                             else -> formatRadarHourLabel(h.displayHour, units.use24HourClock)
                                         }
                                         Surface(
@@ -1126,7 +1126,7 @@ fun RadarTabScreen(
                                     color = Color.White
                                 )
                                 Text(
-                                    text = bundle.rainOutlook.nextRainOnsetLabel,
+                                    text = bundle.rainOutlook.localizedOnsetLabel(language, units),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = CyanGlow

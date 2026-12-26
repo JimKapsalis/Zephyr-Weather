@@ -60,6 +60,7 @@ import com.example.data.SavedCityEntity
 import com.example.model.AppLanguage
 import com.example.model.CityWeatherBundle
 import com.example.model.WeatherUnits
+import com.example.model.WeatherVisualSpec
 import com.example.model.WmoWeatherMapper
 import com.example.ui.theme.AmberSol
 import com.example.ui.theme.CoralWarmth
@@ -98,6 +99,8 @@ fun HomeCitySearchAndQuickSwitchCard(
     onSelectCity: (SavedCityEntity) -> Unit,
     onAddAndSelectCity: (SavedCityEntity) -> Unit,
     onRequestGpsLocation: () -> Unit,
+    activeBundle: CityWeatherBundle? = null,
+    activeHeroSpec: WeatherVisualSpec? = null,
     modifier: Modifier = Modifier
 ) {
     val isGreek = language == AppLanguage.GREEK
@@ -295,9 +298,14 @@ fun HomeCitySearchAndQuickSwitchCard(
             ) {
                 items(savedCities, key = { it.id }) { city ->
                     val isSelected = city.id == selectedCityId
-                    val spec = remember(city.cachedWeatherCode, city.cachedIsDay) {
-                        WmoWeatherMapper.resolve(city.cachedWeatherCode, city.cachedIsDay)
+                    val isLiveMatch = activeBundle != null && city.id == activeBundle.cityId
+                    val chipWeatherCode = if (isLiveMatch) activeBundle!!.current.weatherCode else city.cachedWeatherCode
+                    val chipIsDay = if (isLiveMatch) activeBundle!!.current.isDay else city.cachedIsDay
+                    val chipTempC = if (isLiveMatch) activeBundle!!.current.tempC else city.cachedTempC
+                    val fallbackSpec = remember(chipWeatherCode, chipIsDay) {
+                        WmoWeatherMapper.resolve(chipWeatherCode, chipIsDay)
                     }
+                    val spec = if (isLiveMatch && activeHeroSpec != null) activeHeroSpec else fallbackSpec
                     val chipContainerColor = if (isSelected) {
                         CyanZephyr.copy(alpha = 0.26f)
                     } else {
@@ -348,7 +356,7 @@ fun HomeCitySearchAndQuickSwitchCard(
                                 softWrap = false
                             )
                             Text(
-                                text = units.formatTemp(city.cachedTempC, includeUnit = false),
+                                text = units.formatTemp(chipTempC, includeUnit = false),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (isSelected) CyanGlow else Color.White,
@@ -618,7 +626,7 @@ fun Helios24hChronoDialWidget(
                         val hourTitle = if (idx == 0) {
                             if (isGreek) "Τώρα" else "Now"
                         } else {
-                            hItem.displayHour
+                            units.formatHourlyLabel(hItem.displayHour, isGreek = isGreek, compact12h = true)
                         }
                         Surface(
                             shape = RoundedCornerShape(18.dp),
@@ -1119,7 +1127,11 @@ fun AnalogBarometerAndRainPulseWidget(
                                 text = if (idx == 0) {
                                     if (isGreek) "Τώρα" else "Now"
                                 } else {
-                                    hItem.displayHour.take(2)
+                                    if (units.use24HourClock) {
+                                        hItem.displayHour.take(2)
+                                    } else {
+                                        units.formatHourlyLabel(hItem.displayHour, isGreek = isGreek, compact12h = true)
+                                    }
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White.copy(alpha = 0.72f),

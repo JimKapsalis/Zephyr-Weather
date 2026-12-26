@@ -277,7 +277,7 @@ interface GeoLocationLookupService {
         @retrofit2.http.Path("owner") owner: String,
         @retrofit2.http.Path("repo") repo: String,
         @retrofit2.http.Header("Accept") accept: String = "application/vnd.github+json",
-        @retrofit2.http.Header("User-Agent") userAgent: String = "ZephyrWeatherAndroid/1.52"
+        @retrofit2.http.Header("User-Agent") userAgent: String = "ZephyrWeatherAndroid/1.53"
     ): GitHubReleaseResponse
 
     @GET("https://api.github.com/repos/{owner}/{repo}/releases")
@@ -286,7 +286,7 @@ interface GeoLocationLookupService {
         @retrofit2.http.Path("repo") repo: String,
         @Query("per_page") perPage: Int = 100,
         @retrofit2.http.Header("Accept") accept: String = "application/vnd.github+json",
-        @retrofit2.http.Header("User-Agent") userAgent: String = "ZephyrWeatherAndroid/1.52"
+        @retrofit2.http.Header("User-Agent") userAgent: String = "ZephyrWeatherAndroid/1.53"
     ): List<GitHubReleaseResponse> = listOf(getLatestGitHubRelease(owner, repo, accept, userAgent))
 }
 

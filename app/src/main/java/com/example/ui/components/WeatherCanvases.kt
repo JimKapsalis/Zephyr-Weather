@@ -364,11 +364,21 @@ private const val SCROLL_RESUME_HYSTERESIS_MS = 280L
 private const val BACKGROUND_PARTICLE_FRAME_STEP_NS = 16_000_000L // ~60fps silky-smooth sky particles
 private const val ICON_ANIMATION_FRAME_STEP_NS = 28_000_000L // ~36fps smooth shared clock (cuts 120Hz GPU/CPU wakeups by ~70%)
 
+/**
+ * Maps live wind speed (km/h) to a smooth cloud-drift speed multiplier so calm air
+ * yields a slow gentle drift while strong breezes and gales visibly sweep clouds faster.
+ */
+internal fun resolveCloudDriftSpeedMultiplier(windSpeedKmh: Double?): Float {
+    val safeWind = (windSpeedKmh ?: 10.0).takeIf { it.isFinite() } ?: 10.0
+    return (0.45 + safeWind.coerceIn(0.0, 80.0) * 0.039375).toFloat().coerceIn(0.45f, 3.60f)
+}
+
 @Composable
 fun WeatherParticleSystem(
     visualSpec: WeatherVisualSpec,
     isCompactOverlay: Boolean = false,
     cloudCoverPercent: Int? = null,
+    windSpeedKmh: Double? = null,
     modifier: Modifier = Modifier
 ) {
     val particles = remember(visualSpec.particleEffect, isCompactOverlay) {
@@ -377,7 +387,9 @@ fun WeatherParticleSystem(
 
     val isResumed = rememberIsAppResumed()
     val pausedState = LocalWeatherAnimationsPaused.current
+    val latestWindSpeedKmh = androidx.compose.runtime.rememberUpdatedState(windSpeedKmh)
     val cyclePhaseState = remember { mutableStateOf(0f) }
+    val cloudPhaseState = remember { mutableStateOf(0f) }
     LaunchedEffect(visualSpec.particleEffect, isCompactOverlay, isResumed, pausedState) {
         if (!isResumed) return@LaunchedEffect
         val cycleDurationMs = when (visualSpec.particleEffect) {
@@ -388,6 +400,7 @@ fun WeatherParticleSystem(
             else -> if (isCompactOverlay) 9500L else 8500L
         }
         val cycleDurationNs = cycleDurationMs * 1_000_000.0
+        val cloudBaseDurationNs = (if (isCompactOverlay) 12000L else 11000L) * 1_000_000.0
         var wasPaused = false
         snapshotFlow { pausedState.value }.collectLatest { isPaused ->
             if (isPaused) {
@@ -401,6 +414,7 @@ fun WeatherParticleSystem(
             }
             var lastTickNs = 0L
             var accumPhase = cyclePhaseState.value.toDouble()
+            var accumCloudPhase = cloudPhaseState.value.toDouble()
             while (currentCoroutineContext().isActive) {
                 androidx.compose.runtime.withFrameNanos { frameNs ->
                     if (lastTickNs == 0L) {
@@ -408,8 +422,11 @@ fun WeatherParticleSystem(
                     } else {
                         val deltaNs = frameNs - lastTickNs
                         if (deltaNs >= BACKGROUND_PARTICLE_FRAME_STEP_NS) {
+                            val windMultiplier = resolveCloudDriftSpeedMultiplier(latestWindSpeedKmh.value)
                             accumPhase = (accumPhase + deltaNs / cycleDurationNs) % 1.0
+                            accumCloudPhase = (accumCloudPhase + (deltaNs / cloudBaseDurationNs) * windMultiplier) % 1.0
                             cyclePhaseState.value = accumPhase.toFloat()
+                            cloudPhaseState.value = accumCloudPhase.toFloat()
                             lastTickNs = frameNs
                         }
                     }
@@ -426,6 +443,7 @@ fun WeatherParticleSystem(
         val w = size.width
         val h = size.height
         val phase = cyclePhaseState.value
+        val cloudPhase = cloudPhaseState.value
         val twoPi = (2.0 * PI).toFloat()
 
         when (visualSpec.particleEffect) {
@@ -444,10 +462,10 @@ fun WeatherParticleSystem(
                     0f
                 }
 
-                // Distant moody storm-cloud banks rolling along top edge
+                // Distant moody storm-cloud banks rolling along top edge at live wind speed
                 val stormCloudColor = if (isNightRain) Color(0xFF0F172A) else Color(0xFF334155)
                 val stormCrest = if (lightningIntensity > 0f) Color(0xFFE0F2FE).copy(alpha = 0.26f) else Color(0xFF94A3B8).copy(alpha = 0.11f)
-                val cDrift = ((phase * w * 0.45f) % (w * 1.4f)) - w * 0.2f
+                val cDrift = ((cloudPhase * w * 1.4f) % (w * 1.4f)) - w * 0.2f
                 drawRealisticVolumetricCloud(
                     centerX = cDrift,
                     centerY = h * 0.05f,
@@ -540,7 +558,7 @@ fun WeatherParticleSystem(
 
             SkyParticleEffect.CLOUDS -> {
                 val isNightClouds = visualSpec.isNight
-                val isOvercast = visualSpec.code == 3 || (cloudCoverPercent ?: 0) >= 80
+                val isOvercast = visualSpec.code == 3 || (visualSpec.code == 2 && (cloudCoverPercent ?: 0) >= 80)
                 val shimmerPulse = 0.86f + 0.14f * sin(phase * twoPi)
                 if (!isOvercast) {
                     if (isNightClouds) {
@@ -633,10 +651,10 @@ fun WeatherParticleSystem(
                 }
                 for (c in 0 until cloudCount) {
                     val layerSpeed = if (c % 2 == 0) 1f else 2f
-                    val progress = ((c * (1f / cloudCount.coerceAtLeast(1))) + phase * layerSpeed) % 1f
+                    val progress = ((c * (1f / cloudCount.coerceAtLeast(1))) + cloudPhase * layerSpeed) % 1f
                     val cx = -w * 0.30f + progress * (w * 1.60f)
                     val cy = h * ((if (isOvercast) 0.06f else 0.09f) + c * spacingY) +
-                        sin(phase * twoPi + c * 1.4f) * (h * 0.012f)
+                        sin(cloudPhase * twoPi + c * 1.4f) * (h * 0.012f)
                     val rScale = when {
                         isOvercast && c % 2 == 0 -> 0.18f
                         isOvercast -> 0.135f
@@ -666,8 +684,8 @@ fun WeatherParticleSystem(
                 val mistLayers = if (isCompactOverlay) 3 else 5
                 for (m in 0 until mistLayers) {
                     val dir = if (m % 2 == 0) 1f else -1f
-                    val swayX = dir * sin(phase * twoPi + m * 1.15f) * (w * 0.16f)
-                    val breatheY = cos(phase * twoPi + m * 0.85f) * (h * 0.018f)
+                    val swayX = dir * sin(cloudPhase * twoPi + m * 1.15f) * (w * 0.16f)
+                    val breatheY = cos(cloudPhase * twoPi + m * 0.85f) * (h * 0.018f)
                     val cx = w * (0.18f + (m * 0.19f) % 0.72f) + swayX
                     val cy = h * (0.16f + m * (if (isCompactOverlay) 0.24f else 0.14f)) + breatheY
                     val mistAlpha = if (m % 2 == 0) 0.125f else 0.095f
@@ -883,8 +901,8 @@ fun WeatherParticleSystem(
                         color = Color(0xFFFEF3C7).copy(alpha = rAlpha)
                     )
                 }
-                // Drifting backlit morning coral cloud wisp
-                val wDrift = -w * 0.18f + phase * (w * 1.36f)
+                // Drifting backlit morning coral cloud wisp moving at live wind speed
+                val wDrift = -w * 0.18f + cloudPhase * (w * 1.36f)
                 drawRealisticVolumetricCloud(
                     centerX = wDrift,
                     centerY = h * 0.28f,
@@ -934,8 +952,8 @@ fun WeatherParticleSystem(
                         color = Color(0xFFFDE68A).copy(alpha = rAlpha)
                     )
                 }
-                // Drifting backlit rose-gold dusk cloud bank
-                val dDrift = w * 1.18f - phase * (w * 1.36f)
+                // Drifting backlit rose-gold dusk cloud bank moving at live wind speed
+                val dDrift = w * 1.18f - cloudPhase * (w * 1.36f)
                 drawRealisticVolumetricCloud(
                     centerX = dDrift,
                     centerY = h * 0.30f,
@@ -1045,12 +1063,11 @@ fun WeatherParticleSystem(
             }
         }
 
-        // Layer ambient drifting background clouds on clear/sun/moon/dawn/dusk skies when the location actually has clouds
+        // Only layer subtle ambient clouds during transitional dawn/dusk when clouds are genuinely present;
+        // never overlay drifting cloud puffs on Clear Sky / Clear Night (codes 0-1) so sky visuals always match the hero icon & label.
         val ambientCover = cloudCoverPercent ?: 0
-        val needsAmbientClouds = ambientCover >= 25 && (
-            visualSpec.particleEffect == SkyParticleEffect.SUN_RAYS ||
-                visualSpec.particleEffect == SkyParticleEffect.STARFIELD ||
-                visualSpec.particleEffect == SkyParticleEffect.SUNRISE_DAWN ||
+        val needsAmbientClouds = ambientCover >= 45 && visualSpec.code >= 2 && (
+            visualSpec.particleEffect == SkyParticleEffect.SUNRISE_DAWN ||
                 visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK
             )
         if (needsAmbientClouds) {
@@ -1075,10 +1092,10 @@ fun WeatherParticleSystem(
             }
             val shadow = if (isNightAmbient) Color(0xFF020617) else Color(0xFF94A3B8)
             for (c in 0 until ambientCount) {
-                val p = ((c * 0.37f) + phase * (if (c % 2 == 0) 1f else 0.7f)) % 1f
+                val p = ((c * 0.37f) + cloudPhase * (if (c % 2 == 0) 1f else 0.7f)) % 1f
                 val cx = -w * 0.25f + p * (w * 1.50f)
                 val cy = h * (0.12f + c * (if (isCompactOverlay) 0.16f else 0.11f)) +
-                    sin(phase * twoPi + c * 1.3f) * (h * 0.01f)
+                    sin(cloudPhase * twoPi + c * 1.3f) * (h * 0.01f)
                 val baseAlpha = (if (isNightAmbient) (0.09f + 0.09f * coverStrength) else (0.10f + 0.13f * coverStrength)) *
                     (if (c % 2 == 0) 1f else 0.78f)
                 drawRealisticVolumetricCloud(
@@ -1278,12 +1295,46 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRealisticVolume
     }
 }
 
+internal fun resolveSkyBackdropDrawableRes(
+    visualSpec: WeatherVisualSpec,
+    cloudCoverPercent: Int? = null
+): Int {
+    val isNightScene = visualSpec.isNight || visualSpec.particleEffect == SkyParticleEffect.STARFIELD
+    val isSunriseScene = visualSpec.particleEffect == SkyParticleEffect.SUNRISE_DAWN
+    val isSunsetScene = visualSpec.particleEffect == SkyParticleEffect.SUNSET_DUSK
+    val isStormyScene = visualSpec.particleEffect == SkyParticleEffect.RAIN ||
+        visualSpec.particleEffect == SkyParticleEffect.THUNDER
+    val isSnowScene = visualSpec.particleEffect == SkyParticleEffect.SNOW ||
+        visualSpec.particleEffect == SkyParticleEffect.SNOW_STORM
+    val coverPct = cloudCoverPercent ?: 0
+    val isCloudySpec = visualSpec.code in 2..3 ||
+        visualSpec.particleEffect == SkyParticleEffect.CLOUDS ||
+        visualSpec.particleEffect == SkyParticleEffect.FOG
+    val isOvercastDay = !isNightScene && !isStormyScene && !isSnowScene && !isSunriseScene && !isSunsetScene &&
+        (visualSpec.code == 3 || (visualSpec.code == 2 && coverPct >= 80))
+    val isCloudyNight = isNightScene && !isStormyScene && !isSnowScene && isCloudySpec
+    val isPartlyCloudyDay = !isNightScene && !isStormyScene && !isSnowScene && !isSunriseScene && !isSunsetScene &&
+        isCloudySpec && !isOvercastDay
+    return when {
+        isSunriseScene -> R.drawable.img_sky_sunrise_dawn
+        isSunsetScene -> R.drawable.img_sunset_dusk
+        isCloudyNight -> R.drawable.img_sky_cloudy_night
+        isNightScene -> R.drawable.img_night_moon
+        isSnowScene -> R.drawable.img_sky_snow_winter
+        isStormyScene -> R.drawable.img_sky_rain_storm
+        isOvercastDay -> R.drawable.img_sky_overcast_day
+        isPartlyCloudyDay -> R.drawable.img_sky_cloudy_day
+        else -> R.drawable.img_sky_clear_day
+    }
+}
+
 @Composable
 fun WeatherSkyBackdrop(
     visualSpec: WeatherVisualSpec,
     solarTransitionProgress: Float = 0.5f,
     showLiveParticles: Boolean = true,
     cloudCoverPercent: Int? = null,
+    windSpeedKmh: Double? = null,
     modifier: Modifier = Modifier
 ) {
     val topColor by animateColorAsState(
@@ -1310,28 +1361,19 @@ fun WeatherSkyBackdrop(
     val isSnowScene = visualSpec.particleEffect == SkyParticleEffect.SNOW ||
         visualSpec.particleEffect == SkyParticleEffect.SNOW_STORM
     val coverPct = cloudCoverPercent ?: 0
+    val isCloudySpec = visualSpec.code in 2..3 ||
+        visualSpec.particleEffect == SkyParticleEffect.CLOUDS ||
+        visualSpec.particleEffect == SkyParticleEffect.FOG
     val isOvercastDay = !isNightScene && !isStormyScene && !isSnowScene && !isSunriseScene && !isSunsetScene &&
-        (visualSpec.code == 3 || coverPct >= 80)
-    val isCloudyNight = isNightScene && !isStormyScene && !isSnowScene &&
-        (visualSpec.code in 2..3 || visualSpec.particleEffect == SkyParticleEffect.CLOUDS || coverPct >= 40)
+        (visualSpec.code == 3 || (visualSpec.code == 2 && coverPct >= 80))
+    val isCloudyNight = isNightScene && !isStormyScene && !isSnowScene && isCloudySpec
     val isPartlyCloudyDay = !isNightScene && !isStormyScene && !isSnowScene && !isSunriseScene && !isSunsetScene &&
-        (visualSpec.code == 2 || visualSpec.particleEffect == SkyParticleEffect.CLOUDS ||
-            visualSpec.particleEffect == SkyParticleEffect.FOG || coverPct >= 40)
+        isCloudySpec && !isOvercastDay
     val clampedProgress = solarTransitionProgress.coerceIn(0f, 1f)
 
-    val textureRes = when {
-        isSunriseScene -> R.drawable.img_sky_sunrise_dawn
-        isSunsetScene -> R.drawable.img_sunset_dusk
-        isCloudyNight -> R.drawable.img_sky_cloudy_night
-        isNightScene -> R.drawable.img_night_moon
-        isSnowScene -> R.drawable.img_sky_snow_winter
-        isStormyScene -> R.drawable.img_sky_rain_storm
-        isOvercastDay -> R.drawable.img_sky_overcast_day
-        isPartlyCloudyDay -> R.drawable.img_sky_cloudy_day
-        else -> R.drawable.img_sky_clear_day
-    }
+    val textureRes = resolveSkyBackdropDrawableRes(visualSpec, cloudCoverPercent)
 
-    val isOvercastNight = isCloudyNight && (visualSpec.code == 3 || coverPct >= 80)
+    val isOvercastNight = isCloudyNight && (visualSpec.code == 3 || (visualSpec.code == 2 && coverPct >= 80))
 
     // Photorealistic exposure + live dawn/dusk depth grading so white frosted glass stays crisp
     val topScrimAlpha = when {
@@ -1474,6 +1516,7 @@ fun WeatherSkyBackdrop(
                 visualSpec = visualSpec,
                 isCompactOverlay = false,
                 cloudCoverPercent = cloudCoverPercent,
+                windSpeedKmh = windSpeedKmh,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -1488,10 +1531,41 @@ fun WeatherSkyBackdrop(
 fun HeroWeatherSceneOverlay(
     visualSpec: WeatherVisualSpec,
     cloudCoverPercent: Int? = null,
+    windSpeedKmh: Double? = null,
     modifier: Modifier = Modifier
 ) {
     val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 10f)) }
     val sharedPhase = LocalSharedWeatherIconPhase.current
+    val isCloudyHeroEffect = visualSpec.particleEffect == SkyParticleEffect.CLOUDS ||
+        visualSpec.particleEffect == SkyParticleEffect.FOG
+    val isResumed = rememberIsAppResumed()
+    val pausedState = LocalWeatherAnimationsPaused.current
+    val latestWindSpeedKmh = androidx.compose.runtime.rememberUpdatedState(windSpeedKmh)
+    val heroCloudPhaseState = remember { mutableStateOf(0.25f) }
+    LaunchedEffect(isCloudyHeroEffect, isResumed, pausedState) {
+        if (!isCloudyHeroEffect || !isResumed) return@LaunchedEffect
+        val baseDurationNs = 12_000_000_000.0
+        snapshotFlow { pausedState.value }.collectLatest { isPaused ->
+            if (isPaused) return@collectLatest
+            var lastTickNs = 0L
+            var accumPhase = heroCloudPhaseState.value.toDouble()
+            while (currentCoroutineContext().isActive) {
+                androidx.compose.runtime.withFrameNanos { frameNs ->
+                    if (lastTickNs == 0L) {
+                        lastTickNs = frameNs
+                    } else {
+                        val deltaNs = frameNs - lastTickNs
+                        if (deltaNs >= BACKGROUND_PARTICLE_FRAME_STEP_NS) {
+                            val mult = resolveCloudDriftSpeedMultiplier(latestWindSpeedKmh.value)
+                            accumPhase = (accumPhase + (deltaNs / baseDurationNs) * mult) % 1.0
+                            heroCloudPhaseState.value = accumPhase.toFloat()
+                            lastTickNs = frameNs
+                        }
+                    }
+                }
+            }
+        }
+    }
     val twoPi = (2.0 * PI).toFloat()
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -1516,7 +1590,8 @@ fun HeroWeatherSceneOverlay(
             }
 
             val isNightHero = visualSpec.isNight || visualSpec.particleEffect == SkyParticleEffect.STARFIELD
-            val isOvercastNightHero = isNightHero && (visualSpec.code == 3 || (cloudCoverPercent ?: 0) >= 80)
+            val isOvercastNightHero = isNightHero &&
+                (visualSpec.code == 3 || (visualSpec.code == 2 && (cloudCoverPercent ?: 0) >= 80))
             if (isNightHero) {
                 val pulse = 0.88f + 0.12f * breathe
                 if (isOvercastNightHero) {
@@ -1682,8 +1757,9 @@ fun HeroWeatherSceneOverlay(
                 }
 
                 SkyParticleEffect.CLOUDS, SkyParticleEffect.FOG -> {
-                    val isOvercastHero = visualSpec.code == 3 || (cloudCoverPercent ?: 0) >= 80
-                    val drift = sin(phase * twoPi) * (w * 0.08f)
+                    val isOvercastHero = visualSpec.code == 3 ||
+                        (visualSpec.code == 2 && (cloudCoverPercent ?: 0) >= 80)
+                    val drift = sin(heroCloudPhaseState.value * twoPi) * (w * 0.08f)
                     val heroCrest = if (isNightHero) Color(0xFF475569) else Color(0xFFE2E8F0)
                     val heroBody = if (isNightHero) Color(0xFF1E293B) else Color(0xFF94A3B8)
                     val heroShadow = if (isNightHero) Color(0xFF020617) else Color(0xFF475569)
@@ -1711,23 +1787,8 @@ fun HeroWeatherSceneOverlay(
                 }
 
                 else -> {
-                    val ambientHeroClouds = cloudCoverPercent ?: 0
-                    if (ambientHeroClouds >= 30) {
-                        val drift = sin(phase * twoPi) * (w * 0.06f)
-                        val strength = ((ambientHeroClouds - 25f) / 75f).coerceIn(0.3f, 1f)
-                        val ambCrest = if (isNightHero) Color(0xFF475569) else Color.White
-                        val ambBody = if (isNightHero) Color(0xFF1E293B) else Color(0xFFE2E8F0)
-                        val ambShadow = if (isNightHero) Color(0xFF020617) else Color(0xFF94A3B8)
-                        drawRealisticVolumetricCloud(
-                            centerX = focal.x - w * 0.04f + drift,
-                            centerY = focal.y + h * 0.14f,
-                            baseRadius = w * (0.085f + 0.025f * strength),
-                            crestColor = ambCrest.copy(alpha = 0.09f + 0.07f * strength),
-                            bodyColor = ambBody.copy(alpha = 0.08f + 0.06f * strength),
-                            shadowColor = ambShadow.copy(alpha = 0.07f + 0.06f * strength),
-                            rimLightColor = ambCrest.copy(alpha = 0.08f + 0.07f * strength)
-                        )
-                    }
+                    // Clear/sunny/starlit hero scenes intentionally stay free of overlapping cloud puffs
+                    // so the hero icon, condition label, and backdrop always match.
                 }
             }
         }

@@ -159,6 +159,7 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.util.CrashRecoveryStore.install(applicationContext)
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -166,8 +167,30 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+        val initialCrashReport = com.example.util.CrashRecoveryStore.getPendingCrashReport(this)
+        val initialCrashCount = com.example.util.CrashRecoveryStore.getConsecutiveCrashCount(this)
         setContent {
-            ZephyrWeatherApp()
+            var pendingCrashReport by remember { mutableStateOf(initialCrashReport) }
+            if (pendingCrashReport != null) {
+                com.example.util.CrashRecoveryScreen(
+                    report = pendingCrashReport.orEmpty(),
+                    consecutiveCrashes = initialCrashCount,
+                    onContinue = {
+                        com.example.util.CrashRecoveryStore.dismissPendingCrash(this@MainActivity)
+                        pendingCrashReport = null
+                    },
+                    onResetAndContinue = {
+                        com.example.util.CrashRecoveryStore.clearSavedAppState(this@MainActivity)
+                        pendingCrashReport = null
+                    }
+                )
+            } else {
+                LaunchedEffect(Unit) {
+                    delay(5_000L)
+                    com.example.util.CrashRecoveryStore.markHealthyLaunch(this@MainActivity)
+                }
+                ZephyrWeatherApp()
+            }
         }
     }
 }
@@ -572,6 +595,7 @@ fun ZephyrWeatherApp(
                 solarTransitionProgress = solarTransitionProgress,
                 showLiveParticles = state.activeTab == WeatherNavTab.FORECAST && !isSetupScreenVisible,
                 cloudCoverPercent = activeBundle?.current?.cloudCoverPercent,
+                windSpeedKmh = activeBundle?.current?.windSpeedKmh,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -1263,21 +1287,22 @@ fun LocationSetupSearchingScreen(
 ) {
     val isGreek = language == AppLanguage.GREEK
     val isResumed = com.example.ui.components.rememberIsAppResumed()
-    val pulseProgress = if (isResumed && isLocatingGps) {
-        val infiniteTransition = rememberInfiniteTransition(label = "locationSetupRadar")
-        val animated by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2200, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "pulseProgress"
-        )
-        animated
-    } else {
-        0.35f
+    val pulseAnim = remember { androidx.compose.animation.core.Animatable(0.35f) }
+    LaunchedEffect(isResumed, isLocatingGps) {
+        if (isResumed && isLocatingGps) {
+            pulseAnim.snapTo(0f)
+            pulseAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 2200, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                )
+            )
+        } else {
+            pulseAnim.snapTo(0.35f)
+        }
     }
+    val pulseProgress = pulseAnim.value
 
     val revealedSetupKeys = remember { HashSet<Any>() }
     var setupStep by remember { mutableIntStateOf(0) }
@@ -1468,24 +1493,15 @@ fun LocationSetupSearchingScreen(
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_sky_clear_day),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.28f,
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clip(RoundedCornerShape(28.dp))
-                )
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.10f),
-                                    com.example.ui.theme.GlassSurfaceTop.copy(alpha = 0.24f),
-                                    com.example.ui.theme.GlassSurfaceBottom.copy(alpha = 0.34f)
+                                    Color(0xFF1A4B7C).copy(alpha = 0.42f),
+                                    com.example.ui.theme.GlassSurfaceTop.copy(alpha = 0.30f),
+                                    com.example.ui.theme.GlassSurfaceBottom.copy(alpha = 0.40f)
                                 )
                             )
                         )

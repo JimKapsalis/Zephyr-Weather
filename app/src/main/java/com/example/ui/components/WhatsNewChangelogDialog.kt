@@ -76,44 +76,36 @@ fun WhatsNewChangelogDialog(
     val defaultHighlights = remember {
         listOf(
             ChangelogHighlight(
-                icon = WeatherIcons.CompassCalibration,
-                accent = EmeraldBreeze,
-                titleEn = "Major Forecast Accuracy Upgrade",
-                titleEl = "Μεγάλη Αναβάθμιση Ακρίβειας Πρόγνωσης",
-                bodyEn = "Fixed 33 hourly time-offset mismatches across ECMWF, ICON, and GFS, tuned metric-specific outlier filtering, restored METAR elevation lapse-rate calibration, and added live 3-hour temp & humidity bias decay.",
-                bodyEl = "Διορθώθηκαν 33 ωριαίες αποκλίσεις συγχρονισμού σε ECMWF, ICON & GFS, προστέθηκε φιλτράρισμα ακραίων τιμών ανά μέγεθος, βαθμονόμηση υψομέτρου METAR και ομαλή 3ωρη προσαρμογή θερμοκρασίας & υγρασίας."
-            ),
-            ChangelogHighlight(
-                icon = WeatherIcons.AutoAwesome,
-                accent = CyanGlow,
-                titleEn = "Live Ensemble Spread & Match %",
-                titleEl = "Ζωντανή Απόκλιση Μοντέλων & Σύγκλιση %",
-                bodyEn = "The 4-Model Super-Ensemble card now calculates real confidence from live temperature spread and active source count (HR-LAM, ECMWF, ICON, GFS & METAR).",
-                bodyEl = "Η κάρτα 4 μοντέλων υπολογίζει πλέον πραγματική σύγκλιση από τη ζωντανή απόκλιση θερμοκρασίας και τις ενεργές πηγές (HR-LAM, ECMWF, ICON, GFS & METAR)."
-            ),
-            ChangelogHighlight(
                 icon = WeatherIcons.WbSunny,
                 accent = AmberSol,
-                titleEn = "Redesigned Widgets & 12h/24h Clock",
-                titleEl = "Νέα Widgets & Ρολόι 12h/24h",
-                bodyEn = "Switch between 24-hour (default) and 12-hour clock formats in Settings, reflected across the forecast header and all 4 upgraded Liquid Glass home screen widgets.",
-                bodyEl = "Εναλλαγή μεταξύ 24ωρης (προεπιλογή) και 12ωρης ώρας στις Ρυθμίσεις, με συγχρονισμό σε όλα τα 4 ανασχεδιασμένα Liquid Glass widgets."
+                titleEn = "Timezone & 12-Hour Clock Fixes",
+                titleEl = "Διορθώσεις Ζώνης Ώρας & Ρολογιού 12h",
+                bodyEn = "Fixed non-Athens timezone handling (preserving GMT/UTC and resolving auto to device timezone), sent explicit timezones on Open-Meteo calls, fixed widget 12h TextClock formats, and synced 12h/24h across hourly, rain, and solar/lunar cards.",
+                bodyEl = "Διορθώθηκε η διαχείριση ζωνών ώρας εκτός Αθήνας (διατήρηση GMT/UTC και αυτόματη επίλυση στη ζώνη της συσκευής), η μορφή 12h στα widgets και ο συγχρονισμός 12h/24h σε ωριαίες κάρτες, βροχή και ήλιο/σελήνη."
             ),
             ChangelogHighlight(
-                icon = WeatherIcons.NavRadarActive,
-                accent = CyanZephyr,
-                titleEn = "Reworked Radar & Android 16–18 Alerts",
-                titleEl = "Νέο Ραντάρ & Ειδοποιήσεις Android 16–18",
-                bodyEn = "Smoother non-flickering radar playback with background frame prefetching, live rotating wind compass, 12h/24h timeline labels, and promoted ongoing alert support on Android 16–18+.",
-                bodyEl = "Ομαλή αναπαραγωγή ραντάρ χωρίς αναβοσβήσιμο, δυναμική πυξίδα ανέμου, ώρα 12h/24h στο χρονολόγιο και υποστήριξη προωθημένων ειδοποιήσεων σε Android 16–18+."
+                icon = WeatherIcons.SnowCloud,
+                accent = CyanGlow,
+                titleEn = "Widget Snow Icons & Safe Refreshes",
+                titleEl = "Εικονίδια Χιονιού & Ασφαλή Widgets",
+                bodyEn = "Added a dedicated snow widget icon for snow and freezing-rain codes, added Greek short day names, serialized overlapping widget refreshes with timeout guards, and cleaned up GPS location callbacks on timeout.",
+                bodyEl = "Προστέθηκε νέο εικονίδιο χιονιού στα widgets, ελληνικά ονόματα ημερών, ασφαλείς συγχρονισμοί χωρίς συγκρούσεις και καθαρότερη απελευθέρωση GPS σε χρονικά όρια."
             ),
             ChangelogHighlight(
                 icon = WeatherIcons.CloudyOvercast,
-                accent = Color(0xFFCBD5E1),
-                titleEn = "Cloud-Only Icons & Live Cloud Skies",
-                titleEl = "Νέα Εικονίδια & Φόντο Συννεφιάς",
-                bodyEn = "Added dedicated overcast day, moon & clouds, and overcast night icons across the app and widgets, plus realistic cloudy day & night sky backgrounds with live drifting clouds.",
-                bodyEl = "Νέα εικονίδια πυκνής συννεφιάς ημέρας & νύχτας και φεγγαριού με σύννεφα σε εφαρμογή και widgets, μαζί με ρεαλιστικό φόντο και κινούμενα σύννεφα."
+                accent = EmeraldBreeze,
+                titleEn = "Android 17 Stability & Live Cloud Drift",
+                titleEl = "Σταθερότητα Android 17 & Κίνηση Νεφών",
+                bodyEn = "Hardened region selection startup with crash recovery protection for Honor 200 / Android 17 devices, fixed clear-sky vs. rain icon contradictions, and tied background cloud drift speed to live wind speed.",
+                bodyEl = "Ενισχύθηκε η σταθερότητα επιλογής περιοχής σε Honor 200 / Android 17, διορθώθηκε η αντίθεση καθαρού ουρανού και εικονιδίων βροχής και συνδέθηκε η ταχύτητα των νεφών με τον άνεμο."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.CompassCalibration,
+                accent = CyanZephyr,
+                titleEn = "Caching, Model Offsets & Localization",
+                titleEl = "Cache, Συγχρονισμός Μοντέλων & Ελληνικά",
+                bodyEn = "Unified RAM/disk cache keys for reliable hits and day rollover alignment, added hourly start-index fallbacks, fixed remaining multi-model time offsets, localized Greek rain onset labels, and hardened the GitHub update version parser.",
+                bodyEl = "Ενοποιήθηκαν τα κλειδιά cache μνήμης/δίσκου, διορθώθηκαν οι υπόλοιπες ωριαίες μετατοπίσεις μοντέλων, μεταφράστηκαν οι ενδείξεις έναρξης βροχής και βελτιώθηκε ο αναλυτής εκδόσεων GitHub."
             )
         )
     }
@@ -122,7 +114,7 @@ fun WhatsNewChangelogDialog(
         parseMarkdownReleaseHighlights(remoteReleaseNotes)
     }
     val highlights = remember(parsedRemoteHighlights, defaultHighlights, isUpcomingUpdatePreview) {
-        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.52"))) {
+        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.53"))) {
             parsedRemoteHighlights
         } else {
             defaultHighlights

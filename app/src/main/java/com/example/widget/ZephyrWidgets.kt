@@ -23,12 +23,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
 /**
@@ -41,6 +44,7 @@ import kotlin.math.roundToInt
 object ZephyrWidgetManager {
 
     private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val refreshMutex = Mutex()
 
     fun resolveLiquidGlassBackgroundRes(
         weatherCode: Int,
@@ -65,7 +69,8 @@ object ZephyrWidgetManager {
         2 -> if (isDay) R.drawable.ic_widget_partly_sunny else R.drawable.ic_widget_partly_cloudy_night
         3 -> if (isDay) R.drawable.ic_widget_cloudy else R.drawable.ic_widget_overcast_night
         45, 48 -> R.drawable.ic_widget_fog
-        in 51..86 -> R.drawable.ic_widget_rain
+        56, 57, 66, 67, 71, 73, 75, 77, 85, 86 -> R.drawable.ic_widget_snow
+        in 51..65, in 80..82 -> R.drawable.ic_widget_rain
         95, 96, 99 -> R.drawable.ic_widget_thunderstorm
         else -> if (isDay) R.drawable.ic_widget_cloudy else R.drawable.ic_widget_overcast_night
     }
@@ -97,10 +102,19 @@ object ZephyrWidgetManager {
         else -> R.drawable.bg_liquid_chip_high to 0xFFFCA5A5.toInt()
     }
 
-    private fun applyClockFormat(views: RemoteViews, textClockId: Int, units: WeatherUnits) {
+    private fun applyClockFormat(
+        views: RemoteViews,
+        textClockId: Int,
+        units: WeatherUnits,
+        timezoneId: String? = null
+    ) {
         val pattern = if (units.use24HourClock) "HH:mm" else "h:mm a"
         views.setCharSequence(textClockId, "setFormat12Hour", pattern)
         views.setCharSequence(textClockId, "setFormat24Hour", pattern)
+        if (!timezoneId.isNullOrBlank()) {
+            val effectiveTz = WeatherRepository.resolveEffectiveTimezoneId(timezoneId)
+            views.setString(textClockId, "setTimeZone", effectiveTz)
+        }
     }
 
     fun requestPinWidget(
@@ -151,42 +165,51 @@ object ZephyrWidgetManager {
         }
     }
 
-    suspend fun syncAndPushWidgetStateSuspend(context: Context): Boolean {
+    suspend fun syncAndPushWidgetStateSuspend(
+        context: Context,
+        timeoutMs: Long = 8_000L
+    ): Boolean {
         val appContext = context.applicationContext ?: context
-        return withTimeoutOrNull(8_000L) {
-            runCatching {
-                val prefs = WeatherPreferences(appContext)
-                val units = prefs.loadUnits()
-                val language = prefs.loadLanguage()
-                val provider = prefs.loadProvider()
-                val db = WeatherDatabase.getInstance(appContext)
-                val diskCache = WeatherBundleDiskCache(appContext)
-                val repo = WeatherRepository(db.cityDao(), diskCache = diskCache)
-                val cities = repo.ensureDefaultCitiesSeeded(prefs)
-                val selectedId = prefs.loadSelectedCityId()
-                val targetCity = cities.find { it.id == selectedId }
-                    ?: cities.firstOrNull()
-                    ?: return@runCatching false
+        return withTimeoutOrNull(timeoutMs) {
+            refreshMutex.withLock {
+                runCatching {
+                    val prefs = WeatherPreferences(appContext)
+                    val units = prefs.loadUnits()
+                    val language = prefs.loadLanguage()
+                    val provider = prefs.loadProvider()
+                    val db = WeatherDatabase.getInstance(appContext)
+                    val diskCache = WeatherBundleDiskCache(appContext)
+                    val repo = WeatherRepository(db.cityDao(), diskCache = diskCache)
+                    val cities = repo.ensureDefaultCitiesSeeded(prefs)
+                    val selectedId = prefs.loadSelectedCityId()
+                    val targetCity = cities.find { it.id == selectedId }
+                        ?: cities.firstOrNull()
+                        ?: return@runCatching false
 
-                val cached = diskCache.loadBundle(targetCity.id, provider)
-                val bundle = if (cached != null && (System.currentTimeMillis() - cached.fetchedAtEpochMs) < 30 * 60 * 1000L) {
-                    cached
-                } else {
-                    runCatching {
-                        repo.fetchWeatherForCity(
-                            city = targetCity,
-                            provider = provider,
-                            forceRefresh = false,
-                            lightweightBackgroundMode = true
-                        )
-                    }.getOrNull()
-                        ?: cached
-                        ?: repo.buildInstantPreviewBundle(targetCity, provider)
-                }
+                    val localDateKey = WeatherRepository.formatLiveDateIsoInTimezone(targetCity.timezoneId)
+                    val cached = diskCache.loadBundle(targetCity.id, provider)
+                    val cacheFreshAndSameDay = cached != null &&
+                        cached.daily.firstOrNull()?.dateIso == localDateKey &&
+                        (System.currentTimeMillis() - cached.fetchedAtEpochMs) < 30 * 60 * 1000L
+                    val bundle = if (cacheFreshAndSameDay) {
+                        cached
+                    } else {
+                        runCatching {
+                            repo.fetchWeatherForCity(
+                                city = targetCity,
+                                provider = provider,
+                                forceRefresh = false,
+                                lightweightBackgroundMode = true
+                            )
+                        }.getOrNull()
+                            ?: cached
+                            ?: repo.buildInstantPreviewBundle(targetCity, provider)
+                    }
 
-                updateAllWidgetsFromBundle(appContext, bundle, units, language)
-                true
-            }.getOrDefault(false)
+                    updateAllWidgetsFromBundle(appContext, bundle, units, language)
+                    true
+                }.getOrDefault(false)
+            }
         } ?: false
     }
 
@@ -195,11 +218,18 @@ object ZephyrWidgetManager {
         pendingResult: BroadcastReceiverPendingResult?
     ) {
         val appContext = context.applicationContext ?: context
+        val finished = AtomicBoolean(false)
+        fun finishOnce() {
+            if (finished.compareAndSet(false, true)) {
+                runCatching { pendingResult?.finish() }
+            }
+        }
         widgetScope.launch {
             try {
-                syncAndPushWidgetStateSuspend(appContext)
+                val timeoutMs = if (pendingResult != null) 6_500L else 8_000L
+                syncAndPushWidgetStateSuspend(appContext, timeoutMs = timeoutMs)
             } finally {
-                runCatching { pendingResult?.finish() }
+                finishOnce()
             }
         }
     }
@@ -220,23 +250,38 @@ object ZephyrWidgetManager {
         return PendingIntent.getActivity(context, 4091, intent, flags)
     }
 
-    private fun resolveCityDateAndPeriod(
+    internal fun resolveCityDateAndPeriod(
         bundle: CityWeatherBundle,
-        isGreek: Boolean
+        isGreek: Boolean,
+        nowMillis: Long = System.currentTimeMillis()
     ): Pair<String, String> {
-        val tz = runCatching { TimeZone.getTimeZone(bundle.timezoneId) }.getOrDefault(TimeZone.getDefault())
-        val cal = Calendar.getInstance(tz)
+        val effectiveTzId = WeatherRepository.resolveEffectiveTimezoneId(bundle.timezoneId)
+        val tz = runCatching { TimeZone.getTimeZone(effectiveTzId) }.getOrDefault(TimeZone.getDefault())
+        val cal = Calendar.getInstance(tz).apply { timeInMillis = nowMillis }
         val locale = if (isGreek) Locale.forLanguageTag("el-GR") else Locale.US
         val dateStr = runCatching {
-            SimpleDateFormat("EEE, MMM d", locale).apply { timeZone = tz }.format(Date())
+            SimpleDateFormat("EEE, MMM d", locale).apply { timeZone = tz }.format(Date(nowMillis))
         }.getOrDefault("Today")
         val period = formatDayPeriodLabel(cal.get(Calendar.HOUR_OF_DAY), isGreek)
         return dateStr to period
     }
 
-    private fun shortDayName(dayLabel: String, index: Int, isGreek: Boolean): String {
+    internal fun shortDayName(dayLabel: String, index: Int, isGreek: Boolean): String {
         if (index == 0) return if (isGreek) "Σήμ" else "Today"
         val clean = dayLabel.trim()
+        if (isGreek) {
+            return when (clean.lowercase(Locale.US).take(3)) {
+                "tod" -> "Σήμ"
+                "mon" -> "Δευ"
+                "tue" -> "Τρί"
+                "wed" -> "Τετ"
+                "thu" -> "Πέμ"
+                "fri" -> "Παρ"
+                "sat" -> "Σάβ"
+                "sun" -> "Κυρ"
+                else -> if (clean.length <= 3) clean else clean.take(3)
+            }
+        }
         return if (clean.length <= 3) clean else clean.take(3)
     }
 
@@ -300,7 +345,7 @@ object ZephyrWidgetManager {
         views.setInt(R.id.widget_chrono_root, "setBackgroundResource", resolveBgRes(bundle))
         views.setOnClickPendingIntent(R.id.widget_chrono_root, openAppPendingIntent(context))
 
-        applyClockFormat(views, R.id.widget_chrono_clock, units)
+        applyClockFormat(views, R.id.widget_chrono_clock, units, bundle.timezoneId)
         val (dateStr, period) = resolveCityDateAndPeriod(bundle, isGreek)
         views.setTextViewText(R.id.widget_chrono_date, "$dateStr · $period")
         views.setImageViewResource(
@@ -419,7 +464,7 @@ object ZephyrWidgetManager {
         views.setInt(R.id.widget_cmd_root, "setBackgroundResource", resolveBgRes(bundle))
         views.setOnClickPendingIntent(R.id.widget_cmd_root, openAppPendingIntent(context))
 
-        applyClockFormat(views, R.id.widget_cmd_clock, units)
+        applyClockFormat(views, R.id.widget_cmd_clock, units, bundle.timezoneId)
         val (dateStr, _) = resolveCityDateAndPeriod(bundle, isGreek)
         views.setTextViewText(R.id.widget_cmd_city_date, "${bundle.cityName} · $dateStr")
         views.setImageViewResource(
@@ -488,8 +533,8 @@ object ZephyrWidgetManager {
         for (i in 0 until 4) {
             val d = nextDays.getOrNull(i)
             if (d != null) {
-                val clean = d.dayLabel.trim()
-                views.setTextViewText(dNameIds[i], if (clean.length <= 3) clean else clean.take(3))
+                val localizedDay = shortDayName(d.dayLabel, index = if (bundle.daily.size >= 5) i + 1 else i, isGreek = isGreek)
+                views.setTextViewText(dNameIds[i], localizedDay)
                 views.setImageViewResource(dIconIds[i], iconResForCode(d.weatherCode, true))
                 val dHi = units.formatTemp(d.maxTempC, false).replace("°", "")
                 val dLo = units.formatTemp(d.minTempC, false).replace("°", "")
@@ -514,7 +559,8 @@ abstract class BaseLiquidWidgetProvider : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
-        ZephyrWidgetManager.triggerAsyncWidgetRefresh(context, null)
+        val pendingResult = runCatching { goAsync() }.getOrNull()
+        ZephyrWidgetManager.triggerAsyncWidgetRefresh(context, pendingResult)
     }
 }
 
