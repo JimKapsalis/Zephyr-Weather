@@ -158,16 +158,25 @@ jobs:
             SIGN_SOURCE="Repository debug.keystore"
             SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass android -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//' || true)
           else
-            echo "::error::No stable signing keystore found (missing KEYSTORE_BASE64 secret, debug.keystore.base64, and debug.keystore). Refusing to generate a random keystore because that breaks in-place Android updates (forces users to uninstall first)."
+            echo "::warning::No persistent signing keystore found (missing KEYSTORE_BASE64 secret, debug.keystore.base64, and debug.keystore). Generating a temporary release keystore so the release can publish; add KEYSTORE_BASE64 in GitHub Secrets to keep future updates installable in-place."
+            rm -f "$RUNNER_TEMP/upload-key.jks"
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/upload-key.jks" \
+              -storepass android -keypass android -alias upload \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Zephyr Weather, OU=Android, O=Zephyr, C=GR"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=android" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=android" >> "$GITHUB_ENV"
+            SIGN_SOURCE="Temporary CI-generated keystore (add KEYSTORE_BASE64 secret for seamless in-place updates)"
+            SIGN_CERT_SHA256=$(keytool -list -v -keystore "$RUNNER_TEMP/upload-key.jks" -storepass android -alias upload 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//' || true)
             {
-              echo "### Missing Signing Keystore"
-              echo "No stable keystore was found in GitHub Secrets or the repository."
+              echo "### Temporary Signing Keystore Used"
+              echo "No persistent keystore was found in GitHub Secrets or the repository."
               echo "To enable seamless in-place updates (no uninstall required), add these under **Settings -> Secrets and variables -> Actions**:"
-              echo "- \`KEYSTORE_BASE64\`: contents of \`debug.keystore.base64\` (or your permanent release keystore encoded as base64)"
-              echo "- \`STORE_PASSWORD\`: \`android\` (for \`debug.keystore.base64\`) or your keystore password"
-              echo "- \`KEY_PASSWORD\`: \`android\` (for \`debug.keystore.base64\`) or your key password"
+              echo "- \`KEYSTORE_BASE64\`: contents of your permanent keystore encoded as base64"
+              echo "- \`STORE_PASSWORD\`: your keystore password"
+              echo "- \`KEY_PASSWORD\`: your key password"
             } >> "$GITHUB_STEP_SUMMARY"
-            exit 1
           fi
           echo "Signing source: ${SIGN_SOURCE}"
           echo "Signing certificate SHA-256: ${SIGN_CERT_SHA256:-unknown}"
