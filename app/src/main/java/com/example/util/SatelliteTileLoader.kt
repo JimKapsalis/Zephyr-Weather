@@ -57,7 +57,8 @@ data class RainViewerFrame(
             val pattern = if (use24HourClock) "HH:mm" else "h:mm a"
             val sdf = SimpleDateFormat(pattern, Locale.US)
             if (!timezoneId.isNullOrBlank()) {
-                sdf.timeZone = TimeZone.getTimeZone(timezoneId)
+                val effectiveTz = com.example.data.WeatherRepository.resolveEffectiveTimezoneId(timezoneId)
+                sdf.timeZone = TimeZone.getTimeZone(effectiveTz)
             }
             sdf.format(Date(timestampSec * 1000L))
         }.getOrDefault("LIVE")
@@ -158,7 +159,7 @@ object SatelliteTileLoader {
             runCatching {
                 val requestBuilder = Request.Builder()
                     .url(RAINVIEWER_API_URL)
-                    .header("User-Agent", "ZephyrWeatherAndroid/1.53")
+                    .header("User-Agent", "ZephyrWeatherAndroid/1.5.3.1")
                 if (forceRefresh) {
                     requestBuilder
                         .cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
@@ -327,7 +328,12 @@ object SatelliteTileLoader {
                         val url = "$host$framePath/$TILE_SIZE/${coord.zoom}/$tx/$ty/2/1_1.png"
                         jobs.add(async {
                             val raw = downloadTile(url)
-                            OverlayTile(gx, gy, if (isValidRainViewerTile(raw)) raw else null)
+                            if (raw != null && !isValidRainViewerTile(raw)) {
+                                raw.recycle()
+                                OverlayTile(gx, gy, null)
+                            } else {
+                                OverlayTile(gx, gy, raw)
+                            }
                         })
                     }
                 }
@@ -367,6 +373,9 @@ object SatelliteTileLoader {
                 radarOverlayCache.put(key, output)
                 output
             } finally {
+                tiles.forEach { t ->
+                    t.bmp?.takeIf { !it.isRecycled }?.recycle()
+                }
                 fullGrid.recycle()
             }
         }.getOrNull()
@@ -543,6 +552,11 @@ object SatelliteTileLoader {
                 bitmapCache.put(key, cropped)
                 cropped
             } finally {
+                results.forEach { tile ->
+                    tile.baseBitmap?.takeIf { !it.isRecycled }?.recycle()
+                    tile.roadsBitmap?.takeIf { !it.isRecycled }?.recycle()
+                    tile.labelBitmap?.takeIf { !it.isRecycled }?.recycle()
+                }
                 fullGridBitmap.recycle()
             }
         }.getOrNull()
@@ -612,7 +626,7 @@ object SatelliteTileLoader {
         return runCatching {
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.53 (Android)")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.3.1 (Android)")
                 .header("Accept", "image/png,image/jpeg,image/*")
                 .build()
             httpClient.newCall(request).execute().use { response ->

@@ -1032,7 +1032,12 @@ private fun ForecastCityPageColumn(
                         )
                         val deltaSign = if (bundle.current.pressureDeltaHpa > 0.05) "+" else ""
                         val deltaText = if (kotlin.math.abs(bundle.current.pressureDeltaHpa) >= 0.1) {
-                            "${deltaSign}${String.format(Locale.US, "%.1f", bundle.current.pressureDeltaHpa)} hPa/3h"
+                            if (units.useInHg) {
+                                val deltaInHg = bundle.current.pressureDeltaHpa * 0.02953
+                                "${deltaSign}${String.format(Locale.US, "%.2f", deltaInHg)} inHg/3h"
+                            } else {
+                                "${deltaSign}${String.format(Locale.US, "%.1f", bundle.current.pressureDeltaHpa)} hPa/3h"
+                            }
                         } else {
                             if (language == AppLanguage.GREEK) "Σταθερή τάση" else "Steady 3h"
                         }
@@ -1486,25 +1491,18 @@ fun CircularObservatoryDashboardCard(
     val sunset = today?.sunsetTime ?: "18:05"
     val daylightHrs = today?.daylightHours ?: 11.4
     val sunPct = (bundle.sunProgressFraction * 100f).roundToInt().coerceIn(0, 100)
-    val liveClockLabel = bundle.currentLocalTimeLabel.ifBlank { "14:00" }
-    val isLiveDay = remember(bundle.current.isDay, liveClockLabel, sunrise, sunset) {
+    val liveLocalNowClock = rememberLiveGreeceClock(bundle.timezoneId).ifBlank {
+        bundle.currentLocalTimeLabel.ifBlank { "14:00" }
+    }
+    val isLiveDay = remember(bundle.current.isDay, liveLocalNowClock, sunrise, sunset) {
         !resolveIsNightForClock(
             apiIsDay = bundle.current.isDay,
-            clockLabel = liveClockLabel,
+            clockLabel = liveLocalNowClock,
             sunriseLabel = sunrise,
             sunsetLabel = sunset
         )
     }
     val nextSunrise = bundle.daily.getOrNull(1)?.sunriseTime ?: sunrise
-    val liveLocalNowClock = remember(bundle.timezoneId, bundle.currentLocalTimeLabel, bundle.cityId) {
-        runCatching {
-            val tz = java.util.TimeZone.getTimeZone(
-                com.example.data.WeatherRepository.resolveEffectiveTimezoneId(bundle.timezoneId)
-            )
-            val fmt = java.text.SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = tz }
-            fmt.format(java.util.Date())
-        }.getOrDefault(liveClockLabel)
-    }
     val solarCountdown = remember(liveLocalNowClock, sunrise, sunset, nextSunrise, isGreek, units.use24HourClock) {
         computeNextSolarCountdown(
             nowClockLabel = liveLocalNowClock,
@@ -1941,7 +1939,12 @@ fun CurrentWeatherHeroSection(
         units.formatClock(liveClockLabel)
     }
     val locationSubtitle = if (bundle != null) {
-        val isAthensZone = bundle.timezoneId.equals("Europe/Athens", ignoreCase = true)
+        val isAthensZone = bundle.timezoneId.equals("Europe/Athens", ignoreCase = true) &&
+            com.example.data.WeatherRepository.isGreeceLocation(
+                countryName = bundle.countryName,
+                latitude = bundle.latitude,
+                longitude = bundle.longitude
+            )
         val localLabel = if (isAthensZone) {
             if (language == AppLanguage.GREEK) "Ώρα Ελλάδας" else "Greece Time"
         } else {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -1134,6 +1135,139 @@ fun RadarTabScreen(
                             }
                         }
 
+                        val next12hPeakRainProb = remember(forecastHours) {
+                            forecastHours.maxOfOrNull { it.precipProbability } ?: 0
+                        }
+                        val next12hRainTotalMm = remember(forecastHours) {
+                            forecastHours.sumOf { it.precipMm.coerceAtLeast(0.0) }
+                        }
+
+                        if (forecastHours.isNotEmpty()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("radar_next_12h_rain_section"),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (isGreek) "ΠΙΘΑΝΟΤΗΤΑ ΒΡΟΧΗΣ • ΕΠΟΜΕΝΕΣ 12 ΩΡΕΣ" else "CHANCE OF RAIN • NEXT 12 HOURS",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White.copy(alpha = 0.72f)
+                                    )
+                                    Text(
+                                        text = if (next12hRainTotalMm >= 0.1) {
+                                            if (isGreek) {
+                                                "Μέγ $next12hPeakRainProb% • ${formatPrecipitationAmount(next12hRainTotalMm, units)}"
+                                            } else {
+                                                "Peak $next12hPeakRainProb% • ${formatPrecipitationAmount(next12hRainTotalMm, units)}"
+                                            }
+                                        } else {
+                                            if (isGreek) "Μέγ $next12hPeakRainProb%" else "Peak $next12hPeakRainProb%"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CyanGlow
+                                    )
+                                }
+
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("radar_next_12h_rain_strip")
+                                ) {
+                                    itemsIndexed(forecastHours) { idx, hourItem ->
+                                        val isSelected = !isUsingRealLiveFrames && idx == safeTimelineIdx
+                                        val prob = hourItem.precipProbability.coerceIn(0, 100)
+                                        val barFillFraction = (prob / 100f).coerceIn(0.08f, 1f)
+                                        val barColor = when {
+                                            prob >= 70 -> CoralWarmth
+                                            prob >= 40 -> CyanZephyr
+                                            prob >= 15 -> CyanGlow
+                                            else -> Color.White.copy(alpha = 0.28f)
+                                        }
+                                        val hourLabel = if (idx == 0) {
+                                            if (isGreek) "Τώρα" else "Now"
+                                        } else {
+                                            formatRadarHourLabel(hourItem.displayHour, units.use24HourClock)
+                                        }
+
+                                        Surface(
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = if (isSelected) CyanZephyr.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f),
+                                            border = BorderStroke(
+                                                width = 1.dp,
+                                                color = if (isSelected) CyanGlow else Color.White.copy(alpha = 0.12f)
+                                            ),
+                                            modifier = Modifier
+                                                .widthIn(min = 52.dp)
+                                                .minimumInteractiveComponentSize()
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .clickable {
+                                                    isLoopPlaying = false
+                                                    useLiveRadarLoop = false
+                                                    onSelectTimelineIndex(idx)
+                                                }
+                                                .testTag("radar_rain_12h_hour_$idx")
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Text(
+                                                    text = "$prob%",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (prob >= 20) CyanGlow else Color.White.copy(alpha = 0.72f),
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(12.dp)
+                                                        .height(42.dp)
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(Color.White.copy(alpha = 0.10f)),
+                                                    contentAlignment = Alignment.BottomCenter
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .fillMaxHeight(barFillFraction)
+                                                            .clip(RoundedCornerShape(6.dp))
+                                                            .background(barColor)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = hourLabel,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.78f),
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        RadarDetailRow(
+                            label = if (isGreek) "Πιθανότητα Βροχής (12ώρο)" else "Next 12h Rain Chance",
+                            value = if (next12hRainTotalMm >= 0.1) {
+                                "$next12hPeakRainProb% • ${formatPrecipitationAmount(next12hRainTotalMm, units)}"
+                            } else {
+                                "$next12hPeakRainProb%"
+                            }
+                        )
                         RadarDetailRow(
                             label = if (isGreek) "Μέγιστη Πιθανότητα Βροχής" else "Peak Rain Chance",
                             value = "${bundle.rainOutlook.peakPrecipProbability}%"

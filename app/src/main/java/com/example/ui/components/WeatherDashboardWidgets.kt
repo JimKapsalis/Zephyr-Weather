@@ -855,7 +855,11 @@ fun AnalogBarometerAndRainPulseWidget(
                     modifier = Modifier.padding(top = 18.dp)
                 ) {
                     Text(
-                        text = "${pressureHpa.roundToInt()}",
+                        text = if (units.useInHg) {
+                            String.format(java.util.Locale.US, "%.2f", pressureHpa * 0.02953)
+                        } else {
+                            "${pressureHpa.roundToInt()}"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
@@ -863,7 +867,7 @@ fun AnalogBarometerAndRainPulseWidget(
                         softWrap = false
                     )
                     Text(
-                        text = "hPa",
+                        text = if (units.useInHg) "inHg" else "hPa",
                         style = MaterialTheme.typography.labelSmall,
                         color = CyanGlow,
                         fontWeight = FontWeight.Bold,

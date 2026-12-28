@@ -35,36 +35,45 @@ class WeatherBundleDiskCache(context: Context) {
         Moshi.Builder().build().adapter(CachedWeatherBundleDto::class.java)
     }
 
+    private val writeLock = Any()
+
     fun saveBundle(bundle: CityWeatherBundle) {
         if (!bundle.isLiveNetwork) return
-        runCatching {
-            if (!cacheDir.exists()) {
-                cacheDir.mkdirs()
-            }
-            val dto = bundle.toDiskDto()
-            val jsonBytes = adapter.toJson(dto).toByteArray(Charsets.UTF_8)
-            val targetFile = bundleFile(bundle.cityId, bundle.provider.id)
-            val tmpFile = File(cacheDir, "${targetFile.name}.tmp")
-            GZIPOutputStream(FileOutputStream(tmpFile)).use { gz ->
-                gz.write(jsonBytes)
-            }
-            if (!tmpFile.renameTo(targetFile)) {
-                GZIPOutputStream(FileOutputStream(targetFile)).use { gz ->
-                    gz.write(jsonBytes)
+        synchronized(writeLock) {
+            runCatching {
+                if (!cacheDir.exists()) {
+                    cacheDir.mkdirs()
                 }
-                tmpFile.delete()
-            }
-            // Remove legacy uncompressed file for the same city/provider if present
-            legacyBundleFile(bundle.cityId, bundle.provider.id).takeIf { it.exists() }?.delete()
+                val dto = bundle.toDiskDto()
+                val jsonBytes = adapter.toJson(dto).toByteArray(Charsets.UTF_8)
+                val targetFile = bundleFile(bundle.cityId, bundle.provider.id)
+                val tmpFile = File(cacheDir, "${targetFile.name}.${System.nanoTime()}.tmp")
+                try {
+                    GZIPOutputStream(FileOutputStream(tmpFile)).use { gz ->
+                        gz.write(jsonBytes)
+                    }
+                    if (!tmpFile.renameTo(targetFile)) {
+                        GZIPOutputStream(FileOutputStream(targetFile)).use { gz ->
+                            gz.write(jsonBytes)
+                        }
+                    }
+                } finally {
+                    if (tmpFile.exists()) {
+                        tmpFile.delete()
+                    }
+                }
+                // Remove legacy uncompressed file for the same city/provider if present
+                legacyBundleFile(bundle.cityId, bundle.provider.id).takeIf { it.exists() }?.delete()
 
-            // Keep disk storage minimal by retaining only the 6 most recently used compressed bundles
-            val files = cacheDir.listFiles { f ->
-                f.isFile && (f.name.endsWith(".json.gz") || f.name.endsWith(".json"))
-            }
-            if (files != null && files.size > MAX_CACHED_FILES) {
-                files.sortedByDescending { it.lastModified() }
-                    .drop(MAX_CACHED_FILES)
-                    .forEach { it.delete() }
+                // Keep disk storage minimal by retaining only the 6 most recently used compressed bundles
+                val files = cacheDir.listFiles { f ->
+                    f.isFile && (f.name.endsWith(".json.gz") || f.name.endsWith(".json"))
+                }
+                if (files != null && files.size > MAX_CACHED_FILES) {
+                    files.sortedByDescending { it.lastModified() }
+                        .drop(MAX_CACHED_FILES)
+                        .forEach { it.delete() }
+                }
             }
         }
     }

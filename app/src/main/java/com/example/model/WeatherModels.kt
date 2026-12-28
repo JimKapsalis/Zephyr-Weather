@@ -920,7 +920,8 @@ data class CurrentWeatherTelemetry(
     val windCardinal: String
         get() {
             val dirs = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-            val index = (((windDirectionDeg % 360) + 22.5) / 45.0).toInt() % 8
+            val normalizedDeg = ((windDirectionDeg % 360) + 360) % 360
+            val index = ((normalizedDeg + 22.5) / 45.0).toInt() % 8
             return dirs[index]
         }
 

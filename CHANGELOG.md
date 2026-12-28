@@ -4,7 +4,32 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.53] — Build 35 (Latest Official Release)
+## [v1.5.3.1] — Build 37 (Latest Official Release)
+
+### 🌧️ Radar Enhancement
+- **Next 12 Hours Chance of Rain**: Added an interactive 12-hour chance-of-rain bar breakdown and 12h peak/total summary row inside the Radar tab's Precipitation & Visibility card, synced directly with the radar timeline.
+
+### 🐛 Comprehensive Bug & Crash Fixes
+- **Canvas & Telemetry Crash Fixes**: Fixed `coerceIn` bounds crashes in `TenDayRangeBar` and `ZephyrTelemetryBar`, normalized negative wind degrees in `CurrentWeatherTelemetry.windCardinal` and Sahara dust detection, and clamped Haversine math in `WebcamRepository` with bounded memory caching.
+- **Satellite Memory & Live Grid Integrity**: Recycled invalid and intermediate RainViewer/satellite tile bitmaps in `finally` blocks and stopped `LiveWeatherGridLoader` from emitting fake all-zero grids when all grid points fail.
+- **Cities, Cache & Concurrency**: Prevented non-Greek homonyms (e.g., Athens, GA) from colliding with Greek city IDs or deleting each other, synchronized `WeatherBundleDiskCache` writes with unique temp files, cleared disk cache on city removal, included city coordinates/timezone in UI diffing, and cancelled in-flight weather fetches when switching forecast models.
+- **Clocks, Units, Widgets & Updater**: Fixed cached `sunProgressFraction` and widget wall-clock alignment, applied multi-model time offsets to 3h pressure delta, fixed ISO sunrise/sunset parsing in `LunarAstronomy`, switched `CircularObservatoryDashboardCard` to a live ticking clock, synced widgets on unit/language changes, applied 12h clock & `inHg`/inch units consistently across screens and alerts, localized Greek rain/weekend/alert strings, enforced 48dp touch targets, and fixed GitHub updater APK selection to prefer the release's own versioned APK.
+
+---
+
+## [v1.54] — Build 36
+
+### 💬 Discord Community & Feedback
+- **Official Discord Server in Settings**: Added a prominent Discord community card at the top of **Settings** with a one-tap invite button (`https://discord.gg/KHAWxW5aq`) to chat, report bugs, and share feedback.
+- **Focused Update Notice**: Streamlined the one-time update popup to invite users to join our Discord server and send feedback.
+
+### 🐛 Bug Fixes & UI Polish
+- **Fixed Non-Greece GPS Timezones (e.g., Florencia, Colombia → `America/Bogota`)**: Changed `SavedCityEntity` and GPS city creation from defaulting to `"Europe/Athens"` to `"auto"`, forced `timezone=auto` on all Open-Meteo forecast requests, added geographic self-healing for already-saved cities and caches, restricted **"Greece Time"** strictly to Greek locations, and fixed radar `"auto"` clock formatting.
+- **Cleaner Forecast Tab**: Removed the **Search city** input bar from the Forecast tab while preserving saved city quick-switch chips and full search in the **Cities** tab.
+
+---
+
+## [v1.53] — Build 35
 
 ### 🕒 Timezone & 12-Hour Clock Fixes
 - **Accurate Non-Athens Timezones**: Preserved explicit `"GMT"` / `"UTC"` timezone IDs and mapped `"auto"`, blank, or invalid IDs to the device timezone instead of hardcoded `"Europe/Athens"`.

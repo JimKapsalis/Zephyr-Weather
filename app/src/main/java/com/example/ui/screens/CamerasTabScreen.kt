@@ -281,9 +281,7 @@ fun CamerasTabScreen(
                         } else if (cameraSearchQuery.isNotEmpty()) {
                             IconButton(
                                 onClick = { onCameraSearchQueryChange("") },
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .testTag("cameras_search_clear_button")
+                                modifier = Modifier.testTag("cameras_search_clear_button")
                             ) {
                                 Icon(
                                     imageVector = WeatherIcons.Close,
@@ -483,7 +481,8 @@ fun CamerasTabScreen(
                                 Text(
                                     text = when (webcamsState) {
                                         is TownWebcamsUiState.Ready -> {
-                                            val syncedAt = WebcamRepository.formatEpochToLocalTime(webcamsState.fetchedAtMs)
+                                            val rawSyncedAt = WebcamRepository.formatEpochToLocalTime(webcamsState.fetchedAtMs)
+                                            val syncedAt = if (rawSyncedAt.isNotBlank()) units.formatClock(rawSyncedAt) else ""
                                             if (isGreek) {
                                                 if (syncedAt.isNotBlank()) {
                                                     "Ανανέωση κάθε 1 λ. • Έλεγχος $syncedAt • ${webcamsState.radiusKm} km"

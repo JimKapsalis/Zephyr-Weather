@@ -76,36 +76,28 @@ fun WhatsNewChangelogDialog(
     val defaultHighlights = remember {
         listOf(
             ChangelogHighlight(
-                icon = WeatherIcons.WbSunny,
-                accent = AmberSol,
-                titleEn = "Timezone & 12-Hour Clock Fixes",
-                titleEl = "Διορθώσεις Ζώνης Ώρας & Ρολογιού 12h",
-                bodyEn = "Fixed non-Athens timezone handling (preserving GMT/UTC and resolving auto to device timezone), sent explicit timezones on Open-Meteo calls, fixed widget 12h TextClock formats, and synced 12h/24h across hourly, rain, and solar/lunar cards.",
-                bodyEl = "Διορθώθηκε η διαχείριση ζωνών ώρας εκτός Αθήνας (διατήρηση GMT/UTC και αυτόματη επίλυση στη ζώνη της συσκευής), η μορφή 12h στα widgets και ο συγχρονισμός 12h/24h σε ωριαίες κάρτες, βροχή και ήλιο/σελήνη."
-            ),
-            ChangelogHighlight(
-                icon = WeatherIcons.SnowCloud,
-                accent = CyanGlow,
-                titleEn = "Widget Snow Icons & Safe Refreshes",
-                titleEl = "Εικονίδια Χιονιού & Ασφαλή Widgets",
-                bodyEn = "Added a dedicated snow widget icon for snow and freezing-rain codes, added Greek short day names, serialized overlapping widget refreshes with timeout guards, and cleaned up GPS location callbacks on timeout.",
-                bodyEl = "Προστέθηκε νέο εικονίδιο χιονιού στα widgets, ελληνικά ονόματα ημερών, ασφαλείς συγχρονισμοί χωρίς συγκρούσεις και καθαρότερη απελευθέρωση GPS σε χρονικά όρια."
-            ),
-            ChangelogHighlight(
-                icon = WeatherIcons.CloudyOvercast,
-                accent = EmeraldBreeze,
-                titleEn = "Android 17 Stability & Live Cloud Drift",
-                titleEl = "Σταθερότητα Android 17 & Κίνηση Νεφών",
-                bodyEn = "Hardened region selection startup with crash recovery protection for Honor 200 / Android 17 devices, fixed clear-sky vs. rain icon contradictions, and tied background cloud drift speed to live wind speed.",
-                bodyEl = "Ενισχύθηκε η σταθερότητα επιλογής περιοχής σε Honor 200 / Android 17, διορθώθηκε η αντίθεση καθαρού ουρανού και εικονιδίων βροχής και συνδέθηκε η ταχύτητα των νεφών με τον άνεμο."
-            ),
-            ChangelogHighlight(
-                icon = WeatherIcons.CompassCalibration,
+                icon = WeatherIcons.WaterDrop,
                 accent = CyanZephyr,
-                titleEn = "Caching, Model Offsets & Localization",
-                titleEl = "Cache, Συγχρονισμός Μοντέλων & Ελληνικά",
-                bodyEn = "Unified RAM/disk cache keys for reliable hits and day rollover alignment, added hourly start-index fallbacks, fixed remaining multi-model time offsets, localized Greek rain onset labels, and hardened the GitHub update version parser.",
-                bodyEl = "Ενοποιήθηκαν τα κλειδιά cache μνήμης/δίσκου, διορθώθηκαν οι υπόλοιπες ωριαίες μετατοπίσεις μοντέλων, μεταφράστηκαν οι ενδείξεις έναρξης βροχής και βελτιώθηκε ο αναλυτής εκδόσεων GitHub."
+                titleEn = "Radar Next 12h Rain Chance",
+                titleEl = "Ραντάρ: Πιθανότητα Βροχής 12ώρου",
+                bodyEn = "Added an interactive 12-hour chance-of-rain bar breakdown and peak/total rain summary right inside the Radar tab.",
+                bodyEl = "Προσθήκη διαδραστικής πιθανότητας βροχής για τις επόμενες 12 ώρες με μπάρες ανά ώρα μέσα στην καρτέλα Ραντάρ."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.Public,
+                accent = EmeraldBreeze,
+                titleEn = "Full Codebase Bug & Crash Fixes",
+                titleEl = "Πλήρης Διόρθωση Σφαλμάτων & Crashes",
+                bodyEn = "Fixed thermal/telemetry bar crashes, negative wind direction, homonym city collisions, disk cache races, satellite bitmap leaks, 12h clock & inHg units, widget sync, and GitHub APK selection.",
+                bodyEl = "Διορθώθηκαν crashes σε μπάρες, σύγκρουση ομώνυμων πόλεων, εγγραφές cache, μνήμη χαρτών, 12ωρο ρολόι, μονάδες inHg, συγχρονισμός widgets και επιλογή APK από GitHub."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.Discord,
+                accent = Color(0xFF8EA1E1),
+                titleEn = "Official Discord Server & Feedback",
+                titleEl = "Επίσημος Discord Server & Σχόλια",
+                bodyEn = "Join our Discord server from the top of Settings (discord.gg/KHAWxW5aq) to share feedback and report issues.",
+                bodyEl = "Μπείτε στον Discord server από την κορυφή των Ρυθμίσεων (discord.gg/KHAWxW5aq) για σχόλια και αναφορές."
             )
         )
     }
@@ -114,7 +106,7 @@ fun WhatsNewChangelogDialog(
         parseMarkdownReleaseHighlights(remoteReleaseNotes)
     }
     val highlights = remember(parsedRemoteHighlights, defaultHighlights, isUpcomingUpdatePreview) {
-        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.53"))) {
+        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.3.1"))) {
             parsedRemoteHighlights
         } else {
             defaultHighlights

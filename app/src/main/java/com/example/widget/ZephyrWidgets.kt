@@ -186,10 +186,21 @@ object ZephyrWidgetManager {
                         ?: cities.firstOrNull()
                         ?: return@runCatching false
 
-                    val localDateKey = WeatherRepository.formatLiveDateIsoInTimezone(targetCity.timezoneId)
-                    val cached = diskCache.loadBundle(targetCity.id, provider)
-                    val cacheFreshAndSameDay = cached != null &&
-                        cached.daily.firstOrNull()?.dateIso == localDateKey &&
+                    val effectiveCityTz = WeatherRepository.resolveEffectiveTimezoneForCity(
+                        timezoneId = targetCity.timezoneId,
+                        latitude = targetCity.latitude,
+                        longitude = targetCity.longitude,
+                        countryName = targetCity.countryName
+                    )
+                    val cached = repo.loadCachedBundleFromDisk(targetCity, provider)
+                    val cacheHasPlausibleTz = cached != null && WeatherRepository.isTimezoneGeographicallyPlausible(
+                        timezoneId = cached.timezoneId,
+                        latitude = targetCity.latitude,
+                        longitude = targetCity.longitude
+                    )
+                    val cachedDateKey = cached?.let { WeatherRepository.formatLiveDateIsoInTimezone(it.timezoneId) }
+                    val cacheFreshAndSameDay = cacheHasPlausibleTz &&
+                        cached.daily.firstOrNull()?.dateIso == cachedDateKey &&
                         (System.currentTimeMillis() - cached.fetchedAtEpochMs) < 30 * 60 * 1000L
                     val bundle = if (cacheFreshAndSameDay) {
                         cached

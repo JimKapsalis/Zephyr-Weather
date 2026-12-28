@@ -252,7 +252,7 @@ object LiveWeatherGridLoader {
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.53")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.3.1")
                 .build()
 
             httpClient.newCall(request).execute().use { response ->
@@ -277,6 +277,7 @@ object LiveWeatherGridLoader {
                 val snowfallCm = FloatArray(totalCells)
 
                 var actualHours = HOURS_TO_FETCH
+                var validPoints = 0
                 for (ptIdx in 0 until pointCount) {
                     val locObj: JSONObject = arr.optJSONObject(ptIdx) ?: continue
                     val hourly = locObj.optJSONObject("hourly") ?: continue
@@ -291,7 +292,9 @@ object LiveWeatherGridLoader {
                     val snow = hourly.optJSONArray("snowfall")
 
                     val count = (temps?.length() ?: 0).coerceAtMost(HOURS_TO_FETCH)
-                    if (count in 1 until actualHours) actualHours = count
+                    if (count <= 0) continue
+                    validPoints++
+                    if (count < actualHours) actualHours = count
 
                     for (h in 0 until count) {
                         val idx = h * pointCount + ptIdx
@@ -312,7 +315,7 @@ object LiveWeatherGridLoader {
                     }
                 }
 
-                if (actualHours <= 0) return@use null
+                if (validPoints == 0 || actualHours <= 0) return@use null
                 WeatherMapGridField(
                     gridSize = GRID_SIZE,
                     hourCount = actualHours,
@@ -368,7 +371,7 @@ object LiveWeatherGridLoader {
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.53")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.3.1")
                 .header("Accept", "image/png,image/*")
                 .build()
 

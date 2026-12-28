@@ -234,11 +234,8 @@ class WeatherViewModel(
 
                 val initialCities = repository.ensureDefaultCitiesSeeded(preferences)
                 val lastSeenBuild = preferences?.loadLastSeenAppVersionCode() ?: 0
-                val shouldShowWhatsNewForThisBuild = preferences != null && lastSeenBuild < CURRENT_APP_BUILD_NUMBER
-                if (shouldShowWhatsNewForThisBuild) {
-                    // Mark this version as seen immediately so it shows strictly once per update
-                    // and never re-appears on future daily app opens (even if dismissed via Home/Recents)
-                    preferences?.saveLastSeenAppVersionCode(CURRENT_APP_BUILD_NUMBER)
+                if (preferences != null && lastSeenBuild < CURRENT_APP_BUILD_NUMBER) {
+                    preferences.saveLastSeenAppVersionCode(CURRENT_APP_BUILD_NUMBER)
                 }
                 val shouldShowFeedbackNotice = preferences != null && !preferences.hasSeenFeedbackNotice()
                 val matchingInstalledNotes = cachedUpdate
@@ -247,7 +244,7 @@ class WeatherViewModel(
                     ?.takeIf { it.isNotBlank() }
                 if (initialCities.isNotEmpty()) {
                     preferences?.markInitialGpsSetupCompleted()
-                    val shouldShowWhatsNew = shouldShowWhatsNewForThisBuild
+                    val shouldShowWhatsNew = false
                     val preferredId = preferences?.loadSelectedCityId() ?: -1L
                     val primaryCity = initialCities.find { it.id == preferredId }
                         ?: initialCities.first()
@@ -339,7 +336,7 @@ class WeatherViewModel(
                             totalApkDownloads = cachedDownloads,
                             backgroundUpdateCheckEnabled = loadedBgUpdateEnabled,
                             lastBackgroundUpdateCheckEpochMs = loadedLastBgUpdateMs,
-                            showWhatsNewDialog = shouldShowWhatsNewForThisBuild,
+                            showWhatsNewDialog = false,
                             showFeedbackNoticeDialog = shouldShowFeedbackNotice,
                             installedVersionReleaseNotes = matchingInstalledNotes,
                             isInitialDbLoaded = true
@@ -606,7 +603,11 @@ class WeatherViewModel(
                 a.cachedLowC.roundToInt() != b.cachedLowC.roundToInt() ||
                 a.cachedWeatherCode != b.cachedWeatherCode ||
                 a.cachedIsDay != b.cachedIsDay ||
-                a.cachedAqi != b.cachedAqi
+                a.cachedAqi != b.cachedAqi ||
+                a.timezoneId != b.timezoneId ||
+                a.latitude != b.latitude ||
+                a.longitude != b.longitude ||
+                a.elevationMeters != b.elevationMeters
             ) {
                 return false
             }
@@ -979,6 +980,7 @@ class WeatherViewModel(
                 }
             )
         }
+        pushWidgetsFromCurrentState()
     }
 
     fun toggleAppLanguage() {
@@ -1148,7 +1150,7 @@ class WeatherViewModel(
         }
 
         if (appContext != null) {
-            val widgetSig = "${bundle.cityId}_${bundle.current.tempC.roundToInt()}_${bundle.current.weatherCode}_${bundle.current.isDay}_${currentState.units.useFahrenheit}_${currentState.language.code}_${primaryAlert?.id}"
+            val widgetSig = "${bundle.cityId}_${bundle.timezoneId}_${bundle.current.tempC.roundToInt()}_${bundle.current.weatherCode}_${bundle.current.isDay}_${currentState.units.useFahrenheit}_${currentState.units.use24HourClock}_${currentState.language.code}_${primaryAlert?.id}"
             widgetUpdateJob?.cancel()
             widgetUpdateJob = viewModelScope.launch(Dispatchers.IO) {
                 val alertsEnabled = currentState.emyAlertsEnabled || currentState.rainAlertsEnabled
@@ -1248,7 +1250,8 @@ class WeatherViewModel(
         val currentCity = _uiState.value.savedCities.find { it.id == _uiState.value.selectedCityId }
             ?: _uiState.value.savedCities.firstOrNull()
         if (currentCity != null) {
-            viewModelScope.launch {
+            activeWeatherLoadJob?.cancel()
+            activeWeatherLoadJob = viewModelScope.launch {
                 loadWeatherForCity(currentCity, forceRefresh = true)
             }
         }
@@ -1439,6 +1442,7 @@ class WeatherViewModel(
                 }
             )
         }
+        pushWidgetsFromCurrentState()
     }
 
     fun toggleWindUnit() {
@@ -1447,6 +1451,7 @@ class WeatherViewModel(
         _uiState.update { state ->
             state.copy(units = state.units.copy(useMph = nextMph))
         }
+        pushWidgetsFromCurrentState()
     }
 
     fun togglePressureUnit() {
@@ -1455,31 +1460,30 @@ class WeatherViewModel(
         _uiState.update { state ->
             state.copy(units = state.units.copy(useInHg = nextInHg))
         }
+        pushWidgetsFromCurrentState()
     }
 
     fun toggleClockFormat() {
         val next24Hour = !_uiState.value.units.use24HourClock
         preferences?.saveUse24HourClock(next24Hour)
-        var updatedUnits: WeatherUnits? = null
         _uiState.update { state ->
-            val nextUnits = state.units.copy(use24HourClock = next24Hour)
-            updatedUnits = nextUnits
-            state.copy(units = nextUnits)
+            state.copy(units = state.units.copy(use24HourClock = next24Hour))
         }
-        val ctx = appContext
-        val bundle = _uiState.value.primaryBundle
-        val unitsSnapshot = updatedUnits
-        if (ctx != null && bundle != null && unitsSnapshot != null) {
-            val lang = _uiState.value.language
-            viewModelScope.launch(Dispatchers.IO) {
-                runCatching {
-                    com.example.widget.ZephyrWidgetManager.updateAllWidgetsFromBundle(
-                        context = ctx,
-                        bundle = bundle,
-                        units = unitsSnapshot,
-                        language = lang
-                    )
-                }
+        pushWidgetsFromCurrentState()
+    }
+
+    private fun pushWidgetsFromCurrentState() {
+        val ctx = appContext ?: return
+        val snapshot = _uiState.value
+        val bundle = snapshot.primaryBundle ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                com.example.widget.ZephyrWidgetManager.updateAllWidgetsFromBundle(
+                    context = ctx,
+                    bundle = bundle,
+                    units = snapshot.units,
+                    language = snapshot.language
+                )
             }
         }
     }
@@ -2065,6 +2069,26 @@ class WeatherViewModel(
         _uiState.update { it.copy(showUpcomingReleaseChangelogDialog = false) }
     }
 
+    fun openDiscordServer(context: Context) {
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DISCORD_SERVER_INVITE_URL)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
+    }
+
+    fun openDiscordFromNotice(context: Context) {
+        preferences?.markFeedbackNoticeSeen()
+        _uiState.update {
+            it.copy(
+                showWhatsNewDialog = false,
+                showFeedbackNoticeDialog = false
+            )
+        }
+        openDiscordServer(context)
+    }
+
     fun openFeedbackFromNotice() {
         preferences?.markFeedbackNoticeSeen()
         _uiState.update {
@@ -2096,7 +2120,11 @@ class WeatherViewModel(
         viewModelScope.launch {
             preferences?.addDeletedCityId(city.id)
             preferences?.addDeletedCityName(city.name)
-            if (city.name.equals("Athens", ignoreCase = true) || city.name.equals("Αθήνα", ignoreCase = true)) {
+            val isGreekAthens = city.id == 2643710L || (
+                (city.name.equals("Athens", ignoreCase = true) || city.name.equals("Αθήνα", ignoreCase = true)) &&
+                    WeatherRepository.isGreeceLocation(city.countryName, city.latitude, city.longitude)
+                )
+            if (isGreekAthens) {
                 preferences?.addDeletedCityId(2643710L)
                 preferences?.addDeletedCityName("Athens")
                 preferences?.addDeletedCityName("Αθήνα")
@@ -2106,9 +2134,7 @@ class WeatherViewModel(
             }
             repository.deleteCity(city.id)
             repository.clearCityDiskCache(city.id)
-            val remaining = _uiState.value.savedCities.filter {
-                it.id != city.id && !it.name.equals(city.name, ignoreCase = true)
-            }
+            val remaining = _uiState.value.savedCities.filter { it.id != city.id }
             if (remaining.isEmpty()) {
                 preferences?.saveSelectedCityId(-1L)
                 _uiState.update {
@@ -2843,6 +2869,7 @@ class WeatherViewModel(
             latitude = lat,
             longitude = lon,
             elevationMeters = if (altitude > 0.0) altitude else 25.0,
+            timezoneId = "auto",
             isPinned = true,
             isCurrentGps = true,
             sortOrder = -1,
@@ -2871,7 +2898,8 @@ class WeatherViewModel(
                     .takeIf { it.isNotBlank() } ?: gpsCity.regionName
                 val refinedCountry = lateGeo.third.takeIf { it.isNotBlank() } ?: gpsCity.countryName
                 if (refinedName != gpsCity.name || refinedRegion != gpsCity.regionName) {
-                    val polishedCity = gpsCity.copy(
+                    val latestCity = _uiState.value.savedCities.find { it.id == gpsCity.id } ?: gpsCity
+                    val polishedCity = latestCity.copy(
                         name = refinedName,
                         regionName = refinedRegion,
                         countryName = refinedCountry
@@ -3135,6 +3163,7 @@ class WeatherViewModel(
 
     companion object {
         const val FEEDBACK_RECIPIENT_EMAIL = "kapsalesdemetres11@gmail.com"
+        const val DISCORD_SERVER_INVITE_URL = "https://discord.gg/KHAWxW5aq"
 
         fun buildFeedbackEmailIntent(
             recipient: String = FEEDBACK_RECIPIENT_EMAIL,
@@ -3188,7 +3217,7 @@ class WeatherViewModel(
         private const val GITHUB_SYNC_THROTTLE_MS = 12L * 60L * 60L * 1000L
         private const val RESUME_REFRESH_MIN_GAP_MS = 3L * 60L * 1000L
         private const val OTHER_CITIES_REFRESH_THROTTLE_MS = 15L * 60L * 1000L
-        private val STRICT_SEMVER_TAG_REGEX = Regex("""^v\d+\.\d+(?:\.\d+)?$""")
+        private val STRICT_SEMVER_TAG_REGEX = Regex("""^v\d+\.\d+(?:\.\d+){0,2}$""")
 
         enum class GitHubCheckErrorKind {
             RATE_LIMITED,
@@ -3341,11 +3370,32 @@ class WeatherViewModel(
             )
 
             val scored = validReleases.map { rel ->
-                val apk = rel.assets?.firstOrNull {
-                    it.name.equals(CURRENT_APK_FILENAME, ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
-                } ?: rel.assets?.firstOrNull {
+                val tagSemver = rel.tagName.trim()
+                    .takeIf { STRICT_SEMVER_TAG_REGEX.matches(it) }
+                    ?.let { extractSemanticVersionToken(it) }
+                val apkAssetsWithUrl = rel.assets.orEmpty().filter {
                     it.name.endsWith(".apk", ignoreCase = true) && it.browserDownloadUrl.isNotBlank()
-                } ?: rel.assets?.firstOrNull {
+                }
+                val apk = (if (tagSemver != null) {
+                    apkAssetsWithUrl.firstOrNull { asset ->
+                        extractSemanticVersionToken(asset.name)?.let {
+                            compareSemanticVersions(it, tagSemver) == 0
+                        } == true
+                    }
+                } else {
+                    null
+                }) ?: apkAssetsWithUrl.maxWithOrNull(
+                    Comparator { a, b ->
+                        val aVer = extractSemanticVersionToken(a.name)
+                        val bVer = extractSemanticVersionToken(b.name)
+                        when {
+                            aVer != null && bVer != null -> compareSemanticVersions(aVer, bVer)
+                            aVer != null -> 1
+                            bVer != null -> -1
+                            else -> 0
+                        }
+                    }
+                ) ?: rel.assets?.firstOrNull {
                     it.name.endsWith(".apk", ignoreCase = true)
                 }
 

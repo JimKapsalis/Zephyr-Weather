@@ -103,20 +103,28 @@ fun RainExpectedCard(
         else -> EmeraldBreeze
     }
 
+    val formatPrecipAmount: (Double) -> String = { mm ->
+        if (units.useFahrenheit) {
+            "${String.format(Locale.US, "%.2f", mm / 25.4)} in"
+        } else {
+            "${String.format(Locale.US, "%.1f", mm)} mm"
+        }
+    }
+
     val headlineText = when {
         isPrecipActiveNow -> {
             val rate = bundle.current.precipitationMm.coerceAtLeast(next24Hours.firstOrNull()?.precipMm ?: 0.0)
             if (isGreek) {
                 val noun = if (isSnowingNow) "Χιονόπτωση" else "Βροχή"
                 if (rate >= 0.1) {
-                    "$noun σε εξέλιξη τώρα • ${String.format(Locale.US, "%.1f", rate)} mm/h"
+                    "$noun σε εξέλιξη τώρα • ${formatPrecipAmount(rate)}/h"
                 } else {
                     "$noun σε εξέλιξη τώρα • ${peakNext24hProb}% πιθανότητα"
                 }
             } else {
                 val noun = if (isSnowingNow) "Snowfall" else "Rain"
                 if (rate >= 0.1) {
-                    "$noun active right now • ${String.format(Locale.US, "%.1f", rate)} mm/h"
+                    "$noun active right now • ${formatPrecipAmount(rate)}/h"
                 } else {
                     "$noun active right now • ${peakNext24hProb}% chance"
                 }
@@ -144,14 +152,30 @@ fun RainExpectedCard(
         }
 
         nextPrecipDay != null -> {
-            val dayLabel = nextPrecipDay.dayLabel
+            val rawDay = nextPrecipDay.dayLabel
+            val dayLabel = if (isGreek) {
+                when (rawDay.trim().lowercase(Locale.US)) {
+                    "today" -> "Σήμερα"
+                    "tomorrow" -> "Αύριο"
+                    "mon", "monday" -> "Δευτέρα"
+                    "tue", "tuesday" -> "Τρίτη"
+                    "wed", "wednesday" -> "Τετάρτη"
+                    "thu", "thursday" -> "Πέμπτη"
+                    "fri", "friday" -> "Παρασκευή"
+                    "sat", "saturday" -> "Σάββατο"
+                    "sun", "sunday" -> "Κυριακή"
+                    else -> rawDay
+                }
+            } else {
+                rawDay
+            }
             val dayIsSnow = isSnowWmoCode(nextPrecipDay.weatherCode)
             if (isGreek) {
                 val noun = if (dayIsSnow) "χιονόπτωση" else "βροχή"
-                "Επόμενη $noun: $dayLabel • ${nextPrecipDay.maxPrecipProb}% (${String.format(Locale.US, "%.1f", nextPrecipDay.precipSumMm)} mm)"
+                "Επόμενη $noun: $dayLabel • ${nextPrecipDay.maxPrecipProb}% (${formatPrecipAmount(nextPrecipDay.precipSumMm)})"
             } else {
                 val noun = if (dayIsSnow) "snow" else "rain"
-                "Next $noun expected $dayLabel • ${nextPrecipDay.maxPrecipProb}% (${String.format(Locale.US, "%.1f", nextPrecipDay.precipSumMm)} mm)"
+                "Next $noun expected $dayLabel • ${nextPrecipDay.maxPrecipProb}% (${formatPrecipAmount(nextPrecipDay.precipSumMm)})"
             }
         }
 
@@ -167,9 +191,9 @@ fun RainExpectedCard(
     val subCaptionText = when {
         totalNext24hMm >= 0.2 -> {
             if (isGreek) {
-                "Σύνολο 24ώρου: ${String.format(Locale.US, "%.1f", totalNext24hMm)} mm • Μέγιστη πιθανότητα $peakNext24hProb%"
+                "Σύνολο 24ώρου: ${formatPrecipAmount(totalNext24hMm)} • Μέγιστη πιθανότητα $peakNext24hProb%"
             } else {
-                "24h total: ${String.format(Locale.US, "%.1f", totalNext24hMm)} mm • Peak chance $peakNext24hProb%"
+                "24h total: ${formatPrecipAmount(totalNext24hMm)} • Peak chance $peakNext24hProb%"
             }
         }
 

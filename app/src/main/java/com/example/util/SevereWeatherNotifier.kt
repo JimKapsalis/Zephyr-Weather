@@ -245,7 +245,8 @@ object SevereWeatherNotifier {
             val onset = if (isThunderNow) {
                 if (isGreek) "Τώρα" else "Right Now"
             } else {
-                upcomingThunder?.displayHour ?: "Soon"
+                upcomingThunder?.displayHour?.let { units.formatHourlyLabel(it, isGreek = isGreek) }
+                    ?: if (isGreek) "Σύντομα" else "Soon"
             }
             val prob = upcomingThunder?.precipProbability ?: maxOf(peakProb, 85)
             val title = if (isGreek) {
@@ -279,7 +280,8 @@ object SevereWeatherNotifier {
             val onset = if (isHeavyRainNow) {
                 if (isGreek) "Τώρα" else "Right Now"
             } else {
-                upcomingHeavyRain?.displayHour ?: "Soon"
+                upcomingHeavyRain?.displayHour?.let { units.formatHourlyLabel(it, isGreek = isGreek) }
+                    ?: if (isGreek) "Σύντομα" else "Soon"
             }
             val prob = upcomingHeavyRain?.precipProbability ?: maxOf(peakProb, 80)
             val mmFormatted = String.format(Locale.US, "%.1f mm", peakMm.coerceAtLeast(4.5))
@@ -342,7 +344,8 @@ object SevereWeatherNotifier {
             val onset = if (isSignificantRainNow) {
                 if (isGreek) "Τώρα" else "Right Now"
             } else {
-                upcomingSignificantRain?.displayHour ?: "Soon"
+                upcomingSignificantRain?.displayHour?.let { units.formatHourlyLabel(it, isGreek = isGreek) }
+                    ?: if (isGreek) "Σύντομα" else "Soon"
             }
             val prob = upcomingSignificantRain?.precipProbability ?: maxOf(peakProb, 78)
             val title = if (isGreek) {
@@ -722,7 +725,8 @@ object SevereWeatherNotifier {
             val onset = if (isThunderNow) {
                 if (isGreek) "Τώρα" else "Right Now"
             } else {
-                upcomingThunder?.displayHour ?: "Soon"
+                upcomingThunder?.displayHour?.let { units.formatHourlyLabel(it, isGreek = isGreek) }
+                    ?: if (isGreek) "Σύντομα" else "Soon"
             }
             val prob = upcomingThunder?.precipProbability ?: maxOf(peakProb, 85)
             alerts.add(
@@ -751,7 +755,8 @@ object SevereWeatherNotifier {
             val onset = if (isHeavyRainNow) {
                 if (isGreek) "Τώρα" else "Right Now"
             } else {
-                upcomingHeavyRain?.displayHour ?: "Soon"
+                upcomingHeavyRain?.displayHour?.let { units.formatHourlyLabel(it, isGreek = isGreek) }
+                    ?: if (isGreek) "Σύντομα" else "Soon"
             }
             val prob = upcomingHeavyRain?.precipProbability ?: maxOf(peakProb, 80)
             val mmFormatted = String.format(Locale.US, "%.1f mm", peakMm.coerceAtLeast(4.5))
@@ -779,7 +784,8 @@ object SevereWeatherNotifier {
             val onset = if (isSignificantRainNow) {
                 if (isGreek) "Τώρα" else "Right Now"
             } else {
-                upcomingSignificantRain?.displayHour ?: "Soon"
+                upcomingSignificantRain?.displayHour?.let { units.formatHourlyLabel(it, isGreek = isGreek) }
+                    ?: if (isGreek) "Σύντομα" else "Soon"
             }
             val prob = upcomingSignificantRain?.precipProbability ?: maxOf(peakProb, 78)
             alerts.add(

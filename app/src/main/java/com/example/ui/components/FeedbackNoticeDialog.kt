@@ -41,13 +41,17 @@ import com.example.ui.theme.CyanGlow
 import com.example.ui.theme.EmeraldBreeze
 import com.example.ui.theme.WeatherIcons
 
+private val DiscordBlurple = Color(0xFF5865F2)
+private val DiscordBlurpleGlow = Color(0xFF8EA1E1)
+
 /**
- * One-time Liquid Glass notice shown to all users inviting them to tap Feedback
- * in Settings so the developer can see what to improve next.
+ * One-time Liquid Glass notice shown on the new update inviting users to join the
+ * official Discord server and share feedback.
  */
 @Composable
 fun FeedbackNoticeDialog(
     language: AppLanguage,
+    onJoinDiscord: () -> Unit = {},
     onOpenFeedback: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -84,8 +88,8 @@ fun FeedbackNoticeDialog(
                         width = 1.2.dp,
                         brush = Brush.linearGradient(
                             colors = listOf(
-                                CyanGlow.copy(alpha = 0.65f),
-                                Color.White.copy(alpha = 0.16f),
+                                DiscordBlurple.copy(alpha = 0.80f),
+                                CyanGlow.copy(alpha = 0.40f),
                                 EmeraldBreeze.copy(alpha = 0.45f)
                             )
                         ),
@@ -105,8 +109,8 @@ fun FeedbackNoticeDialog(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = CyanGlow.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, CyanGlow.copy(alpha = 0.60f))
+                            color = DiscordBlurple.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, DiscordBlurpleGlow.copy(alpha = 0.65f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -114,16 +118,16 @@ fun FeedbackNoticeDialog(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    imageVector = WeatherIcons.Send,
+                                    imageVector = WeatherIcons.Discord,
                                     contentDescription = null,
-                                    tint = CyanGlow,
-                                    modifier = Modifier.size(14.dp)
+                                    tint = DiscordBlurpleGlow,
+                                    modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = if (isGreek) "ΣΥΝΤΟΜΗ ΣΗΜΕΙΩΣΗ" else "QUICK NOTE",
+                                    text = if (isGreek) "DISCORD & ΣΧΟΛΙΑ" else "DISCORD & FEEDBACK",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = CyanGlow
+                                    color = Color.White
                                 )
                             }
                         }
@@ -155,27 +159,27 @@ fun FeedbackNoticeDialog(
                                 .background(
                                     Brush.linearGradient(
                                         colors = listOf(
-                                            CyanGlow.copy(alpha = 0.25f),
-                                            EmeraldBreeze.copy(alpha = 0.20f)
+                                            DiscordBlurple.copy(alpha = 0.35f),
+                                            CyanGlow.copy(alpha = 0.22f)
                                         )
                                     )
                                 )
-                                .border(1.dp, CyanGlow.copy(alpha = 0.50f), CircleShape),
+                                .border(1.dp, DiscordBlurpleGlow.copy(alpha = 0.60f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = WeatherIcons.AutoAwesome,
+                                imageVector = WeatherIcons.Discord,
                                 contentDescription = null,
-                                tint = EmeraldBreeze,
+                                tint = Color.White,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
 
                         Text(
                             text = if (isGreek) {
-                                "Βοηθήστε να βελτιώσουμε το Zephyr"
+                                "Μπες στο Discord & Στείλε Σχόλια"
                             } else {
-                                "Help Improve Zephyr Weather"
+                                "Join Our Discord & Send Feedback"
                             },
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.ExtraBold,
@@ -188,26 +192,53 @@ fun FeedbackNoticeDialog(
 
                     Text(
                         text = if (isGreek) {
-                            "Πατήστε τα Σχόλια στις Ρυθμίσεις όποτε θέλετε για να στείλετε ιδέες, σφάλματα ή τι θα θέλατε να προστεθεί. Κάθε μήνυμα με βοηθά να κάνω την εφαρμογή καλύτερη για όλους."
+                            "Μπείτε στον επίσημο Discord server του Zephyr Weather για να στείλετε σχόλια, αναφορές σφαλμάτων και ιδέες — ή χρησιμοποιήστε τα Σχόλια στις Ρυθμίσεις."
                         } else {
-                            "Tap Feedback in Settings anytime to share ideas, spot bugs, or tell us what you'd like to see next. Every note helps improve the app for everyone."
+                            "Join our official Zephyr Weather Discord server to share feedback, report bugs, and suggest new features — or send feedback anytime in Settings."
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.84f)
+                        color = Color.White.copy(alpha = 0.86f)
                     )
 
                     Spacer(modifier = Modifier.height(18.dp))
 
                     Button(
-                        onClick = onOpenFeedback,
+                        onClick = onJoinDiscord,
                         shape = RoundedCornerShape(22.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = EmeraldBreeze,
-                            contentColor = Color(0xFF04141F)
+                            containerColor = DiscordBlurple,
+                            contentColor = Color.White
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp)
+                            .testTag("feedback_notice_discord_button")
+                    ) {
+                        Icon(
+                            imageVector = WeatherIcons.Discord,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isGreek) "Είσοδος στο Discord" else "Join Discord Server",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = onOpenFeedback,
+                        shape = RoundedCornerShape(22.dp),
+                        border = BorderStroke(1.dp, EmeraldBreeze.copy(alpha = 0.65f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = EmeraldBreeze
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .testTag("feedback_notice_cta_button")
                     ) {
                         Icon(
@@ -217,13 +248,13 @@ fun FeedbackNoticeDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (isGreek) "Άνοιγμα Σχολίων" else "Send Feedback",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold
+                            text = if (isGreek) "Αποστολή Σχολίων" else "Send Feedback",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     OutlinedButton(
                         onClick = onDismiss,

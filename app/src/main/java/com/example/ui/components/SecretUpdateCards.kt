@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -222,6 +223,7 @@ fun HyperLocalRainAndCommuteCard(
                     color = CyanZephyr.copy(alpha = 0.18f),
                     border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.45f)),
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(50))
                         .clickable { onNavigateToRadar() }
                 ) {
@@ -314,7 +316,7 @@ fun HyperLocalRainAndCommuteCard(
             ) {
                 CommuteWindowPill(
                     label = if (isGreek) "ΠΡΩΙΝΗ ΜΕΤΑΚΙΝΗΣΗ" else "MORNING COMMUTE",
-                    hourLabel = morningSlot?.displayHour ?: "08:00",
+                    hourLabel = units.formatHourlyLabel(morningSlot?.displayHour ?: "08:00", isGreek = isGreek),
                     tempLabel = units.formatTemp(morningSlot?.tempC ?: bundle.current.tempC),
                     rainProb = morningSlot?.precipProbability ?: 0,
                     windLabel = units.formatWind(morningSlot?.windSpeedKmh ?: bundle.current.windSpeedKmh),
@@ -325,7 +327,7 @@ fun HyperLocalRainAndCommuteCard(
                 )
                 CommuteWindowPill(
                     label = if (isGreek) "ΒΡΑΔΙΝΗ ΕΠΙΣΤΡΟΦΗ" else "EVENING COMMUTE",
-                    hourLabel = eveningSlot?.displayHour ?: "18:00",
+                    hourLabel = units.formatHourlyLabel(eveningSlot?.displayHour ?: "18:00", isGreek = isGreek),
                     tempLabel = units.formatTemp(eveningSlot?.tempC ?: bundle.current.tempC),
                     rainProb = eveningSlot?.precipProbability ?: 0,
                     windLabel = units.formatWind(eveningSlot?.windSpeedKmh ?: bundle.current.windSpeedKmh),
@@ -413,7 +415,7 @@ fun EnsembleConfidenceAndSaharaDustCard(
 
     // 1. Sahara Dust (Αφρικανική Σκόνη) from PM10 & Southerly wind component (Νοτιάς)
     val pm10 = bundle.airQuality.pm10
-    val windDeg = bundle.current.windDirectionDeg
+    val windDeg = ((bundle.current.windDirectionDeg % 360) + 360) % 360
     val isSouthFlow = windDeg in 125..235
     val saharaDustStatus = remember(pm10, isSouthFlow, isGreek) {
         computeSaharaDustLevel(pm10, isSouthFlow, isGreek)
@@ -940,9 +942,19 @@ fun WeekendOutlookAndQuickShareCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (saturdayDay != null) {
+                    val satSubLabel = if (isGreek) {
+                        when (saturdayDay.dayLabel.trim().lowercase(Locale.US)) {
+                            "today" -> "Σήμερα"
+                            "tomorrow" -> "Αύριο"
+                            "sat", "saturday" -> "Σάβ"
+                            else -> saturdayDay.dayLabel
+                        }
+                    } else {
+                        saturdayDay.dayLabel
+                    }
                     CommuteWindowPill(
                         label = if (isGreek) "ΣΑΒΒΑΤΟ" else "SATURDAY",
-                        hourLabel = saturdayDay.dayLabel,
+                        hourLabel = satSubLabel,
                         tempLabel = "${units.formatTemp(saturdayDay.maxTempC)} / ${units.formatTemp(saturdayDay.minTempC)}",
                         rainProb = saturdayDay.maxPrecipProb,
                         windLabel = units.formatWind(saturdayDay.windMaxKmh),
@@ -953,9 +965,19 @@ fun WeekendOutlookAndQuickShareCard(
                     )
                 }
                 if (sundayDay != null) {
+                    val sunSubLabel = if (isGreek) {
+                        when (sundayDay.dayLabel.trim().lowercase(Locale.US)) {
+                            "today" -> "Σήμερα"
+                            "tomorrow" -> "Αύριο"
+                            "sun", "sunday" -> "Κυρ"
+                            else -> sundayDay.dayLabel
+                        }
+                    } else {
+                        sundayDay.dayLabel
+                    }
                     CommuteWindowPill(
                         label = if (isGreek) "ΚΥΡΙΑΚΗ" else "SUNDAY",
-                        hourLabel = sundayDay.dayLabel,
+                        hourLabel = sunSubLabel,
                         tempLabel = "${units.formatTemp(sundayDay.maxTempC)} / ${units.formatTemp(sundayDay.minTempC)}",
                         rainProb = sundayDay.maxPrecipProb,
                         windLabel = units.formatWind(sundayDay.windMaxKmh),

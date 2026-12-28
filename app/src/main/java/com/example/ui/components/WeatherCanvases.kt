@@ -3616,8 +3616,8 @@ fun TenDayRangeBar(
     modifier: Modifier = Modifier
 ) {
     val totalSpan = (overallMaxC - overallMinC).coerceAtLeast(1.0)
-    val targetStart = ((dayMinC - overallMinC) / totalSpan).toFloat().coerceIn(0f, 1f)
-    val targetEnd = ((dayMaxC - overallMinC) / totalSpan).toFloat().coerceIn(targetStart + 0.06f, 1f)
+    val targetStart = ((dayMinC - overallMinC) / totalSpan).toFloat().coerceIn(0f, 0.94f)
+    val targetEnd = ((dayMaxC - overallMinC) / totalSpan).toFloat().coerceIn((targetStart + 0.06f).coerceAtMost(1f), 1f)
     // Read animated states strictly inside Canvas draw phase -> ZERO recompositions while bars settle
     val startFractionState = androidx.compose.animation.core.animateFloatAsState(
         targetValue = targetStart,
@@ -3640,6 +3640,7 @@ fun TenDayRangeBar(
     Canvas(modifier = modifier.height(10.dp)) {
         val w = size.width
         val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
         val barH = 7.dp.toPx()
         val barTop = (h - barH) / 2f
         val radius = CornerRadius(barH / 2f, barH / 2f)
@@ -3683,7 +3684,9 @@ fun TenDayRangeBar(
 
         if (currentTempC != null) {
             val dotFrac = ((currentTempC - overallMinC) / totalSpan).toFloat().coerceIn(0f, 1f)
-            val dotX = (w * dotFrac).coerceIn(barH / 2f, w - barH / 2f)
+            val minDotX = barH / 2f
+            val maxDotX = (w - barH / 2f).coerceAtLeast(minDotX)
+            val dotX = (w * dotFrac).coerceIn(minDotX, maxDotX)
             val p = sharedPhase?.value ?: 0f
             val pulse = 1.0f + 0.18f * sin(p * ICON_TWO_PI * 2f)
             drawCircle(

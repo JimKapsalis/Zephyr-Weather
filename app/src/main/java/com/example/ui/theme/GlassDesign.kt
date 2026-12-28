@@ -276,7 +276,9 @@ fun ZephyrTelemetryBar(
             )
         }
 
-        val dotX = (size.width * clamped).coerceIn(barHeight, size.width - barHeight)
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
+        val maxDotX = (size.width - barHeight).coerceAtLeast(barHeight)
+        val dotX = (size.width * clamped).coerceIn(barHeight, maxDotX)
         val dotY = size.height / 2f
         drawCircle(
             color = CyanGlow.copy(alpha = 0.42f),

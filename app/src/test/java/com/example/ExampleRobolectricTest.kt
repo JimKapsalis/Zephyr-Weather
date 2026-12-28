@@ -747,38 +747,32 @@ class ExampleRobolectricTest {
     @Test
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
-        assertEquals("1.53", BuildConfig.VERSION_NAME)
-        assertEquals(35, BuildConfig.VERSION_CODE)
-        assertEquals("v1.53", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(35, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.53.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("v1.53", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.53.apk"))
+        assertEquals("1.5.3.1", BuildConfig.VERSION_NAME)
+        assertEquals(37, BuildConfig.VERSION_CODE)
+        assertEquals("v1.5.3.1", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(37, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.5.3.1.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("https://discord.gg/KHAWxW5aq", com.example.ui.WeatherViewModel.DISCORD_SERVER_INVITE_URL)
+        assertEquals("v1.5.3.1", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.3.1.apk"))
         assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.54", "v1.53"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.54.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.53", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.53.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.52.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.11.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.10.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.9.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.8.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.7.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.6.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.53"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.53"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.3.2", "v1.5.3.1"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.4.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.3.1", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.3.1.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.3.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.3.1"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.3.1"))
 
         // Verify drag-to-scrub bottom navigation bar coordinate mapping & clamping
         assertEquals(0, com.example.ui.components.resolveNavTabIndex(-40f, 500f, 5))
@@ -2125,6 +2119,304 @@ class ExampleRobolectricTest {
         assertEquals("v1.52.0.1", com.example.ui.WeatherViewModel.extractSemanticVersionToken("v1.52.0.1"))
         assertTrue(com.example.ui.WeatherViewModel.compareSemanticVersions("v1.52.0.1", "v1.52.0") > 0)
         assertEquals(0, com.example.ui.WeatherViewModel.compareSemanticVersions("v1.52-beta", "v1.52"))
+    }
+
+    @Test
+    fun `verify Florencia Colombia never gets Greece Time and stale Europe Athens rows self heal`() = kotlinx.coroutines.test.runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = WeatherDatabase.getInstance(context)
+        val cityDao = db.cityDao()
+        cityDao.deleteAllCities()
+
+        // 1. Default SavedCityEntity timezone must be "auto", never hardcoded "Europe/Athens"
+        val defaultFlorencia = SavedCityEntity(
+            id = 3682465L,
+            name = "Florencia",
+            regionName = "Caquetá",
+            countryName = "Colombia",
+            latitude = 1.6144,
+            longitude = -75.6062
+        )
+        assertEquals("auto", defaultFlorencia.timezoneId)
+        assertFalse(WeatherRepository.isGreeceLocation("Colombia", 1.6144, -75.6062))
+        assertTrue(WeatherRepository.isGreeceLocation("Greece", 37.9838, 23.7275))
+
+        // 2. Plausibility guard rejects Europe/Athens for Colombia and accepts America/Bogota
+        assertFalse(WeatherRepository.isTimezoneGeographicallyPlausible("Europe/Athens", 1.6144, -75.6062))
+        assertTrue(WeatherRepository.isTimezoneGeographicallyPlausible("America/Bogota", 1.6144, -75.6062))
+        assertTrue(WeatherRepository.isTimezoneGeographicallyPlausible("Europe/Athens", 37.9838, 23.7275))
+        assertTrue(WeatherRepository.isTimezoneGeographicallyPlausible("Asia/Shanghai", 39.4677, 75.9938)) // Xinjiang UTC+8
+
+        // 3. Coordinate-aware resolver never assigns Europe/Athens to Colombia
+        val prevTz = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Bogota"))
+            assertEquals(
+                "America/Bogota",
+                WeatherRepository.resolveEffectiveTimezoneForCity("Europe/Athens", 1.6144, -75.6062, "Colombia")
+            )
+            assertEquals(
+                "America/Bogota",
+                WeatherRepository.resolveEffectiveTimezoneForCity("auto", 1.6144, -75.6062, "Colombia")
+            )
+            val radarFrame = com.example.util.RainViewerFrame(
+                timestampSec = 1_766_750_400L, // 2025-12-26 12:00 UTC -> 07:00 America/Bogota
+                path = "/v2/radar/test",
+                isNowcast = false
+            )
+            assertEquals("07:00", radarFrame.formatClockLabel("auto", use24HourClock = true))
+
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Athens"))
+            assertEquals(
+                "GMT-05:00",
+                WeatherRepository.resolveEffectiveTimezoneForCity("Europe/Athens", 1.6144, -75.6062, "Colombia")
+            )
+            assertEquals(
+                "Europe/Athens",
+                WeatherRepository.resolveEffectiveTimezoneForCity("auto", 39.6390, 22.4191, "Greece")
+            )
+        } finally {
+            java.util.TimeZone.setDefault(prevTz)
+        }
+
+        // 4. Existing Room row + disk cache poisoned with Europe/Athens from v1.53 self-heal on startup & fetch
+        val poisonedFlorencia = defaultFlorencia.copy(timezoneId = "Europe/Athens")
+        cityDao.upsertCity(poisonedFlorencia)
+        val diskCache = com.example.data.WeatherBundleDiskCache(context)
+        val capturedRequestTimezones = mutableListOf<String>()
+        val fakeForecast = object : com.example.network.OpenMeteoForecastService {
+            override suspend fun getForecast(
+                latitude: Double,
+                longitude: Double,
+                elevation: Double?,
+                current: String,
+                minutely15: String?,
+                hourly: String,
+                daily: String,
+                timezone: String,
+                forecastDays: Int,
+                models: String?,
+                cellSelection: String
+            ): com.example.network.OpenMeteoForecastResponse {
+                capturedRequestTimezones.add(timezone)
+                val resolvedTz = if (timezone == "auto") "America/Bogota" else timezone
+                val todayIso = WeatherRepository.formatLiveDateIsoInTimezone(resolvedTz)
+                return com.example.network.OpenMeteoForecastResponse(
+                    latitude = latitude,
+                    longitude = longitude,
+                    elevation = 242.0,
+                    timezone = resolvedTz,
+                    current = com.example.network.CurrentDto(
+                        time = "${todayIso}T09:00",
+                        temperature2m = 27.0,
+                        relativeHumidity2m = 72,
+                        apparentTemperature = 29.0,
+                        isDay = 1,
+                        precipitation = 0.0,
+                        weatherCode = 2,
+                        cloudCover = 45,
+                        pressureMsl = 1012.0,
+                        windSpeed10m = 8.0,
+                        windDirection10m = 120,
+                        windGusts10m = 14.0
+                    ),
+                    hourly = com.example.network.HourlyDto(
+                        time = listOf("${todayIso}T09:00", "${todayIso}T10:00"),
+                        temperature2m = listOf(27.0, 28.0),
+                        apparentTemperature = listOf(29.0, 30.0),
+                        precipitationProbability = listOf(20, 25),
+                        precipitation = listOf(0.0, 0.0),
+                        weatherCode = listOf(2, 2),
+                        isDay = listOf(1, 1),
+                        windSpeed10m = listOf(8.0, 9.0),
+                        uvIndex = listOf(6.0, 7.0),
+                        relativeHumidity2m = listOf(72, 70),
+                        windGusts10m = listOf(14.0, 15.0),
+                        windDirection10m = listOf(120, 125),
+                        cloudCover = listOf(45, 50)
+                    ),
+                    daily = com.example.network.DailyDto(
+                        time = listOf(todayIso),
+                        weatherCode = listOf(2),
+                        temperature2mMax = listOf(31.0),
+                        temperature2mMin = listOf(22.0),
+                        sunrise = listOf("${todayIso}T05:55"),
+                        sunset = listOf("${todayIso}T17:58"),
+                        uvIndexMax = listOf(9.0),
+                        precipitationSum = listOf(0.5),
+                        precipitationProbabilityMax = listOf(30),
+                        windSpeed10mMax = listOf(14.0)
+                    )
+                )
+            }
+        }
+        val fakeAqi = object : com.example.network.OpenMeteoAirQualityService {
+            override suspend fun getAirQuality(
+                latitude: Double,
+                longitude: Double,
+                current: String,
+                timezone: String
+            ): com.example.network.OpenMeteoAirQualityResponse = com.example.network.OpenMeteoAirQualityResponse()
+        }
+        val repo = WeatherRepository(
+            cityDao = cityDao,
+            forecastService = fakeForecast,
+            airQualityService = fakeAqi,
+            diskCache = diskCache
+        )
+
+        // Save a poisoned Europe/Athens bundle to disk cache and verify loadCachedBundleFromDisk rejects it
+        val poisonedBundle = repo.buildInstantPreviewBundle(defaultFlorencia).copy(
+            timezoneId = "Europe/Athens",
+            isLiveNetwork = true
+        )
+        diskCache.saveBundle(poisonedBundle)
+        assertEquals(null, repo.loadCachedBundleFromDisk(poisonedFlorencia))
+
+        // Startup seeding heals the Room row from Europe/Athens -> auto
+        val healedCities = repo.ensureDefaultCitiesSeeded()
+        val healedFlorencia = healedCities.first { it.id == defaultFlorencia.id }
+        assertEquals("auto", healedFlorencia.timezoneId)
+
+        // Live fetch sends timezone="auto" even if called with poisoned entity, resolves America/Bogota, and saves it to Room
+        val liveBundle = repo.fetchWeatherForCity(poisonedFlorencia, lightweightBackgroundMode = true)
+        assertTrue(capturedRequestTimezones.isNotEmpty())
+        assertTrue(capturedRequestTimezones.all { it == "auto" })
+        assertEquals("America/Bogota", liveBundle.timezoneId)
+        val persistedAfterFetch = cityDao.getAllCitiesOnce().first { it.id == defaultFlorencia.id }
+        assertEquals("America/Bogota", persistedAfterFetch.timezoneId)
+        assertEquals("America/Bogota", repo.loadCachedBundleFromDisk(persistedAfterFetch)?.timezoneId)
+    }
+
+    @Test
+    fun `verify audit regression fixes across models, repository, astronomy, alerts, and updater`() {
+        // 1. Negative wind direction must normalize cleanly without ArrayIndexOutOfBoundsException
+        val negWind = com.example.model.CurrentWeatherTelemetry(
+            tempC = 20.0,
+            feelsLikeC = 20.0,
+            highC = 24.0,
+            lowC = 14.0,
+            humidity = 50,
+            dewPointC = 9.0,
+            windSpeedKmh = 12.0,
+            windGustsKmh = 20.0,
+            windDirectionDeg = -45,
+            pressureHpa = 1015.0,
+            visibilityKm = 10.0,
+            uvIndex = 3.0,
+            cloudCoverPercent = 10,
+            precipitationMm = 0.0,
+            weatherCode = 0,
+            isDay = true
+        )
+        assertEquals("NW", negWind.windCardinal)
+        assertEquals("N", negWind.copy(windDirectionDeg = -360).windCardinal)
+
+        // 2. Non-Greek homonym "Athens, Georgia" must NOT collide with Athens, Greece (2643710L)
+        val athensGreeceId = WeatherRepository.resolveCanonicalCityId("Athens", 37.9838, 23.7275)
+        val athensGeorgiaId = WeatherRepository.resolveCanonicalCityId("Athens", 33.9519, -83.3576)
+        assertEquals(2643710L, athensGreeceId)
+        assertTrue("Athens GA must not collide with Athens Greece", athensGeorgiaId != 2643710L)
+        assertTrue("Canonical city ID must always be positive", athensGeorgiaId > 0L)
+
+        // 3. Haversine distance must remain finite for identical and antipodal coordinates
+        val samePoint = com.example.data.WebcamRepository.haversineDistanceKm(37.98, 23.72, 37.98, 23.72)
+        val antipodal = com.example.data.WebcamRepository.haversineDistanceKm(0.0, 0.0, 0.0, 180.0)
+        assertTrue(samePoint.isFinite() && samePoint == 0.0)
+        assertTrue(antipodal.isFinite() && antipodal > 19_900.0)
+
+        // 4. LunarAstronomy must parse ISO sunrise/sunset timestamps without silently falling back
+        val lunarIso = com.example.util.LunarAstronomy.compute(
+            sunriseLabel = "2026-05-01T06:24",
+            sunsetLabel = "2026-05-01T20:18",
+            timezoneId = "Europe/Athens"
+        )
+        val lunarPlain = com.example.util.LunarAstronomy.compute(
+            sunriseLabel = "06:24",
+            sunsetLabel = "20:18",
+            timezoneId = "Europe/Athens"
+        )
+        assertEquals(lunarPlain.moonriseTime, lunarIso.moonriseTime)
+        assertEquals(lunarPlain.moonsetTime, lunarIso.moonsetTime)
+
+        // 5. GitHub release selector must pick the newer release's own APK over an older CURRENT_APK_FILENAME asset
+        val mixedRelease = com.example.network.GitHubReleaseResponse(
+            tagName = "v1.55",
+            name = "Zephyr Weather v1.55",
+            htmlUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.55",
+            assets = listOf(
+                com.example.network.GitHubReleaseAssetDto(
+                    name = com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME,
+                    browserDownloadUrl = "https://example.com/old.apk",
+                    downloadCount = 10
+                ),
+                com.example.network.GitHubReleaseAssetDto(
+                    name = "ZephyrWeather.1.55.apk",
+                    browserDownloadUrl = "https://example.com/new-1.55.apk",
+                    downloadCount = 5
+                )
+            )
+        )
+        val resolved = com.example.ui.WeatherViewModel.resolveBestGitHubRelease(
+            releases = listOf(mixedRelease),
+            owner = "JimKapsalis",
+            repo = "Zephyr-Weather"
+        )
+        assertTrue(resolved != null)
+        assertEquals("ZephyrWeather.1.55.apk", resolved!!.apkFileName)
+        assertEquals("https://example.com/new-1.55.apk", resolved.downloadUrl)
+
+        // 6. SevereWeatherNotifier must respect 12h clock mode and Greek localization for upcoming onset hours
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = WeatherDatabase.getInstance(context)
+        val repo = WeatherRepository(db.cityDao())
+        val athensEntity = SavedCityEntity(
+            id = 2643710L,
+            name = "Athens",
+            regionName = "Attica",
+            countryName = "Greece",
+            latitude = 37.9838,
+            longitude = 23.7275,
+            timezoneId = "Europe/Athens"
+        )
+        val baseBundle = repo.buildInstantPreviewBundle(athensEntity)
+        val stormHour = baseBundle.hourly.first().copy(
+            displayHour = "18:00",
+            weatherCode = 95,
+            precipProbability = 90,
+            precipMm = 8.5,
+            windSpeedKmh = 35.0,
+            windGustsKmh = 55.0
+        )
+        val stormBundle = baseBundle.copy(
+            current = baseBundle.current.copy(weatherCode = 1, precipitationMm = 0.0, windSpeedKmh = 12.0, windGustsKmh = 18.0),
+            hourly = listOf(
+                baseBundle.hourly.first().copy(displayHour = "Now", weatherCode = 1, precipProbability = 10, precipMm = 0.0),
+                stormHour
+            )
+        )
+        val alerts12hEn = com.example.util.SevereWeatherNotifier.evaluateAllActiveAlerts(
+            bundle = stormBundle,
+            units = WeatherUnits(use24HourClock = false),
+            language = com.example.model.AppLanguage.ENGLISH,
+            emyAlertsEnabled = true,
+            rainAlertsEnabled = true
+        )
+        assertTrue(
+            "12h English alert should format 18:00 as 6:00 PM, got: ${alerts12hEn.map { it.message }}",
+            alerts12hEn.any { it.message.contains("6:00 PM") }
+        )
+        val alertsGr = com.example.util.SevereWeatherNotifier.evaluateAllActiveAlerts(
+            bundle = stormBundle,
+            units = WeatherUnits(use24HourClock = true),
+            language = com.example.model.AppLanguage.GREEK,
+            emyAlertsEnabled = true,
+            rainAlertsEnabled = true
+        )
+        assertTrue(
+            "Greek alert should localize onset time without raw 'Soon'",
+            alertsGr.isNotEmpty() && alertsGr.none { it.message.contains("Soon") }
+        )
     }
 
     private fun syncRealAppScreenshots(assetsDir: java.io.File) {

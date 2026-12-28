@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -108,10 +110,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.53 (Build 35)",
+    appVersionLabel: String = "v1.5.3.1 (Build 37)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.53",
+    latestReleaseTag: String = "v1.5.3.1",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 0,
@@ -123,6 +125,7 @@ fun SettingsTabScreen(
     onOpenGitHubReleaseDownload: (directApk: Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
     onSendFeedbackEmail: (category: String, rating: Int, message: String) -> Unit = { _, _, _ -> },
+    onJoinDiscord: () -> Unit = {},
     scrollToFeedbackPending: Boolean = false,
     onFeedbackScrollHandled: () -> Unit = {},
     onScrollingChanged: (Boolean) -> Unit = {},
@@ -143,8 +146,8 @@ fun SettingsTabScreen(
     }
     LaunchedEffect(scrollToFeedbackPending) {
         if (scrollToFeedbackPending) {
-            // Preceding items: intro, language, gps, units, providers_header, providers[], refresh, alerts
-            val feedbackItemIndex = 7 + WeatherProvider.entries.size
+            // Preceding items: intro, discord, language, gps, units, providers_header, providers[], refresh, alerts
+            val feedbackItemIndex = 8 + WeatherProvider.entries.size
             listState.animateScrollToItem(feedbackItemIndex)
             onFeedbackScrollHandled()
         }
@@ -228,6 +231,134 @@ fun SettingsTabScreen(
                         slideDistanceDp = 10.dp
                     )
             )
+        }
+
+        // Top Section: Official Discord Community Server
+        item(key = "settings_discord_community", contentType = "discord_community") {
+            val discordBlurple = Color(0xFF5865F2)
+            val discordBlurpleGlow = Color(0xFF8EA1E1)
+            Column(
+                modifier = Modifier.zephyrSmoothReveal(
+                    revealKey = "settings_discord_community",
+                    revealedKeys = revealedSettingsKeys,
+                    delayMillis = 20
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SettingSectionHeader(
+                    icon = WeatherIcons.Discord,
+                    title = if (isGreek) "Κοινότητα Discord" else "Discord Community",
+                    subtitle = if (isGreek) {
+                        "Μπείτε στον server μας για σχόλια, ιδέες & υποστήριξη"
+                    } else {
+                        "Join our server for feedback, bug reports & community updates"
+                    }
+                )
+
+                ZephyrGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_discord_card"),
+                    cornerRadius = 26.dp,
+                    accentColor = discordBlurple,
+                    elevated = true,
+                    borderWidth = 1.4.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = discordBlurple.copy(alpha = 0.28f),
+                                border = BorderStroke(1.dp, discordBlurpleGlow.copy(alpha = 0.65f)),
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = WeatherIcons.Discord,
+                                        contentDescription = "Discord",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(23.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isGreek) "Επίσημος Discord Server" else "Official Zephyr Discord",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "discord.gg/KHAWxW5aq",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = discordBlurpleGlow
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = if (isGreek) {
+                                "Στείλτε σχόλια απευθείας, αναφέρετε σφάλματα, προτείνετε νέες λειτουργίες και δείτε πρώτοι τις νέες εκδόσεις."
+                            } else {
+                                "Send feedback directly, report bugs, suggest features, and get notified first when new builds drop."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.84f)
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = discordBlurple,
+                            border = BorderStroke(1.dp, discordBlurpleGlow.copy(alpha = 0.70f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable { onJoinDiscord() }
+                                .testTag("settings_join_discord_button")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = WeatherIcons.Discord,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (isGreek) "Είσοδος στο Discord" else "Join Discord Server",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = WeatherIcons.OpenInNew,
+                                    contentDescription = null,
+                                    tint = Color.White.copy(alpha = 0.90f),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Section 1: App Language / Γλώσσα
@@ -1061,6 +1192,7 @@ fun SettingsTabScreen(
                                         color = if (star <= rating) AmberSol.copy(alpha = 0.22f) else Color(0xFF0A192F).copy(alpha = 0.70f),
                                         border = BorderStroke(1.2.dp, if (star <= rating) AmberSol else Color.White.copy(alpha = 0.16f)),
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .size(32.dp)
                                             .clip(CircleShape)
                                             .clickable { rating = star }
@@ -1222,14 +1354,14 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.53 Build 35)
+        // Section 8: GitHub Releases App Updater (v1.5.3.1 Build 37)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## Zephyr Weather v1.53 (Build 35)\n• Διορθώσεις ζώνης ώρας (GMT/UTC/auto), ρητή ζώνη στα αιτήματα Open-Meteo & πλήρης μορφοποίηση ρολογιού 12h/24h.\n• Νέο εικονίδιο χιονιού στα widgets, ασφαλείς ανανεώσεις, ελληνικές ημέρες & καθαρισμός GPS.\n• Σταθερότητα Android 17, συνέπεια ουρανού/βροχής, ταχύτητα νεφών βάσει ανέμου, ενοποιημένο cache & αναλυτής εκδόσεων."
+                    "## Zephyr Weather v1.5.3.1 (Build 37)\n• Ραντάρ: Προσθήκη διαδραστικής πιθανότητας βροχής για τις επόμενες 12 ώρες με μπάρες ανά ώρα.\n• Σταθερότητα & Crashes: Διόρθωση crashes σε μπάρες θερμοκρασίας/τηλεμετρίας, αρνητικές μοίρες ανέμου, αποστάσεις καμερών και αποδέσμευση bitmaps δορυφορικού χάρτη.\n• Πόλεις, Cache & Ζώνες Ώρας: Αποφυγή σύγκρουσης ομώνυμων πόλεων, συγχρονισμένες εγγραφές cache, σωστή ευθυγράμμιση ώρας/ήλιου σε widgets και επιδιόρθωση τάσης πίεσης 3ώρου.\n• Ώρα, Μονάδες & Ελληνικά: Πλήρης υποστήριξη 12ωρου ρολογιού & μονάδων inHg/in, ζωντανό ρολόι στο παρατηρητήριο, σωστή επιλογή νεότερου APK από GitHub και πλήρης ελληνική απόδοση."
                 } else {
-                    "## Zephyr Weather v1.53 (Build 35)\n• Timezone fixes (GMT/UTC/auto), explicit Open-Meteo timezones, and full 12h/24h clock formatting across cards & widgets.\n• Dedicated snow widget icon, race-safe widget refreshes, Greek short day names & cleaner GPS cleanup.\n• Android 17 crash hardening, sky/rain consistency, wind-speed cloud drift, unified cache keys, model offsets & hardened version parser."
+                    "## Zephyr Weather v1.5.3.1 (Build 37)\n• Radar Next 12h Rain Chance: Added an interactive 12-hour chance-of-rain breakdown with hourly bars and 12h peak/total summary right inside the Radar tab.\n• Stability & Crash Fixes: Fixed bounds crashes in 10-day range & telemetry bars, negative wind degree indexing, antipodal haversine NaN, and satellite tile bitmap recycling.\n• Cities, Cache & Sync: Fixed homonym city ID/deletion collisions, synchronized disk cache writes, wall-clock alignment for cached bundles & widgets, 3h pressure trend offsets, and model-switch job races.\n• Clock, Units, Localization & Updater: Fixed 12-hour clock formatting, inHg/inch units, live observatory clock ticking, widget unit/language sync, Greek alert/card labels, touch targets, and newest GitHub APK asset selection."
                 }
             }
 
@@ -1356,12 +1488,12 @@ fun SettingsTabScreen(
                                         color = Color.White
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
-                                    val lastCheckText = remember(lastBackgroundUpdateCheckEpochMs, isGreek) {
+                                    val lastCheckText = remember(lastBackgroundUpdateCheckEpochMs, isGreek, units.use24HourClock) {
                                         if (lastBackgroundUpdateCheckEpochMs <= 0L) {
                                             null
                                         } else {
-                                            val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                                            val timeStr = fmt.format(java.util.Date(lastBackgroundUpdateCheckEpochMs))
+                                            val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+                                            val timeStr = units.formatClock(fmt.format(java.util.Date(lastBackgroundUpdateCheckEpochMs)))
                                             if (isGreek) "Τελευταίος έλεγχος $timeStr" else "Last checked $timeStr"
                                         }
                                     }

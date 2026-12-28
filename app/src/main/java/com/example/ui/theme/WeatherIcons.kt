@@ -1898,6 +1898,40 @@ object WeatherIcons {
             close()
         }
     }
+    val Discord: ImageVector by lazy {
+        buildMaterialIcon("Discord") {
+            moveTo(19.27f, 5.33f)
+            curveTo(17.94f, 4.71f, 16.5f, 4.26f, 15f, 4f)
+            curveTo(14.81f, 4.33f, 14.6f, 4.77f, 14.45f, 5.12f)
+            curveTo(12.84f, 4.88f, 11.24f, 4.88f, 9.65f, 5.12f)
+            curveTo(9.5f, 4.77f, 9.28f, 4.33f, 9.09f, 4f)
+            curveTo(7.59f, 4.26f, 6.15f, 4.71f, 4.82f, 5.33f)
+            curveTo(2.12f, 9.4f, 1.38f, 13.37f, 1.75f, 17.28f)
+            curveTo(3.52f, 18.6f, 5.24f, 19.4f, 6.93f, 19.93f)
+            curveTo(7.35f, 19.35f, 7.72f, 18.73f, 8.04f, 18.08f)
+            curveTo(7.43f, 17.85f, 6.85f, 17.56f, 6.3f, 17.23f)
+            curveTo(6.45f, 17.12f, 6.59f, 17.01f, 6.73f, 16.89f)
+            curveTo(10.08f, 18.45f, 13.73f, 18.45f, 17.04f, 16.89f)
+            curveTo(17.18f, 17.01f, 17.32f, 17.12f, 17.47f, 17.23f)
+            curveTo(16.92f, 17.56f, 16.34f, 17.85f, 15.73f, 18.08f)
+            curveTo(16.05f, 18.73f, 16.42f, 19.35f, 16.84f, 19.93f)
+            curveTo(18.53f, 19.4f, 20.25f, 18.6f, 22.02f, 17.28f)
+            curveTo(22.46f, 12.74f, 21.28f, 8.81f, 19.27f, 5.33f)
+            close()
+            moveTo(8.68f, 14.88f)
+            curveTo(7.69f, 14.88f, 6.88f, 13.97f, 6.88f, 12.85f)
+            curveTo(6.88f, 11.73f, 7.67f, 10.82f, 8.68f, 10.82f)
+            curveTo(9.69f, 10.82f, 10.5f, 11.73f, 10.48f, 12.85f)
+            curveTo(10.48f, 13.97f, 9.69f, 14.88f, 8.68f, 14.88f)
+            close()
+            moveTo(15.32f, 14.88f)
+            curveTo(14.33f, 14.88f, 13.52f, 13.97f, 13.52f, 12.85f)
+            curveTo(13.52f, 11.73f, 14.31f, 10.82f, 15.32f, 10.82f)
+            curveTo(16.33f, 10.82f, 17.14f, 11.73f, 17.12f, 12.85f)
+            curveTo(17.12f, 13.97f, 16.33f, 14.88f, 15.32f, 14.88f)
+            close()
+        }
+    }
     /**
      * Navigation Bar Tab 3 (Cameras): Multi-color 3D Liquid Glass Live Sky Camera with
      * metallic sapphire housing, multi-coated cyan-violet optical lens, specular glass glare,

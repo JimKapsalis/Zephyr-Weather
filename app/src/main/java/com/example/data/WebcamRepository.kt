@@ -174,6 +174,14 @@ class WebcamRepository(
                     cameras = mapped,
                     fetchedAtMs = now
                 )
+                if (memoryCache.size >= 32) {
+                    val expiryCutoff = now - CACHE_TTL_MS
+                    memoryCache.entries.removeIf { it.value.fetchedAtMs < expiryCutoff }
+                    if (memoryCache.size >= 32) {
+                        val oldestKey = memoryCache.entries.minByOrNull { it.value.fetchedAtMs }?.key
+                        if (oldestKey != null) memoryCache.remove(oldestKey)
+                    }
+                }
                 memoryCache[cacheKey] = CachedWebcamBatch(ready, now)
                 ready
             }
@@ -348,9 +356,9 @@ class WebcamRepository(
             val r = 6371.0
             val dLat = Math.toRadians(lat2 - lat1)
             val dLon = Math.toRadians(lon2 - lon1)
-            val a = sin(dLat / 2.0) * sin(dLat / 2.0) +
+            val a = (sin(dLat / 2.0) * sin(dLat / 2.0) +
                 cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
-                sin(dLon / 2.0) * sin(dLon / 2.0)
+                sin(dLon / 2.0) * sin(dLon / 2.0)).coerceIn(0.0, 1.0)
             val c = 2.0 * atan2(sqrt(a), sqrt(1.0 - a))
             return r * c
         }

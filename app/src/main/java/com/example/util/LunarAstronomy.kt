@@ -118,7 +118,9 @@ object LunarAstronomy {
     }
 
     private fun parseClockMinutes(label: String, fallback: Int): Int {
-        val parts = label.trim().split(":")
+        val trimmed = label.trim()
+        val clockPart = trimmed.substringAfter('T', trimmed)
+        val parts = clockPart.split(":")
         if (parts.size < 2) return fallback
         val h = parts[0].toIntOrNull() ?: return fallback
         val m = parts[1].take(2).toIntOrNull() ?: return fallback

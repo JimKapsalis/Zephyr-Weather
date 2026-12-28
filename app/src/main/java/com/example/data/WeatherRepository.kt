@@ -48,7 +48,14 @@ class WeatherRepository(
         city: SavedCityEntity,
         provider: com.example.model.WeatherProvider = com.example.model.WeatherProvider.BEST_MATCH
     ): CityWeatherBundle {
-        val previewKey = "${city.id}_${provider.id}_${city.cachedTempC}_${city.cachedWeatherCode}_${city.cachedIsDay}_${city.elevationMeters}"
+        val effectiveTz = resolveEffectiveTimezoneForCity(
+            timezoneId = city.timezoneId,
+            latitude = city.latitude,
+            longitude = city.longitude,
+            countryName = city.countryName
+        )
+        val previewDateKey = formatLiveDateIsoInTimezone(effectiveTz)
+        val previewKey = "${city.id}_${provider.id}_${effectiveTz}_${previewDateKey}_${city.cachedTempC}_${city.cachedHighC}_${city.cachedLowC}_${city.cachedWeatherCode}_${city.cachedIsDay}_${city.cachedAqi}_${city.elevationMeters}"
         instantPreviewCache[previewKey]?.let { cached ->
             return cached.copy(
                 cityId = city.id,
@@ -85,7 +92,13 @@ class WeatherRepository(
         city: SavedCityEntity,
         provider: com.example.model.WeatherProvider = com.example.model.WeatherProvider.BEST_MATCH
     ): CityWeatherBundle? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val localDateKey = formatLiveDateIsoInTimezone(city.timezoneId)
+        val effectiveCityTz = resolveEffectiveTimezoneForCity(
+            timezoneId = city.timezoneId,
+            latitude = city.latitude,
+            longitude = city.longitude,
+            countryName = city.countryName
+        )
+        val localDateKey = formatLiveDateIsoInTimezone(effectiveCityTz)
         val cacheKey = buildBundleCacheKey(city.id, provider, localDateKey, city.latitude, city.longitude)
         val mem = bundleCache[cacheKey]
         val disk = diskCache?.loadBundle(city.id, provider)
@@ -98,7 +111,12 @@ class WeatherRepository(
             else -> mem
         } ?: return@withContext null
 
-        val refreshed = alignBundleToWallClock(freshest, localDateKey).copy(
+        if (!isTimezoneGeographicallyPlausible(freshest.timezoneId, city.latitude, city.longitude)) {
+            return@withContext null
+        }
+
+        val bundleDateKey = formatLiveDateIsoInTimezone(freshest.timezoneId)
+        val refreshed = alignBundleToWallClock(freshest, bundleDateKey).copy(
             cityId = city.id,
             cityName = city.name,
             regionName = city.regionName,
@@ -106,7 +124,7 @@ class WeatherRepository(
         )
 
         if (refreshed.isLiveNetwork &&
-            refreshed.daily.firstOrNull()?.dateIso == localDateKey &&
+            refreshed.daily.firstOrNull()?.dateIso == bundleDateKey &&
             freshest.hourly.indexOfFirst { it.isoTime.startsWith(liveHourPrefixFor(freshest.timezoneId)) } <= 0
         ) {
             bundleCache[cacheKey] = refreshed
@@ -144,7 +162,7 @@ class WeatherRepository(
         }
         val todayItem = alignedDaily.firstOrNull()
         val liveSunProgress = if (todayItem != null) {
-            computeSunProgress(liveClock, todayItem.sunriseTime, todayItem.sunsetTime)
+            computeSunProgress("${localDateKey}T$liveClock", todayItem.sunriseTime, todayItem.sunsetTime)
         } else {
             bundle.sunProgressFraction
         }
@@ -362,7 +380,10 @@ class WeatherRepository(
         }
         val countryName = cleanCountry ?: reverse?.third ?: nearest?.third ?: ""
         val regionName = sanitizedRegion ?: reverse?.second ?: nearest?.second ?: countryName.ifBlank { "Local" }
-        val effectiveTimezone = resolveEffectiveTimezoneId(rawTimezone)
+        val effectiveTimezone = rawTimezone?.trim()
+            ?.takeIf { isTimezoneGeographicallyPlausible(it, lat, lon) }
+            ?.let { resolveEffectiveTimezoneId(it) }
+            ?: "auto"
 
         val resolvedId = resolveCanonicalCityId(cityName, lat, lon)
         return SavedCityEntity(
@@ -450,6 +471,16 @@ class WeatherRepository(
                             } else normalized
                         }
                         else -> normalized
+                    }
+
+                    // Self-heal stale or default timezones (e.g., Europe/Athens previously saved on non-Greek cities)
+                    if (normalized.timezoneId.isNotBlank() &&
+                        !normalized.timezoneId.equals("auto", ignoreCase = true) &&
+                        !isTimezoneGeographicallyPlausible(normalized.timezoneId, normalized.latitude, normalized.longitude)
+                    ) {
+                        val healed = normalized.copy(timezoneId = "auto")
+                        cityDao.upsertCity(healed)
+                        normalized = healed
                     }
 
                     // Preserve legitimate cached rain/weather codes across launches so instant preview matches reality.
@@ -1029,7 +1060,7 @@ class WeatherRepository(
 
     suspend fun deleteCity(cityId: Long) {
         runCatching { cityDao.deleteCityById(cityId) }
-        diskCache?.clearCity(cityId)
+        clearCityDiskCache(cityId)
         aqiCache.remove(cityId)
     }
 
@@ -1044,12 +1075,21 @@ class WeatherRepository(
         lightweightBackgroundMode: Boolean = false
     ): CityWeatherBundle = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val (queryLat, queryLon, queryElevation) = resolveCanonicalCoordinatesAndElevation(city)
-        val localDateKey = formatLiveDateIsoInTimezone(city.timezoneId)
+        val effectiveCityTz = resolveEffectiveTimezoneForCity(
+            timezoneId = city.timezoneId,
+            latitude = queryLat,
+            longitude = queryLon,
+            countryName = city.countryName
+        )
+        val localDateKey = formatLiveDateIsoInTimezone(effectiveCityTz)
         val cacheKey = buildBundleCacheKey(city.id, provider, localDateKey, queryLat, queryLon)
         val nowMs = System.currentTimeMillis()
         if (!forceRefresh) {
             val cached = bundleCache[cacheKey]
-            if (cached != null && (nowMs - cached.fetchedAtEpochMs) < cacheTtlMs) {
+            if (cached != null &&
+                isTimezoneGeographicallyPlausible(cached.timezoneId, queryLat, queryLon) &&
+                (nowMs - cached.fetchedAtEpochMs) < cacheTtlMs
+            ) {
                 val alignedCached = alignBundleToWallClock(cached, localDateKey)
                 return@withContext alignedCached.copy(
                     cityId = city.id,
@@ -1062,10 +1102,11 @@ class WeatherRepository(
             val diskCached = diskCache?.loadBundle(city.id, provider)
             if (diskCached != null &&
                 diskCached.isLiveNetwork &&
+                isTimezoneGeographicallyPlausible(diskCached.timezoneId, queryLat, queryLon) &&
                 diskCached.daily.firstOrNull()?.dateIso == localDateKey &&
                 (nowMs - diskCached.fetchedAtEpochMs) < cacheTtlMs
             ) {
-                val refreshed = diskCached.copy(
+                val refreshed = alignBundleToWallClock(diskCached, localDateKey).copy(
                     cityId = city.id,
                     cityName = city.name,
                     regionName = city.regionName,
@@ -1084,12 +1125,10 @@ class WeatherRepository(
         val minutely15NowcastParams = "precipitation,rain,snowfall,weather_code"
 
         // High-precision land-snapped fetch: uses `cell_selection = "land"` so coastal & island towns
-        // never snap onto cooler/windier sea grid cells. In BEST_MATCH foreground mode, runs a parallel
-        // 3-model ensemble consensus (HR-LAM Best-Match + ECMWF IFS 0.25° + DWD ICON Seamless) with
-        // live 15-minute precipitation nowcasting; background widget sync stays single-call for battery life.
-        val requestTimezone = city.timezoneId.trim().takeIf {
-            it.isNotBlank() && !it.equals("auto", ignoreCase = true) && isValidTimezoneId(it)
-        } ?: "auto"
+        // never snap onto cooler/windier sea grid cells. Always sends `timezone = "auto"` so Open-Meteo
+        // resolves the authoritative IANA timezone directly from (queryLat, queryLon) rather than
+        // allowing a stale/default city.timezoneId to shift non-local cities into the wrong timezone.
+        val requestTimezone = "auto"
         val isBestMatchForeground = provider == com.example.model.WeatherProvider.BEST_MATCH && !lightweightBackgroundMode
         val forecastDeferred = async {
             val isSpecificModel = provider != com.example.model.WeatherProvider.BEST_MATCH && provider.modelQuery != null
@@ -1301,7 +1340,8 @@ class WeatherRepository(
             diskCache?.saveBundle(bundle)
 
             // Always keep Room city cache synchronized with live bundle telemetry without thrashing SQLite on micro-float drift
-            val hasMeaningfulChange = city.cachedTempC.roundToInt() != bundle.current.tempC.roundToInt() ||
+            val hasMeaningfulChange = city.timezoneId != bundle.timezoneId ||
+                city.cachedTempC.roundToInt() != bundle.current.tempC.roundToInt() ||
                 city.cachedHighC.roundToInt() != bundle.current.highC.roundToInt() ||
                 city.cachedLowC.roundToInt() != bundle.current.lowC.roundToInt() ||
                 city.cachedWeatherCode != bundle.current.weatherCode ||
@@ -1752,7 +1792,15 @@ class WeatherRepository(
         val todayHigh = maxOf(rawTodayHigh, currentTempC)
         val todayLow = minOf(rawTodayLow, currentTempC)
 
-        val effectiveTimezone = resolveEffectiveTimezoneId(response.timezone?.takeIf { it.isNotBlank() } ?: city.timezoneId)
+        val responseTz = response.timezone?.trim()
+            ?.takeIf { isValidTimezoneId(it) }
+            ?.let { resolveEffectiveTimezoneId(it) }
+        val effectiveTimezone = responseTz ?: resolveEffectiveTimezoneForCity(
+            timezoneId = city.timezoneId,
+            latitude = city.latitude,
+            longitude = city.longitude,
+            countryName = city.countryName
+        )
         val liveClockLabel = formatLiveClockInTimezone(effectiveTimezone)
         val liveDateIso = formatLiveDateIsoInTimezone(effectiveTimezone)
 
@@ -2632,11 +2680,11 @@ class WeatherRepository(
         val plus3Idx = startIndex + 3
         val futurePressure3h = blendMetric(
             hourlyDto?.pressureMsl?.getOrNull(plus3Idx)?.takeIf { it > 0.0 },
-            secondaryHourly?.pressureMsl?.getOrNull(plus3Idx)?.takeIf { it > 0.0 },
+            secondaryHourly?.pressureMsl?.getOrNull(plus3Idx + secondaryTimeOffset)?.takeIf { it > 0.0 },
             currentPressure,
             useEnsembleBlend,
-            tertiaryHourly?.pressureMsl?.getOrNull(plus3Idx)?.takeIf { it > 0.0 },
-            quaternaryHourly?.pressureMsl?.getOrNull(plus3Idx)?.takeIf { it > 0.0 }
+            tertiaryHourly?.pressureMsl?.getOrNull(plus3Idx + tertiaryTimeOffset)?.takeIf { it > 0.0 },
+            quaternaryHourly?.pressureMsl?.getOrNull(plus3Idx + quaternaryTimeOffset)?.takeIf { it > 0.0 }
         )
         val pressureDeltaHpa = (((futurePressure3h - currentPressure) * 10.0).roundToInt() / 10.0)
             .coerceIn(-25.0, 25.0)
@@ -2710,7 +2758,12 @@ class WeatherRepository(
         airQuality: AirQualityTelemetry,
         provider: com.example.model.WeatherProvider
     ): CityWeatherBundle {
-        val effectiveTimezone = resolveEffectiveTimezoneId(city.timezoneId)
+        val effectiveTimezone = resolveEffectiveTimezoneForCity(
+            timezoneId = city.timezoneId,
+            latitude = city.latitude,
+            longitude = city.longitude,
+            countryName = city.countryName
+        )
         val liveClockLabel = formatLiveClockInTimezone(effectiveTimezone)
         val liveDateIso = formatLiveDateIsoInTimezone(effectiveTimezone)
         val startHour = getCurrentHourInTimezone(effectiveTimezone)
@@ -3232,9 +3285,18 @@ class WeatherRepository(
     }
 
     private fun extractClockTime(isoDateTime: String, fallback: String): String {
-        val tIndex = isoDateTime.indexOf('T')
-        if (tIndex != -1 && isoDateTime.length >= tIndex + 6) {
-            return isoDateTime.substring(tIndex + 1, tIndex + 6)
+        val trimmed = isoDateTime.trim()
+        val tIndex = trimmed.indexOf('T')
+        if (tIndex != -1 && trimmed.length >= tIndex + 6) {
+            return trimmed.substring(tIndex + 1, tIndex + 6)
+        }
+        val colonIdx = trimmed.indexOf(':')
+        if (colonIdx in 1..2 && trimmed.length >= colonIdx + 3) {
+            val h = trimmed.substring(0, colonIdx).toIntOrNull()
+            val m = trimmed.substring(colonIdx + 1, colonIdx + 3).toIntOrNull()
+            if (h != null && h in 0..23 && m != null && m in 0..59) {
+                return String.format(Locale.US, "%02d:%02d", h, m)
+            }
         }
         return fallback
     }
@@ -3403,28 +3465,31 @@ class WeatherRepository(
 
         fun resolveCanonicalCityId(name: String, lat: Double, lon: Double): Long {
             val key = canonicalCityNameKey(name)
-            when (key) {
-                "athens" -> return 2643710L
-                "larissa" -> return 258576L
-                "thessaloniki" -> return 734077L
-                "volos" -> return 251833L
-                "trikala" -> return 252661L
-                "karditsa" -> return 260114L
-                "patras" -> return 255683L
-                "heraklion" -> return 261745L
-                "ioannina" -> return 261779L
-                "chania" -> return 260413L
-                "katerini" -> return 259656L
-                "kozani" -> return 259285L
-                "lamia" -> return 258700L
-                "kalamata" -> return 259820L
-                "rhodes" -> return 400666L
-                "corfu" -> return 2463679L
+            if (isGreeceLocation(null, lat, lon)) {
+                when (key) {
+                    "athens" -> return 2643710L
+                    "larissa" -> return 258576L
+                    "thessaloniki" -> return 734077L
+                    "volos" -> return 251833L
+                    "trikala" -> return 252661L
+                    "karditsa" -> return 260114L
+                    "patras" -> return 255683L
+                    "heraklion" -> return 261745L
+                    "ioannina" -> return 261779L
+                    "chania" -> return 260413L
+                    "katerini" -> return 259656L
+                    "kozani" -> return 259285L
+                    "lamia" -> return 258700L
+                    "kalamata" -> return 259820L
+                    "rhodes" -> return 400666L
+                    "corfu" -> return 2463679L
+                }
             }
             val seed = if (key.isNotBlank()) {
-                abs(key.hashCode()).toLong()
+                val geoBucket = "${(lat * 4.0).roundToInt()}_${(lon * 4.0).roundToInt()}"
+                abs("$key|$geoBucket".hashCode().toLong())
             } else {
-                abs(((lat * 1000).roundToInt() * 31 + (lon * 1000).roundToInt())).toLong()
+                abs((lat * 1000).roundToInt().toLong() * 31L + (lon * 1000).roundToInt().toLong())
             }
             return 8_000_000L + (seed % 1_900_000L)
         }
@@ -3541,6 +3606,73 @@ class WeatherRepository(
             if (isExplicitUtcOrGmtId(clean)) return true
             val resolved = TimeZone.getTimeZone(clean)
             return !resolved.id.equals("GMT", ignoreCase = true)
+        }
+
+        fun isGreeceLocation(
+            countryName: String?,
+            latitude: Double,
+            longitude: Double
+        ): Boolean {
+            if (latitude in 34.7..41.8 && longitude in 19.3..29.7) return true
+            val mentionsGreece = !countryName.isNullOrBlank() && (
+                countryName.contains("Greece", ignoreCase = true) ||
+                    countryName.contains("Ελλάδ", ignoreCase = true) ||
+                    countryName.contains("Hellas", ignoreCase = true)
+                )
+            return mentionsGreece && latitude in 34.0..42.5 && longitude in 18.5..30.5
+        }
+
+        fun isTimezoneGeographicallyPlausible(
+            timezoneId: String?,
+            latitude: Double,
+            longitude: Double
+        ): Boolean {
+            if (!isValidTimezoneId(timezoneId)) return false
+            if (!latitude.isFinite() || !longitude.isFinite()) return true
+            if (abs(latitude) < 0.001 && abs(longitude) < 0.001) return true
+            val clean = timezoneId!!.trim()
+            if (clean.equals("Europe/Athens", ignoreCase = true) &&
+                (longitude < 14.0 || longitude > 40.0 || latitude < 20.0)
+            ) {
+                return false
+            }
+            val tz = TimeZone.getTimeZone(resolveEffectiveTimezoneId(clean))
+            val offsetHours = tz.rawOffset / 3_600_000.0
+            val solarHours = longitude / 15.0
+            val rawDiff = abs(offsetHours - solarHours) % 24.0
+            val circularDiff = minOf(rawDiff, 24.0 - rawDiff)
+            return circularDiff <= 4.5
+        }
+
+        fun resolveEffectiveTimezoneForCity(
+            timezoneId: String?,
+            latitude: Double,
+            longitude: Double,
+            countryName: String? = null
+        ): String {
+            val clean = timezoneId?.trim().orEmpty()
+            if (clean.isNotBlank() &&
+                !clean.equals("auto", ignoreCase = true) &&
+                isTimezoneGeographicallyPlausible(clean, latitude, longitude)
+            ) {
+                return resolveEffectiveTimezoneId(clean)
+            }
+            if (isGreeceLocation(countryName, latitude, longitude)) {
+                return "Europe/Athens"
+            }
+            val deviceTzId = TimeZone.getDefault().id
+            if (isTimezoneGeographicallyPlausible(deviceTzId, latitude, longitude)) {
+                return deviceTzId
+            }
+            if (latitude.isFinite() && longitude.isFinite() && (abs(latitude) >= 0.001 || abs(longitude) >= 0.001)) {
+                val approxHours = (longitude / 15.0).roundToInt().coerceIn(-12, 14)
+                return when {
+                    approxHours == 0 -> "UTC"
+                    approxHours > 0 -> String.format(Locale.US, "GMT+%02d:00", approxHours)
+                    else -> String.format(Locale.US, "GMT-%02d:00", abs(approxHours))
+                }
+            }
+            return resolveEffectiveTimezoneId(null)
         }
 
         fun resolveEffectiveTimezoneId(timezoneId: String?): String {

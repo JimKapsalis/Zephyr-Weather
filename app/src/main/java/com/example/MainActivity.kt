@@ -83,6 +83,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -661,7 +662,7 @@ fun ZephyrWeatherApp(
                                                     .background(EmeraldBreeze)
                                             )
                                             Text(
-                                                text = "$topBarCityName • $liveClock",
+                                                text = "$topBarCityName • ${state.units.formatClock(liveClock)}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = CyanGlow,
                                                 maxLines = 1,
@@ -682,6 +683,7 @@ fun ZephyrWeatherApp(
                                     border = BorderStroke(1.1.dp, EmeraldBreeze.copy(alpha = 0.65f)),
                                     modifier = Modifier
                                         .padding(end = 6.dp)
+                                        .minimumInteractiveComponentSize()
                                         .size(36.dp)
                                         .clip(CircleShape)
                                         .clickable { viewModel.openLocationSetup() }
@@ -1087,6 +1089,7 @@ fun ZephyrWeatherApp(
                                 onSendFeedbackEmail = { category, rating, message ->
                                     viewModel.sendFeedbackEmail(context, category, rating, message)
                                 },
+                                onJoinDiscord = { viewModel.openDiscordServer(context) },
                                 scrollToFeedbackPending = state.scrollToFeedbackPending,
                                 onFeedbackScrollHandled = { viewModel.clearFeedbackScrollPending() },
                                 onScrollingChanged = onTabScrollingChanged
@@ -1117,6 +1120,7 @@ fun ZephyrWeatherApp(
                     } else if (state.showFeedbackNoticeDialog && state.isInitialDbLoaded && !state.isLocationSetupOpen) {
                         com.example.ui.components.FeedbackNoticeDialog(
                             language = state.language,
+                            onJoinDiscord = { viewModel.openDiscordFromNotice(context) },
                             onOpenFeedback = { viewModel.openFeedbackFromNotice() },
                             onDismiss = { viewModel.dismissFeedbackNoticeDialog() }
                         )
@@ -1244,8 +1248,7 @@ fun ZephyrWeatherApp(
                                         )
                                     }
                                     IconButton(
-                                        onClick = { viewModel.dismissBanner() },
-                                        modifier = Modifier.size(24.dp)
+                                        onClick = { viewModel.dismissBanner() }
                                     ) {
                                         Icon(
                                             imageVector = WeatherIcons.Close,
