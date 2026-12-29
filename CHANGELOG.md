@@ -4,7 +4,7 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.5.3.1] — Build 37 (Latest Official Release)
+## [v1.5.4] — Build 38 (Latest Official Release)
 
 ### 🌧️ Radar Enhancement
 - **Next 12 Hours Chance of Rain**: Added an interactive 12-hour chance-of-rain bar breakdown and 12h peak/total summary row inside the Radar tab's Precipitation & Visibility card, synced directly with the radar timeline.

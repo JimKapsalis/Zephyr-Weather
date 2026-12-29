@@ -16,8 +16,8 @@ android {
     applicationId = "com.jimkapsalis.zephyrweather"
     minSdk = 24
     targetSdk = 36
-    versionCode = 37
-    versionName = "1.5.3.1"
+    versionCode = 38
+    versionName = "1.5.4"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "OPENWEATHERMAP_API_KEY", "\"\"")
@@ -201,7 +201,7 @@ dependencies {
 
 tasks.matching { it.name == "assembleRelease" || it.name == "packageRelease" }.configureEach {
   doLast {
-    val versionNameValue = android.defaultConfig.versionName ?: "1.5.3.1"
+    val versionNameValue = android.defaultConfig.versionName ?: "1.5.4"
     val targetApkName = "ZephyrWeather.${versionNameValue}.apk"
     val apkCandidates = listOf(
       file("${layout.buildDirectory.get().asFile}/outputs/apk/release/app-release.apk"),

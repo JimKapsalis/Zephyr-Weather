@@ -110,10 +110,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.5.3.1 (Build 37)",
+    appVersionLabel: String = "v1.5.4 (Build 38)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.5.3.1",
+    latestReleaseTag: String = "v1.5.4",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 0,
@@ -1354,14 +1354,14 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 8: GitHub Releases App Updater (v1.5.3.1 Build 37)
+        // Section 8: GitHub Releases App Updater (v1.5.4 Build 38)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## Zephyr Weather v1.5.3.1 (Build 37)\n• Ραντάρ: Προσθήκη διαδραστικής πιθανότητας βροχής για τις επόμενες 12 ώρες με μπάρες ανά ώρα.\n• Σταθερότητα & Crashes: Διόρθωση crashes σε μπάρες θερμοκρασίας/τηλεμετρίας, αρνητικές μοίρες ανέμου, αποστάσεις καμερών και αποδέσμευση bitmaps δορυφορικού χάρτη.\n• Πόλεις, Cache & Ζώνες Ώρας: Αποφυγή σύγκρουσης ομώνυμων πόλεων, συγχρονισμένες εγγραφές cache, σωστή ευθυγράμμιση ώρας/ήλιου σε widgets και επιδιόρθωση τάσης πίεσης 3ώρου.\n• Ώρα, Μονάδες & Ελληνικά: Πλήρης υποστήριξη 12ωρου ρολογιού & μονάδων inHg/in, ζωντανό ρολόι στο παρατηρητήριο, σωστή επιλογή νεότερου APK από GitHub και πλήρης ελληνική απόδοση."
+                    "## Zephyr Weather v1.5.4 (Build 38)\n• Ραντάρ: Προσθήκη διαδραστικής πιθανότητας βροχής για τις επόμενες 12 ώρες με μπάρες ανά ώρα.\n• Σταθερότητα & Crashes: Διόρθωση crashes σε μπάρες θερμοκρασίας/τηλεμετρίας, αρνητικές μοίρες ανέμου, αποστάσεις καμερών και αποδέσμευση bitmaps δορυφορικού χάρτη.\n• Πόλεις, Cache & Ζώνες Ώρας: Αποφυγή σύγκρουσης ομώνυμων πόλεων, συγχρονισμένες εγγραφές cache, σωστή ευθυγράμμιση ώρας/ήλιου σε widgets και επιδιόρθωση τάσης πίεσης 3ώρου.\n• Ώρα, Μονάδες & Ελληνικά: Πλήρης υποστήριξη 12ωρου ρολογιού & μονάδων inHg/in, ζωντανό ρολόι στο παρατηρητήριο, σωστή επιλογή νεότερου APK από GitHub και πλήρης ελληνική απόδοση."
                 } else {
-                    "## Zephyr Weather v1.5.3.1 (Build 37)\n• Radar Next 12h Rain Chance: Added an interactive 12-hour chance-of-rain breakdown with hourly bars and 12h peak/total summary right inside the Radar tab.\n• Stability & Crash Fixes: Fixed bounds crashes in 10-day range & telemetry bars, negative wind degree indexing, antipodal haversine NaN, and satellite tile bitmap recycling.\n• Cities, Cache & Sync: Fixed homonym city ID/deletion collisions, synchronized disk cache writes, wall-clock alignment for cached bundles & widgets, 3h pressure trend offsets, and model-switch job races.\n• Clock, Units, Localization & Updater: Fixed 12-hour clock formatting, inHg/inch units, live observatory clock ticking, widget unit/language sync, Greek alert/card labels, touch targets, and newest GitHub APK asset selection."
+                    "## Zephyr Weather v1.5.4 (Build 38)\n• Radar Next 12h Rain Chance: Added an interactive 12-hour chance-of-rain breakdown with hourly bars and 12h peak/total summary right inside the Radar tab.\n• Stability & Crash Fixes: Fixed bounds crashes in 10-day range & telemetry bars, negative wind degree indexing, antipodal haversine NaN, and satellite tile bitmap recycling.\n• Cities, Cache & Sync: Fixed homonym city ID/deletion collisions, synchronized disk cache writes, wall-clock alignment for cached bundles & widgets, 3h pressure trend offsets, and model-switch job races.\n• Clock, Units, Localization & Updater: Fixed 12-hour clock formatting, inHg/inch units, live observatory clock ticking, widget unit/language sync, Greek alert/card labels, touch targets, and newest GitHub APK asset selection."
                 }
             }
 

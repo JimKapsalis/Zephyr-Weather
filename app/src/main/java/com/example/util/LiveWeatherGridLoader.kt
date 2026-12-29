@@ -252,7 +252,7 @@ object LiveWeatherGridLoader {
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.3.1")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.4")
                 .build()
 
             httpClient.newCall(request).execute().use { response ->
@@ -371,7 +371,7 @@ object LiveWeatherGridLoader {
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.3.1")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.5.4")
                 .header("Accept", "image/png,image/*")
                 .build()
 
