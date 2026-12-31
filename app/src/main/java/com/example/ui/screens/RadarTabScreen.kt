@@ -67,7 +67,11 @@ import com.example.model.AppLanguage
 import com.example.model.CityWeatherBundle
 import com.example.model.RadarLayerMode
 import com.example.model.WeatherUnits
+import com.example.ui.components.FullscreenInteractiveRadarDialog
 import com.example.ui.components.LiveWeatherRadarCanvas
+import com.example.ui.components.RadarRegionalExtremesCard
+import com.example.ui.components.RadarStormTrackerCard
+import com.example.ui.components.RadarTapProbeHudBanner
 import com.example.ui.components.WindCompassCanvas
 import com.example.ui.components.accentColor
 import com.example.ui.theme.AmberSol
@@ -75,6 +79,7 @@ import com.example.ui.theme.CoralWarmth
 import com.example.ui.theme.CyanGlow
 import com.example.ui.theme.CyanZephyr
 import com.example.ui.theme.EmeraldBreeze
+import com.example.ui.theme.VioletStorm
 import com.example.ui.theme.WeatherIcons
 import com.example.ui.theme.ZephyrGlassCard
 import com.example.ui.theme.ZephyrIconBadge
@@ -165,16 +170,24 @@ fun RadarTabScreen(
     val hasLiveToggle = (selectedLayer == RadarLayerMode.RAIN && liveFrames.isNotEmpty()) ||
         (selectedLayer == RadarLayerMode.CLOUDS && supportsLiveCloudIr)
 
-    // Map presentation controls
+    // Map presentation & pro radar overlay controls
     var mapStyle by remember { mutableStateOf(SatelliteMapStyle.HYBRID_SATELLITE) }
     var mapZoomLevel by remember { mutableIntStateOf(9) } // 7=Country, 9=Region, 11=City, 13=Town
     var zoomScale by remember { mutableFloatStateOf(1.0f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
+    var overlayOpacity by remember { mutableFloatStateOf(0.85f) }
+    var showWindOverlay by remember { mutableStateOf(false) }
+    var showRangeRings by remember { mutableStateOf(true) }
+    var showStormTrack by remember { mutableStateOf(true) }
+    var playbackSpeedMultiplier by remember { mutableFloatStateOf(1.0f) }
+    var probedPoint by remember { mutableStateOf<Offset?>(null) }
+    var showFullscreenRadar by remember { mutableStateOf(false) }
 
     LaunchedEffect(bundle.cityId) {
         zoomScale = 1.0f
         panOffset = Offset.Zero
         isLoopPlaying = false
+        probedPoint = null
     }
 
     // Prefetch live RainViewer frames in the background so playback glides with zero blank flicker
@@ -207,11 +220,12 @@ fun RadarTabScreen(
     val latestTimelineIdx by rememberUpdatedState(safeTimelineIdx)
     val latestLiveFrameIdx by rememberUpdatedState(safeLiveFrameIdx)
 
-    // Animated playback loop for Live Doppler frames or 12-Hour Forecast frames
-    LaunchedEffect(isLoopPlaying, isUsingRealLiveFrames, liveFrames.size, forecastHours.size) {
+    // Animated playback loop for Live Doppler frames or 12-Hour Forecast frames with user-selectable speed
+    LaunchedEffect(isLoopPlaying, isUsingRealLiveFrames, liveFrames.size, forecastHours.size, playbackSpeedMultiplier) {
         if (!isLoopPlaying) return@LaunchedEffect
+        val frameDelayMs = (850L / playbackSpeedMultiplier).toLong().coerceIn(320L, 1800L)
         while (isLoopPlaying) {
-            delay(850L)
+            delay(frameDelayMs)
             if (isUsingRealLiveFrames && liveFrames.isNotEmpty()) {
                 liveFrameIdx = (latestLiveFrameIdx + 1) % liveFrames.size
             } else if (forecastHours.isNotEmpty()) {
@@ -250,6 +264,22 @@ fun RadarTabScreen(
     val activePrecipRateMmH = (activeHour?.precipMm ?: bundle.current.precipitationMm).coerceAtLeast(0.0)
     val activeCloudPct = activeHour?.cloudCoverPercent ?: bundle.current.cloudCoverPercent
     val activeRainProb = activeHour?.precipProbability ?: 0
+    val activeHumidityPct = activeHour?.humidity ?: bundle.current.humidity
+    val activePressureHpa = remember(liveGridOverlay.gridField, safeTimelineIdx, bundle.current.pressureHpa) {
+        liveGridOverlay.gridField?.samplePressureMsl(safeTimelineIdx, 0.5f, 0.5f)?.toDouble()
+            ?: bundle.current.pressureHpa
+    }
+    val regionalSummary = remember(liveGridOverlay.gridField, safeTimelineIdx) {
+        liveGridOverlay.gridField?.computeRegionalSummary(safeTimelineIdx)
+    }
+    val viewportWidthKm = remember(liveGridOverlay.gridField, mapZoomLevel, bundle.latitude) {
+        liveGridOverlay.gridField?.viewportWidthKm()
+            ?: (40075.0 * kotlin.math.cos(Math.toRadians(bundle.latitude)) / 2.0.pow(mapZoomLevel.toDouble()) * 3.0).coerceAtLeast(4.0)
+    }
+    val probeTelemetry = remember(probedPoint, liveGridOverlay.gridField, safeTimelineIdx) {
+        val pt = probedPoint ?: return@remember null
+        liveGridOverlay.gridField?.sampleProbeAt(safeTimelineIdx, pt.x, pt.y)
+    }
 
     // Physical Marshall-Palmer radar reflectivity estimate (Z = 200 * R^1.6 -> dBZ)
     val liveReflectivityDbz = remember(activePrecipRateMmH, activeCloudPct, activeRainProb) {
@@ -300,6 +330,12 @@ fun RadarTabScreen(
         }
         selectedLayer == RadarLayerMode.TEMP -> {
             if (isGreek) "ΘΕΡΜΙΚΟΣ ΧΑΡΤΗΣ • $formattedActiveHourLabel" else "THERMAL MAP • $formattedActiveHourLabel"
+        }
+        selectedLayer == RadarLayerMode.PRESSURE -> {
+            if (isGreek) "ΙΣΟΒΑΡΕΙΣ ΠΙΕΣΗΣ • $formattedActiveHourLabel" else "PRESSURE ISOBARS • $formattedActiveHourLabel"
+        }
+        selectedLayer == RadarLayerMode.HUMIDITY -> {
+            if (isGreek) "ΣΧΕΤΙΚΗ ΥΓΡΑΣΙΑ • $formattedActiveHourLabel" else "HUMIDITY FIELD • $formattedActiveHourLabel"
         }
         else -> {
             if (isGreek) "ΠΡΟΓΝΩΣΗ ΒΡΟΧΗΣ • $formattedActiveHourLabel" else "RAIN FORECAST • $formattedActiveHourLabel"
@@ -457,7 +493,7 @@ fun RadarTabScreen(
                             }
                         }
 
-                        // 2x2 Layer Selector Pills with Material icons
+                        // 3x2 Real Meteorological Layer Selector Pills (Rain, Wind, Clouds, Temp, Pressure, Humidity)
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -474,6 +510,8 @@ fun RadarTabScreen(
                                             RadarLayerMode.WIND -> WeatherIcons.Air
                                             RadarLayerMode.CLOUDS -> WeatherIcons.Cloud
                                             RadarLayerMode.TEMP -> WeatherIcons.WbSunny
+                                            RadarLayerMode.PRESSURE -> WeatherIcons.Speed
+                                            RadarLayerMode.HUMIDITY -> WeatherIcons.Grain
                                         }
                                         FilterChip(
                                             selected = selected,
@@ -525,11 +563,11 @@ fun RadarTabScreen(
                             }
                         }
 
-                        // Full-Width Rounded Interactive Weather Map Viewport
+                        // Full-Width Rounded Interactive Weather Map Viewport (supports Tap-to-Probe & Multi-Layer Overlays)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(364.dp)
+                                .height(384.dp)
                         ) {
                             LiveWeatherRadarCanvas(
                                 bundle = bundle,
@@ -546,6 +584,14 @@ fun RadarTabScreen(
                                 units = units,
                                 zoomScale = zoomScale,
                                 panOffset = panOffset,
+                                overlayOpacity = overlayOpacity,
+                                showWindOverlay = showWindOverlay,
+                                showRangeRings = showRangeRings,
+                                showStormTrack = showStormTrack,
+                                probedNormalizedPoint = probedPoint,
+                                onTapMapPoint = { tapped ->
+                                    probedPoint = tapped
+                                },
                                 onZoomPanChange = { newScale, newPan ->
                                     zoomScale = newScale.coerceIn(1.0f, 4.5f)
                                     panOffset = if (zoomScale <= 1.01f) Offset.Zero else newPan
@@ -593,117 +639,185 @@ fun RadarTabScreen(
                                 }
                             }
 
-                            // Top-Right: Map Style Switcher (Dark / Satellite / Streets)
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color(0xFF061322).copy(alpha = 0.86f),
-                                border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.55f)),
+                            // Top-Right: Map Style Switcher (Dark / Satellite / Streets) + Fullscreen Button
+                            Row(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .padding(6.dp)
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable {
-                                        mapStyle = when (mapStyle) {
-                                            SatelliteMapStyle.DARK_RADAR -> SatelliteMapStyle.HYBRID_SATELLITE
-                                            SatelliteMapStyle.HYBRID_SATELLITE -> SatelliteMapStyle.STREET_TERRAIN
-                                            SatelliteMapStyle.STREET_TERRAIN -> SatelliteMapStyle.DARK_RADAR
+                                    .padding(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable {
+                                            mapStyle = when (mapStyle) {
+                                                SatelliteMapStyle.DARK_RADAR -> SatelliteMapStyle.HYBRID_SATELLITE
+                                                SatelliteMapStyle.HYBRID_SATELLITE -> SatelliteMapStyle.STREET_TERRAIN
+                                                SatelliteMapStyle.STREET_TERRAIN -> SatelliteMapStyle.DARK_RADAR
+                                            }
+                                        }
+                                        .testTag("radar_mode_satellite_hybrid"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = Color(0xFF061322).copy(alpha = 0.86f),
+                                        border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.55f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = WeatherIcons.Public,
+                                                contentDescription = null,
+                                                tint = CyanGlow,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = mapStyleLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
                                         }
                                     }
-                                    .testTag("radar_mode_satellite_hybrid")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(CircleShape)
+                                        .clickable { showFullscreenRadar = true }
+                                        .testTag("radar_fullscreen_button"),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = WeatherIcons.Public,
-                                        contentDescription = null,
-                                        tint = CyanGlow,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = mapStyleLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color(0xFF061322).copy(alpha = 0.86f),
+                                        border = BorderStroke(1.dp, CyanGlow.copy(alpha = 0.52f)),
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = WeatherIcons.Fullscreen,
+                                                contentDescription = if (isGreek) "Πλήρης οθόνη ραντάρ" else "Fullscreen radar",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
 
-                            // Bottom-Left: Active Layer Scale Pill with min/max tick context
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF061322).copy(alpha = 0.84f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                            // Bottom-Left: Active Layer Scale Pill + Real Distance Scale Bar
+                            Column(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
-                                    .padding(10.dp)
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                // Real geographic distance scale bar adjusted by current pinch-zoom
+                                val scaleSpanKm = (viewportWidthKm / zoomScale.toDouble() * 0.25).coerceAtLeast(1.0)
+                                val scaleLabel = if (units.useMph) {
+                                    String.format(Locale.US, "N ↑ • %.0f mi", (scaleSpanKm * 0.621371).coerceAtLeast(1.0))
+                                } else {
+                                    String.format(Locale.US, "N ↑ • %.0f km", scaleSpanKm)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFF061322).copy(alpha = 0.80f),
+                                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.20f))
                                 ) {
-                                    val legendBrush = remember(selectedLayer) {
-                                        val colors = when (selectedLayer) {
-                                            RadarLayerMode.RAIN -> listOf(CyanZephyr, EmeraldBreeze, AmberSol, CoralWarmth)
-                                            RadarLayerMode.WIND -> listOf(CyanZephyr, EmeraldBreeze, AmberSol, CoralWarmth)
-                                            RadarLayerMode.CLOUDS -> listOf(Color(0xFF64748B), Color(0xFFCBD5E1), Color.White)
-                                            RadarLayerMode.TEMP -> listOf(Color(0xFF6366F1), Color(0xFF38BDF8), EmeraldBreeze, AmberSol, CoralWarmth)
-                                        }
-                                        Brush.horizontalGradient(colors)
-                                    }
-                                    val legendCaption = when (selectedLayer) {
-                                        RadarLayerMode.RAIN -> "$liveReflectivityDbz dBZ"
-                                        RadarLayerMode.WIND -> units.formatWind(activeWindSpeedKmh)
-                                        RadarLayerMode.CLOUDS -> "$activeCloudPct%"
-                                        RadarLayerMode.TEMP -> units.formatTemp(activeTempC)
-                                    }
-                                    val minLabel = when (selectedLayer) {
-                                        RadarLayerMode.RAIN -> "5"
-                                        RadarLayerMode.WIND -> "0"
-                                        RadarLayerMode.CLOUDS -> "0%"
-                                        RadarLayerMode.TEMP -> if (units.useFahrenheit) "20°" else "-5°"
-                                    }
-                                    val maxLabel = when (selectedLayer) {
-                                        RadarLayerMode.RAIN -> "60+"
-                                        RadarLayerMode.WIND -> if (units.useMph) "50" else "80"
-                                        RadarLayerMode.CLOUDS -> "100%"
-                                        RadarLayerMode.TEMP -> if (units.useFahrenheit) "105°" else "40°"
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(64.dp)
-                                                .height(6.dp)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(legendBrush)
-                                        )
-                                        Row(
-                                            modifier = Modifier.width(64.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(
-                                                text = minLabel,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = Color.White.copy(alpha = 0.62f)
-                                            )
-                                            Text(
-                                                text = maxLabel,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = Color.White.copy(alpha = 0.62f)
-                                            )
-                                        }
-                                    }
                                     Text(
-                                        text = legendCaption,
+                                        text = scaleLabel,
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.White,
-                                        maxLines = 1
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White.copy(alpha = 0.88f),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color(0xFF061322).copy(alpha = 0.84f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        val legendBrush = remember(selectedLayer) {
+                                            val colors = when (selectedLayer) {
+                                                RadarLayerMode.RAIN -> listOf(CyanZephyr, EmeraldBreeze, AmberSol, CoralWarmth, VioletStorm)
+                                                RadarLayerMode.WIND -> listOf(CyanZephyr, EmeraldBreeze, AmberSol, CoralWarmth)
+                                                RadarLayerMode.CLOUDS -> listOf(Color(0xFF64748B), Color(0xFFCBD5E1), Color.White)
+                                                RadarLayerMode.TEMP -> listOf(Color(0xFF6366F1), Color(0xFF38BDF8), EmeraldBreeze, AmberSol, CoralWarmth)
+                                                RadarLayerMode.PRESSURE -> listOf(VioletStorm, CyanZephyr, EmeraldBreeze, AmberSol, CoralWarmth)
+                                                RadarLayerMode.HUMIDITY -> listOf(AmberSol, EmeraldBreeze, CyanZephyr, Color(0xFF2563EB))
+                                            }
+                                            Brush.horizontalGradient(colors)
+                                        }
+                                        val legendCaption = when (selectedLayer) {
+                                            RadarLayerMode.RAIN -> "$liveReflectivityDbz dBZ"
+                                            RadarLayerMode.WIND -> units.formatWind(activeWindSpeedKmh)
+                                            RadarLayerMode.CLOUDS -> "$activeCloudPct%"
+                                            RadarLayerMode.TEMP -> units.formatTemp(activeTempC)
+                                            RadarLayerMode.PRESSURE -> units.formatPressure(activePressureHpa)
+                                            RadarLayerMode.HUMIDITY -> "$activeHumidityPct%"
+                                        }
+                                        val minLabel = when (selectedLayer) {
+                                            RadarLayerMode.RAIN -> "5"
+                                            RadarLayerMode.WIND -> "0"
+                                            RadarLayerMode.CLOUDS -> "0%"
+                                            RadarLayerMode.TEMP -> if (units.useFahrenheit) "20°" else "-5°"
+                                            RadarLayerMode.PRESSURE -> "985"
+                                            RadarLayerMode.HUMIDITY -> "15%"
+                                        }
+                                        val maxLabel = when (selectedLayer) {
+                                            RadarLayerMode.RAIN -> "60+"
+                                            RadarLayerMode.WIND -> if (units.useMph) "50" else "80"
+                                            RadarLayerMode.CLOUDS -> "100%"
+                                            RadarLayerMode.TEMP -> if (units.useFahrenheit) "105°" else "40°"
+                                            RadarLayerMode.PRESSURE -> "1040"
+                                            RadarLayerMode.HUMIDITY -> "100%"
+                                        }
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(64.dp)
+                                                    .height(6.dp)
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(legendBrush)
+                                            )
+                                            Row(
+                                                modifier = Modifier.width(64.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = minLabel,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color.White.copy(alpha = 0.62f)
+                                                )
+                                                Text(
+                                                    text = maxLabel,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color.White.copy(alpha = 0.62f)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = legendCaption,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
 
@@ -740,6 +854,95 @@ fun RadarTabScreen(
                                         if (next <= 1.05f) panOffset = Offset.Zero
                                     },
                                     modifier = Modifier.testTag("radar_zoom_out_button")
+                                )
+                            }
+                        }
+
+                        // Tap-to-Probe Telemetry HUD Banner (appears when user taps anywhere on the map)
+                        if (probeTelemetry != null) {
+                            RadarTapProbeHudBanner(
+                                probe = probeTelemetry,
+                                units = units,
+                                language = language,
+                                onDismiss = { probedPoint = null }
+                            )
+                        } else {
+                            Text(
+                                text = if (isGreek) {
+                                    "Πατήστε οπουδήποτε στον χάρτη για ζωντανή μέτρηση θερμοκρασίας, ανέμου, βροχής & πίεσης"
+                                } else {
+                                    "Tap anywhere on the map for live point telemetry (temp, wind, rain & pressure)"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.68f),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        // Pro Radar Overlay Toolbar (+Wind, Range Rings, Storm Drift, Opacity, Playback Speed)
+                        LazyRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("radar_pro_toolbar"),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            item {
+                                RadarProTogglePill(
+                                    label = if (isGreek) "+ Άνεμος" else "+ Wind",
+                                    active = showWindOverlay || selectedLayer == RadarLayerMode.WIND,
+                                    accent = EmeraldBreeze,
+                                    onClick = { showWindOverlay = !showWindOverlay },
+                                    tag = "radar_toggle_wind_overlay"
+                                )
+                            }
+                            item {
+                                RadarProTogglePill(
+                                    label = if (isGreek) "Δακτύλιοι" else "Rings",
+                                    active = showRangeRings,
+                                    accent = CyanZephyr,
+                                    onClick = { showRangeRings = !showRangeRings },
+                                    tag = "radar_toggle_range_rings"
+                                )
+                            }
+                            item {
+                                RadarProTogglePill(
+                                    label = if (isGreek) "Πορεία Νεφών" else "Storm Drift",
+                                    active = showStormTrack,
+                                    accent = CoralWarmth,
+                                    onClick = { showStormTrack = !showStormTrack },
+                                    tag = "radar_toggle_storm_track"
+                                )
+                            }
+                            item {
+                                RadarProTogglePill(
+                                    label = "${if (isGreek) "Διαφάνεια" else "Opacity"} ${(overlayOpacity * 100).roundToInt()}%",
+                                    active = overlayOpacity != 0.85f,
+                                    accent = VioletStorm,
+                                    onClick = {
+                                        overlayOpacity = when {
+                                            overlayOpacity < 0.70f -> 0.85f
+                                            overlayOpacity < 0.95f -> 1.0f
+                                            else -> 0.60f
+                                        }
+                                    },
+                                    tag = "radar_cycle_opacity_button"
+                                )
+                            }
+                            item {
+                                RadarProTogglePill(
+                                    label = "${if (isGreek) "Ταχύτητα" else "Speed"} ${playbackSpeedMultiplier}×",
+                                    active = playbackSpeedMultiplier != 1.0f,
+                                    accent = AmberSol,
+                                    onClick = {
+                                        playbackSpeedMultiplier = when {
+                                            playbackSpeedMultiplier < 0.75f -> 1.0f
+                                            playbackSpeedMultiplier < 1.5f -> 2.0f
+                                            else -> 0.5f
+                                        }
+                                    },
+                                    tag = "radar_cycle_speed_button"
                                 )
                             }
                         }
@@ -983,14 +1186,49 @@ fun RadarTabScreen(
                                     modifier = Modifier.weight(0.7f)
                                 )
                                 RadarMiniStat(
-                                    label = if (selectedLayer == RadarLayerMode.RAIN) "dBZ" else if (isGreek) "ΝΕΦΗ" else "CLOUD",
-                                    value = if (selectedLayer == RadarLayerMode.RAIN) "$liveReflectivityDbz" else "$activeCloudPct%",
-                                    accent = Color(0xFFCBD5E1),
-                                    modifier = Modifier.weight(0.7f)
+                                    label = when (selectedLayer) {
+                                        RadarLayerMode.RAIN -> "dBZ"
+                                        RadarLayerMode.PRESSURE -> if (isGreek) "ΠΙΕΣΗ" else "hPa"
+                                        RadarLayerMode.HUMIDITY -> if (isGreek) "ΥΓΡ." else "RH"
+                                        else -> if (isGreek) "ΝΕΦΗ" else "CLOUD"
+                                    },
+                                    value = when (selectedLayer) {
+                                        RadarLayerMode.RAIN -> "$liveReflectivityDbz"
+                                        RadarLayerMode.PRESSURE -> "${activePressureHpa.roundToInt()}"
+                                        RadarLayerMode.HUMIDITY -> "$activeHumidityPct%"
+                                        else -> "$activeCloudPct%"
+                                    },
+                                    accent = selectedLayer.accentColor,
+                                    modifier = Modifier.weight(0.75f)
                                 )
                             }
                         }
                     }
+                }
+            }
+
+            // 1B. Live Storm Cell, Doppler Reflectivity & 2-Hour 15-Minute Nowcast Tracker
+            item(key = "radar_storm_tracker") {
+                RadarStormTrackerCard(
+                    bundle = bundle,
+                    regionalSummary = regionalSummary,
+                    radarDbz = liveReflectivityDbz,
+                    steeringWindDirDeg = activeWindDeg,
+                    steeringWindSpeedKmh = activeWindSpeedKmh,
+                    units = units,
+                    language = language
+                )
+            }
+
+            // 1C. Live 25-Point Regional Extremes & Barometric Gradient Card
+            if (regionalSummary != null) {
+                item(key = "radar_regional_extremes") {
+                    RadarRegionalExtremesCard(
+                        summary = regionalSummary,
+                        viewportWidthKm = viewportWidthKm,
+                        units = units,
+                        language = language
+                    )
                 }
             }
 
@@ -1287,6 +1525,108 @@ fun RadarTabScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (showFullscreenRadar) {
+        FullscreenInteractiveRadarDialog(
+            bundle = bundle,
+            units = units,
+            language = language,
+            selectedLayer = selectedLayer,
+            timelineIndex = safeTimelineIdx,
+            satelliteZoom = mapZoomLevel,
+            mapStyle = mapStyle,
+            liveRadarOverlayBitmap = liveRadarOverlayBitmap,
+            liveGridOverlayBitmap = liveGridOverlay.bitmap,
+            liveGridField = liveGridOverlay.gridField,
+            isPlaying = isLoopPlaying,
+            playbackSpeedMultiplier = playbackSpeedMultiplier,
+            overlayOpacity = overlayOpacity,
+            showWindOverlay = showWindOverlay,
+            showRangeRings = showRangeRings,
+            showStormTrack = showStormTrack,
+            zoomScale = zoomScale,
+            panOffset = panOffset,
+            probedPoint = probedPoint,
+            probeTelemetry = probeTelemetry,
+            frameLabel = frameStatusBadgeText,
+            isLiveDoppler = isUsingRealLiveFrames,
+            onSelectLayer = { mode ->
+                if (mode != selectedLayer) {
+                    isLoopPlaying = false
+                    onSelectLayer(mode)
+                }
+            },
+            onCycleMapStyle = {
+                mapStyle = when (mapStyle) {
+                    SatelliteMapStyle.DARK_RADAR -> SatelliteMapStyle.HYBRID_SATELLITE
+                    SatelliteMapStyle.HYBRID_SATELLITE -> SatelliteMapStyle.STREET_TERRAIN
+                    SatelliteMapStyle.STREET_TERRAIN -> SatelliteMapStyle.DARK_RADAR
+                }
+            },
+            onTogglePlay = { isLoopPlaying = !isLoopPlaying },
+            onCycleSpeed = {
+                playbackSpeedMultiplier = when {
+                    playbackSpeedMultiplier < 0.75f -> 1.0f
+                    playbackSpeedMultiplier < 1.5f -> 2.0f
+                    else -> 0.5f
+                }
+            },
+            onCycleOpacity = {
+                overlayOpacity = when {
+                    overlayOpacity < 0.70f -> 0.85f
+                    overlayOpacity < 0.95f -> 1.0f
+                    else -> 0.60f
+                }
+            },
+            onToggleWindOverlay = { showWindOverlay = !showWindOverlay },
+            onToggleRangeRings = { showRangeRings = !showRangeRings },
+            onToggleStormTrack = { showStormTrack = !showStormTrack },
+            onZoomPanChange = { newScale, newPan ->
+                zoomScale = newScale.coerceIn(1.0f, 4.5f)
+                panOffset = if (zoomScale <= 1.01f) Offset.Zero else newPan
+            },
+            onTapPoint = { tapped -> probedPoint = tapped },
+            onDismissProbe = { probedPoint = null },
+            onDismiss = { showFullscreenRadar = false }
+        )
+    }
+}
+
+@Composable
+private fun RadarProTogglePill(
+    label: String,
+    active: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    tag: String
+) {
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = if (active) accent.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f),
+            border = BorderStroke(
+                1.dp,
+                if (active) accent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f)
+            )
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                color = if (active) Color.White else Color.White.copy(alpha = 0.82f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+            )
         }
     }
 }

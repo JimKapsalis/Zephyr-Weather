@@ -110,6 +110,7 @@ import com.example.ui.components.AnimatedWeatherStatusIcon
 import com.example.ui.components.HomeCitySearchAndQuickSwitchCard
 import com.example.ui.components.InteractiveHourlyCurveChart
 import com.example.ui.components.LottieStyleWeatherHeroBadge
+import com.example.ui.components.PrecisionObservatoryCard
 import com.example.ui.components.RainExpectedCard
 import com.example.ui.components.SevereWeatherAlertsDashboardSection
 import com.example.ui.components.SolarHorizonCanvas
@@ -220,6 +221,7 @@ fun ForecastTabScreen(
     onToggleExpandDay: (Int) -> Unit,
     onNavigateToRadar: () -> Unit,
     onOpenCamerasTab: () -> Unit = {},
+    onSelectProvider: (WeatherProvider) -> Unit = {},
     onScrollingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -395,6 +397,7 @@ fun ForecastTabScreen(
                 onToggleExpandDay = onToggleExpandDay,
                 onNavigateToRadar = onNavigateToRadar,
                 onOpenCamerasTab = onOpenCamerasTab,
+                onSelectProvider = onSelectProvider,
                 onScrollingChanged = onListScrollingChanged
             )
         }
@@ -436,6 +439,7 @@ private fun ForecastCityPageColumn(
     onToggleExpandDay: (Int) -> Unit,
     onNavigateToRadar: () -> Unit,
     onOpenCamerasTab: () -> Unit = {},
+    onSelectProvider: (WeatherProvider) -> Unit = {},
     onScrollingChanged: (Boolean) -> Unit
 ) {
     val listState = rememberLazyListState()
@@ -1078,6 +1082,26 @@ private fun ForecastCityPageColumn(
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                         .zephyrSmoothReveal(
                             revealKey = "observatory_${bundle.cityId}",
+                            revealedKeys = revealedItemKeys,
+                            durationMillis = 260,
+                            slideDistanceDp = 16.dp
+                        )
+                )
+            }
+
+            // 7. Zephyr Precision Observatory (Last on Dashboard — 5-Agency Consensus, 15-Min Rain & METAR Live)
+            item(key = "precision_observatory_section", contentType = "precision_observatory") {
+                PrecisionObservatoryCard(
+                    bundle = bundle,
+                    units = units,
+                    language = language,
+                    onSelectProvider = onSelectProvider,
+                    onNavigateToRadar = onNavigateToRadar,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                        .zephyrSmoothReveal(
+                            revealKey = "precision_observatory_${bundle.cityId}",
                             revealedKeys = revealedItemKeys,
                             durationMillis = 260,
                             slideDistanceDp = 16.dp

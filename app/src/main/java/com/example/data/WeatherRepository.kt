@@ -1237,8 +1237,28 @@ class WeatherRepository(
                 }.getOrNull()
             }
         }
-        // Live ground-truth airport METAR weather station calibration (free NOAA Aviation Weather Center API,
-        // automatically ignored for distant or mountain locations >320m elevation difference).
+        // 5th independent global/regional agency: UK Met Office (UKMO Seamless 1.5–10 km) — ranked #2 globally
+        val quinaryUkmoDeferred = async<OpenMeteoForecastResponse?> {
+            if (!isBestMatchForeground) return@async null
+            kotlinx.coroutines.withTimeoutOrNull(3_800L) {
+                runCatching {
+                    forecastService.getForecast(
+                        latitude = queryLat,
+                        longitude = queryLon,
+                        elevation = queryElevation,
+                        current = ecmwfCurrentParams,
+                        minutely15 = null,
+                        hourly = ecmwfHourlyParams,
+                        daily = ecmwfDailyParams,
+                        timezone = requestTimezone,
+                        models = com.example.model.WeatherProvider.UKMO.modelQuery,
+                        cellSelection = "land"
+                    )
+                }.getOrNull()
+            }
+        }
+        // Live ground-truth multi-station airport METAR weather station calibration (free NOAA Aviation Weather Center API,
+        // automatically ignored for distant or mountain locations >350m elevation difference).
         val metarStationDeferred = async<com.example.util.MetarStationObservation?> {
             if (lightweightBackgroundMode) return@async null
             kotlinx.coroutines.withTimeoutOrNull(2_400L) {
@@ -1274,6 +1294,7 @@ class WeatherRepository(
         val secondaryResponse = secondaryEcmwfDeferred.await()
         val tertiaryResponse = tertiaryIconDeferred.await()
         val quaternaryResponse = quaternaryGfsDeferred.await()
+        val quinaryResponse = quinaryUkmoDeferred.await()
         val metarStation = metarStationDeferred.await()
         val aqiResponse = aqiDeferred.await()
         val owmCurrent = openWeatherMapDeferred.await()
@@ -1309,6 +1330,7 @@ class WeatherRepository(
             ?: secondaryResponse?.takeIf { it.current != null && it.daily != null }
             ?: tertiaryResponse?.takeIf { it.current != null && it.daily != null }
             ?: quaternaryResponse?.takeIf { it.current != null && it.daily != null }
+            ?: quinaryResponse?.takeIf { it.current != null && it.daily != null }
 
         val bundle = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             if (activePrimary != null) {
@@ -1318,6 +1340,7 @@ class WeatherRepository(
                     secondaryResponse = secondaryResponse?.takeIf { it !== activePrimary && it.current != null },
                     tertiaryResponse = tertiaryResponse?.takeIf { it !== activePrimary && it.current != null },
                     quaternaryResponse = quaternaryResponse?.takeIf { it !== activePrimary && it.current != null },
+                    quinaryResponse = quinaryResponse?.takeIf { it !== activePrimary && it.current != null },
                     quaternaryModelTag = regionalQuaternaryModel.second,
                     metarStation = metarStation,
                     airQuality = airQuality,
@@ -1379,6 +1402,7 @@ class WeatherRepository(
         secondaryCode: Int?,
         tertiaryCode: Int? = null,
         quaternaryCode: Int? = null,
+        quinaryCode: Int? = null,
         tempC: Double,
         precipMm: Double,
         snowfallCm: Double,
@@ -1399,6 +1423,7 @@ class WeatherRepository(
             (primaryCode in freezingRainCodes && isColdEnoughForSnow && precipMm >= 0.20) ||
             (secondaryCode != null && secondaryCode in pureSnowCodes && isColdEnoughForSnow && (snowfallCm >= 0.08 || precipMm >= 0.25)) ||
             (tertiaryCode != null && tertiaryCode in pureSnowCodes && isColdEnoughForSnow && (snowfallCm >= 0.08 || precipMm >= 0.25)) ||
+            (quinaryCode != null && quinaryCode in pureSnowCodes && isColdEnoughForSnow && (snowfallCm >= 0.08 || precipMm >= 0.25)) ||
             hasActualSnowfall ||
             (precipMm >= 0.35 && (tempC <= 1.5 || isBelowFreezingLevel))
 
@@ -1436,7 +1461,7 @@ class WeatherRepository(
         // while preserving genuine light drizzle/rain (>= 0.12 mm/h, or >= 0.08 mm/h with multi-model / PoP confirmation).
         val isLiquidRainCode = resolved in 51..67 || resolved in 80..82
         if (isLiquidRainCode && !hasStationRainConfirmation) {
-            val availableCodes = listOfNotNull(primaryCode, secondaryCode, tertiaryCode, quaternaryCode)
+            val availableCodes = listOfNotNull(primaryCode, secondaryCode, tertiaryCode, quaternaryCode, quinaryCode)
             val agreeingRainModels = availableCodes.count { it in 51..67 || it in 80..89 || it in 95..99 }
             val hasMeasurableRain = precipMm >= 0.12 ||
                 (precipMm >= 0.08 && (agreeingRainModels >= 2 || precipProb >= 55))
@@ -1498,18 +1523,20 @@ class WeatherRepository(
     }
 
     /**
-     * 4-Model Inverse-Spread Ensemble Consensus Fusion:
-     * Combines HR-LAM Best-Match (weight 0.42), ECMWF IFS 0.25° (weight 0.28),
-     * DWD ICON Seamless (weight 0.18), and NOAA GFS Seamless (weight 0.12),
-     * down-weighting any model that deviates from the ensemble median beyond the metric threshold.
+     * 5-Model Lead-Time-Adaptive Inverse-Spread Ensemble Consensus Fusion (v1.60):
+     * - Short-range (0–48h): HR-LAM (0.30), ECMWF IFS (0.22), DWD ICON (0.18), Regional AROME/JMA/HRRR (0.16), UKMO (0.14).
+     * - Extended-range (Days 3–10): ECMWF IFS (0.34), HR-LAM (0.24), UKMO (0.18), DWD ICON (0.14), Regional (0.10).
+     * Down-weights any model that deviates from the ensemble median beyond [outlierThreshold].
      */
-    private fun blendMetric(
+    internal fun blendMetric(
         primary: Double?,
         secondary: Double?,
         defaultVal: Double,
         useBlend: Boolean,
         tertiary: Double? = null,
         quaternary: Double? = null,
+        quinary: Double? = null,
+        isExtendedRange: Boolean = false,
         outlierThreshold: Double = 2.5,
         dampeningSlope: Double = 0.70
     ): Double {
@@ -1517,14 +1544,22 @@ class WeatherRepository(
         val s = secondary?.takeIf { it.isFinite() }
         val t = tertiary?.takeIf { it.isFinite() }
         val q = quaternary?.takeIf { it.isFinite() }
+        val r = quinary?.takeIf { it.isFinite() }
         if (!useBlend) {
-            return p ?: s ?: t ?: q ?: defaultVal
+            return p ?: s ?: t ?: q ?: r ?: defaultVal
         }
+        val wPrimary = if (isExtendedRange) 0.24 else 0.30
+        val wSecondary = if (isExtendedRange) 0.34 else 0.22
+        val wTertiary = if (isExtendedRange) 0.14 else 0.18
+        val wQuaternary = if (isExtendedRange) 0.10 else 0.16
+        val wQuinary = if (isExtendedRange) 0.18 else 0.14
+
         val samples = mutableListOf<Pair<Double, Double>>()
-        if (p != null) samples.add(p to 0.42)
-        if (s != null) samples.add(s to 0.28)
-        if (t != null) samples.add(t to 0.18)
-        if (q != null) samples.add(q to 0.12)
+        if (p != null) samples.add(p to wPrimary)
+        if (s != null) samples.add(s to wSecondary)
+        if (t != null) samples.add(t to wTertiary)
+        if (q != null) samples.add(q to wQuaternary)
+        if (r != null) samples.add(r to wQuinary)
         if (samples.isEmpty()) return defaultVal
         if (samples.size == 1) return samples.first().first
 
@@ -1553,8 +1588,8 @@ class WeatherRepository(
     }
 
     /**
-     * Circular vector mean for wind direction angles (degrees 0..359) so North wrap-around
-     * (e.g. 355° and 5°) averages cleanly to 0° instead of 180°.
+     * Circular vector mean for wind direction angles (degrees 0..359) across up to 5 agencies
+     * so North wrap-around (e.g. 355° and 5°) averages cleanly to 0° instead of 180°.
      */
     private fun blendWindDirectionDeg(
         primary: Int?,
@@ -1562,14 +1597,16 @@ class WeatherRepository(
         defaultVal: Int,
         useBlend: Boolean,
         tertiary: Int? = null,
-        quaternary: Int? = null
+        quaternary: Int? = null,
+        quinary: Int? = null
     ): Int {
-        if (!useBlend) return ((primary ?: secondary ?: tertiary ?: quaternary ?: defaultVal) % 360 + 360) % 360
+        if (!useBlend) return ((primary ?: secondary ?: tertiary ?: quaternary ?: quinary ?: defaultVal) % 360 + 360) % 360
         val samples = mutableListOf<Pair<Int, Double>>()
-        if (primary != null) samples.add(primary to 0.42)
-        if (secondary != null) samples.add(secondary to 0.28)
+        if (primary != null) samples.add(primary to 0.30)
+        if (secondary != null) samples.add(secondary to 0.22)
         if (tertiary != null) samples.add(tertiary to 0.18)
-        if (quaternary != null) samples.add(quaternary to 0.12)
+        if (quaternary != null) samples.add(quaternary to 0.16)
+        if (quinary != null) samples.add(quinary to 0.14)
         if (samples.isEmpty()) return ((defaultVal % 360) + 360) % 360
         if (samples.size == 1) return ((samples.first().first % 360) + 360) % 360
         var sumSin = 0.0
@@ -1583,12 +1620,41 @@ class WeatherRepository(
         return ((avgDeg.roundToInt() % 360) + 360) % 360
     }
 
+    internal fun computeForecastConfidencePercent(
+        activeModelCount: Int,
+        ensembleSpreadTempC: Double,
+        hasMetarLock: Boolean,
+        metarStationCount: Int
+    ): Int {
+        val baseScore = when {
+            activeModelCount >= 5 -> 93
+            activeModelCount == 4 -> 90
+            activeModelCount == 3 -> 87
+            activeModelCount == 2 -> 83
+            else -> 78
+        }
+        val spreadPenalty = when {
+            ensembleSpreadTempC <= 0.5 -> 0
+            ensembleSpreadTempC <= 1.2 -> 2
+            ensembleSpreadTempC <= 2.2 -> 5
+            ensembleSpreadTempC <= 3.5 -> 10
+            else -> 16
+        }
+        val metarBonus = when {
+            hasMetarLock && metarStationCount >= 2 -> 5
+            hasMetarLock -> 3
+            else -> 0
+        }
+        return (baseScore - spreadPenalty + metarBonus).coerceIn(58, 99)
+    }
+
     private fun mapLiveResponseToBundle(
         city: SavedCityEntity,
         response: OpenMeteoForecastResponse,
         secondaryResponse: OpenMeteoForecastResponse?,
         tertiaryResponse: OpenMeteoForecastResponse? = null,
         quaternaryResponse: OpenMeteoForecastResponse? = null,
+        quinaryResponse: OpenMeteoForecastResponse? = null,
         quaternaryModelTag: String = "GFS",
         metarStation: com.example.util.MetarStationObservation? = null,
         airQuality: AirQualityTelemetry,
@@ -1610,8 +1676,11 @@ class WeatherRepository(
         val quaternaryCurrent = quaternaryResponse?.current
         val quaternaryHourly = quaternaryResponse?.hourly
         val quaternaryDaily = quaternaryResponse?.daily
+        val quinaryCurrent = quinaryResponse?.current
+        val quinaryHourly = quinaryResponse?.hourly
+        val quinaryDaily = quinaryResponse?.daily
         val useEnsembleBlend = provider == com.example.model.WeatherProvider.BEST_MATCH &&
-            (secondaryResponse != null || tertiaryResponse != null || quaternaryResponse != null)
+            (secondaryResponse != null || tertiaryResponse != null || quaternaryResponse != null || quinaryResponse != null)
 
         val effectiveElevation = (
             response.elevation?.takeIf { it > 0.0 }
@@ -1620,7 +1689,7 @@ class WeatherRepository(
             ).coerceAtLeast(5.0)
         // Re-verify METAR elevation proximity against the authoritative 90m Copernicus DEM altitude
         val activeMetar = metarStation?.takeIf {
-            abs(effectiveElevation - it.stationElevationM) <= 320.0 && it.cressmanWeight >= 0.05
+            abs(effectiveElevation - it.stationElevationM) <= 350.0 && it.cressmanWeight >= 0.05
         }
         val metarWeight = activeMetar?.cressmanWeight ?: 0.0
 
@@ -1630,11 +1699,17 @@ class WeatherRepository(
             if (secondaryCurrent != null) participatingModelTags.add("ECMWF")
             if (tertiaryCurrent != null) participatingModelTags.add("ICON")
             if (quaternaryCurrent != null) participatingModelTags.add(quaternaryModelTag)
+            if (quinaryCurrent != null) participatingModelTags.add("UKMO")
         } else {
             participatingModelTags.add(provider.displayName.substringBefore(" ("))
         }
         if (activeMetar != null) {
-            participatingModelTags.add("METAR ${activeMetar.icaoId}")
+            val stationSuffix = if (activeMetar.stationCount > 1) {
+                "METAR ${activeMetar.icaoId}+${activeMetar.stationCount - 1}"
+            } else {
+                "METAR ${activeMetar.icaoId}"
+            }
+            participatingModelTags.add(stationSuffix)
         }
         val activeModelCount = participatingModelTags.size
         val activeModelsSummary = if (activeModelCount > 1) {
@@ -1652,13 +1727,15 @@ class WeatherRepository(
             city.cachedTempC,
             useEnsembleBlend,
             tertiaryCurrent?.temperature2m,
-            quaternaryCurrent?.temperature2m
+            quaternaryCurrent?.temperature2m,
+            quinaryCurrent?.temperature2m
         ) + lapseRateCorrectionC
         val tempSamples = listOfNotNull(
             currentDto.temperature2m,
             if (useEnsembleBlend) secondaryCurrent?.temperature2m else null,
             if (useEnsembleBlend) tertiaryCurrent?.temperature2m else null,
             if (useEnsembleBlend) quaternaryCurrent?.temperature2m else null,
+            if (useEnsembleBlend) quinaryCurrent?.temperature2m else null,
             activeMetar?.tempC?.takeIf { abs(it - baseTempC) <= 8.0 }
         )
         val ensembleSpreadTempC = if (tempSamples.size >= 2) {
@@ -1666,14 +1743,12 @@ class WeatherRepository(
         } else {
             0.0
         }
-        // Apply Cressman ground-truth METAR thermometer calibration with ISA elevation lapse-rate adjustment
-        // (clamped to ±2.0°C to avoid over-correcting during thermal inversions, and ±8°C outlier rejection)
-        val metarAdjustedTempC = activeMetar?.tempC?.let { rawObsT ->
-            val elevationDiffM = effectiveElevation - activeMetar.stationElevationM
-            val isaLapseAdjustmentC = (elevationDiffM * 0.0065).coerceIn(-2.0, 2.0)
-            val adjustedObsT = rawObsT - isaLapseAdjustmentC
-            if (abs(adjustedObsT - baseTempC) <= 8.0) {
-                baseTempC * (1.0 - metarWeight) + adjustedObsT * metarWeight
+        // Apply Cressman ground-truth METAR thermometer calibration.
+        // Note: MetarStationCalibrator.parseBestStation ALREADY applies the single-pass ISA environmental
+        // lapse-rate height adjustment (clamped to ±2.2°C), so we never subtract lapse rate a second time here!
+        val metarAdjustedTempC = activeMetar?.tempC?.let { lapseAdjustedObsT ->
+            if (abs(lapseAdjustedObsT - baseTempC) <= 8.0) {
+                baseTempC * (1.0 - metarWeight) + lapseAdjustedObsT * metarWeight
             } else {
                 baseTempC
             }
@@ -1689,6 +1764,7 @@ class WeatherRepository(
             useEnsembleBlend,
             tertiaryCurrent?.apparentTemperature,
             quaternaryCurrent?.apparentTemperature,
+            quinaryCurrent?.apparentTemperature,
             outlierThreshold = 2.5,
             dampeningSlope = 0.70
         ) + lapseRateCorrectionC + liveTempBiasC
@@ -1702,6 +1778,7 @@ class WeatherRepository(
             useEnsembleBlend,
             tertiaryCurrent?.relativeHumidity2m?.toDouble(),
             quaternaryCurrent?.relativeHumidity2m?.toDouble(),
+            quinaryCurrent?.relativeHumidity2m?.toDouble(),
             outlierThreshold = 15.0,
             dampeningSlope = 0.45
         )
@@ -1723,6 +1800,7 @@ class WeatherRepository(
             useEnsembleBlend,
             tertiaryCurrent?.windSpeed10m,
             quaternaryCurrent?.windSpeed10m,
+            quinaryCurrent?.windSpeed10m,
             outlierThreshold = 7.0,
             dampeningSlope = 0.55
         ).coerceAtLeast(0.0)
@@ -1741,6 +1819,7 @@ class WeatherRepository(
             useEnsembleBlend,
             tertiaryCurrent?.windGusts10m,
             quaternaryCurrent?.windGusts10m,
+            quinaryCurrent?.windGusts10m,
             outlierThreshold = 10.0,
             dampeningSlope = 0.50
         )
@@ -1757,7 +1836,8 @@ class WeatherRepository(
             defaultVal = activeMetar?.windDirectionDeg ?: openWeatherMapResponse?.wind?.deg ?: 180,
             useBlend = useEnsembleBlend,
             tertiary = tertiaryCurrent?.windDirection10m,
-            quaternary = quaternaryCurrent?.windDirection10m
+            quaternary = quaternaryCurrent?.windDirection10m,
+            quinary = quinaryCurrent?.windDirection10m
         )
         val currentCloudCover = blendMetric(
             currentDto.cloudCover?.toDouble(),
@@ -1766,6 +1846,7 @@ class WeatherRepository(
             useEnsembleBlend,
             tertiaryCurrent?.cloudCover?.toDouble(),
             quaternaryCurrent?.cloudCover?.toDouble(),
+            quinaryCurrent?.cloudCover?.toDouble(),
             outlierThreshold = 18.0,
             dampeningSlope = 0.40
         ).roundToInt().coerceIn(0, 100)
@@ -1779,7 +1860,8 @@ class WeatherRepository(
             currentTempC + 3.0,
             useEnsembleBlend,
             tertiaryDaily?.temperature2mMax?.firstOrNull(),
-            quaternaryDaily?.temperature2mMax?.firstOrNull()
+            quaternaryDaily?.temperature2mMax?.firstOrNull(),
+            quinaryDaily?.temperature2mMax?.firstOrNull()
         ) + lapseRateCorrectionC
         val rawTodayLow = blendMetric(
             dailyDto.temperature2mMin?.firstOrNull(),
@@ -1787,7 +1869,8 @@ class WeatherRepository(
             currentTempC - 3.0,
             useEnsembleBlend,
             tertiaryDaily?.temperature2mMin?.firstOrNull(),
-            quaternaryDaily?.temperature2mMin?.firstOrNull()
+            quaternaryDaily?.temperature2mMin?.firstOrNull(),
+            quinaryDaily?.temperature2mMin?.firstOrNull()
         ) + lapseRateCorrectionC
         val todayHigh = maxOf(rawTodayHigh, currentTempC)
         val todayLow = minOf(rawTodayLow, currentTempC)
@@ -1842,6 +1925,10 @@ class WeatherRepository(
             val match = quaternaryHourly.time.indexOfFirst { it.startsWith(primaryStartIso.take(13)) }
             if (match >= 0) match - startIndex else 0
         } else 0
+        val quinaryTimeOffset = if (primaryStartIso.length >= 13 && quinaryHourly?.time != null) {
+            val match = quinaryHourly.time.indexOfFirst { it.startsWith(primaryStartIso.take(13)) }
+            if (match >= 0) match - startIndex else 0
+        } else 0
 
         val modelPressure = blendMetric(
             currentDto.pressureMsl?.takeIf { it > 0.0 }
@@ -1855,10 +1942,12 @@ class WeatherRepository(
                 ?: tertiaryHourly?.pressureMsl?.getOrNull(startIndex + tertiaryTimeOffset)?.takeIf { it > 0.0 },
             quaternaryCurrent?.pressureMsl?.takeIf { it > 0.0 }
                 ?: quaternaryHourly?.pressureMsl?.getOrNull(startIndex + quaternaryTimeOffset)?.takeIf { it > 0.0 },
+            quinaryCurrent?.pressureMsl?.takeIf { it > 0.0 }
+                ?: quinaryHourly?.pressureMsl?.getOrNull(startIndex + quinaryTimeOffset)?.takeIf { it > 0.0 },
             outlierThreshold = 3.0,
             dampeningSlope = 0.75
         )
-        // Airport QNH barometers are calibrated to ±0.3 hPa and smoothly anchor MSL pressure over 35 km
+        // Airport QNH barometers are calibrated to ±0.3 hPa and smoothly anchor MSL pressure over 45 km
         val currentPressure = activeMetar?.pressureMslHpa?.takeIf { abs(it - modelPressure) <= 18.0 }?.let { obsP ->
             val pWeight = (metarWeight * 1.15).coerceAtMost(0.50)
             modelPressure * (1.0 - pWeight) + obsP * pWeight
@@ -1874,7 +1963,8 @@ class WeatherRepository(
             5.0,
             useEnsembleBlend,
             tertiaryDaily?.uvIndexMax?.firstOrNull(),
-            quaternaryDaily?.uvIndexMax?.firstOrNull()
+            quaternaryDaily?.uvIndexMax?.firstOrNull(),
+            quinaryDaily?.uvIndexMax?.firstOrNull()
         ).coerceAtLeast(1.0)
         val currentFallbackUv = estimateSolarUvFallback(
             sunProgress = liveSunProgressNow,
@@ -1891,11 +1981,12 @@ class WeatherRepository(
                 currentFallbackUv,
                 useEnsembleBlend,
                 tertiaryHourly?.uvIndex?.getOrNull(startIndex + tertiaryTimeOffset),
-                quaternaryHourly?.uvIndex?.getOrNull(startIndex + quaternaryTimeOffset)
+                quaternaryHourly?.uvIndex?.getOrNull(startIndex + quaternaryTimeOffset),
+                quinaryHourly?.uvIndex?.getOrNull(startIndex + quinaryTimeOffset)
             ).coerceAtLeast(0.0)
         }
 
-        // Assimilate current 15-minute nowcast slot only (never future hours)
+        // Assimilate current 15-minute nowcast slot AND extract the next 2 hours (8 x 15-min slots) for Precision Observatory
         val minutelyTimes = minutely15Dto?.time.orEmpty()
         val minutelyIndex = minutelyTimes.indexOfFirst { it.startsWith(liveQuarterPrefix) }
             .takeIf { it >= 0 }
@@ -1905,10 +1996,41 @@ class WeatherRepository(
         val nowcastSnowCm = minutely15Dto?.snowfall?.getOrNull(minutelyIndex) ?: 0.0
         val nowcastCode = minutely15Dto?.weatherCode?.getOrNull(minutelyIndex)
 
+        val minutely15Nowcast = buildList {
+            if (minutely15Dto != null && minutelyTimes.isNotEmpty()) {
+                val endIdx = minOf(minutelyIndex + 8, minutelyTimes.size)
+                for (mIdx in minutelyIndex until endIdx) {
+                    val rawSlotTime = minutelyTimes[mIdx]
+                    val slotLabel = if (mIdx == minutelyIndex) {
+                        "Now"
+                    } else {
+                        val clock = rawSlotTime.substringAfter('T', "").take(5)
+                        clock.ifBlank { "+${(mIdx - minutelyIndex) * 15}m" }
+                    }
+                    // Open-Meteo `minutely_15` precipitation is mm per 15-min step -> multiply by 4 for mm/h rate
+                    val stepMm = (minutely15Dto.precipitation.getOrNull(mIdx)
+                        ?: minutely15Dto.rain.getOrNull(mIdx)
+                        ?: 0.0).coerceAtLeast(0.0)
+                    val rateMmPerHr = ((stepMm * 4.0) * 10.0).roundToInt() / 10.0
+                    val snowStep = (minutely15Dto.snowfall?.getOrNull(mIdx) ?: 0.0).coerceAtLeast(0.0)
+                    val slotCode = minutely15Dto.weatherCode.getOrNull(mIdx) ?: 0
+                    add(
+                        com.example.model.Minutely15Point(
+                            timeLabel = slotLabel,
+                            precipMmPerHour = rateMmPerHr,
+                            snowfallCm = snowStep,
+                            weatherCode = slotCode
+                        )
+                    )
+                }
+            }
+        }
+
         val currentSnowfallCm = maxOf(
             currentDto.snowfall ?: 0.0,
             nowcastSnowCm,
-            if (useEnsembleBlend) (secondaryCurrent?.snowfall ?: 0.0) else 0.0
+            if (useEnsembleBlend) (secondaryCurrent?.snowfall ?: 0.0) else 0.0,
+            if (useEnsembleBlend) (quinaryCurrent?.snowfall ?: 0.0) else 0.0
         )
 
         val primaryLivePrecipMm = maxOf(
@@ -1931,20 +2053,20 @@ class WeatherRepository(
             quaternaryCurrent?.rain ?: 0.0,
             quaternaryCurrent?.showers ?: 0.0
         )
+        val quinaryLivePrecipMm = maxOf(
+            quinaryCurrent?.precipitation ?: 0.0,
+            quinaryCurrent?.rain ?: 0.0,
+            quinaryCurrent?.showers ?: 0.0
+        )
         val blendedLivePrecipMm = blendMetric(
             primary = primaryLivePrecipMm,
             secondary = if (useEnsembleBlend) secondaryLivePrecipMm else null,
             defaultVal = 0.0,
             useBlend = useEnsembleBlend,
             tertiary = if (useEnsembleBlend) tertiaryLivePrecipMm else null,
-            quaternary = if (useEnsembleBlend) quaternaryLivePrecipMm else null
+            quaternary = if (useEnsembleBlend) quaternaryLivePrecipMm else null,
+            quinary = if (useEnsembleBlend) quinaryLivePrecipMm else null
         )
-        val activeLiveRainModels = listOf(
-            primaryLivePrecipMm,
-            if (useEnsembleBlend) secondaryLivePrecipMm else 0.0,
-            if (useEnsembleBlend) tertiaryLivePrecipMm else 0.0,
-            if (useEnsembleBlend) quaternaryLivePrecipMm else 0.0
-        ).count { it >= 1.8 }
 
         val owmRain = openWeatherMapResponse?.rain?.rain1h ?: openWeatherMapResponse?.rain?.rain3h?.div(3.0)
         val hasMetarPrecipConfirmation = activeMetar != null &&
@@ -1954,7 +2076,8 @@ class WeatherRepository(
             currentDto.weatherCode,
             if (useEnsembleBlend) secondaryCurrent?.weatherCode else null,
             if (useEnsembleBlend) tertiaryCurrent?.weatherCode else null,
-            if (useEnsembleBlend) quaternaryCurrent?.weatherCode else null
+            if (useEnsembleBlend) quaternaryCurrent?.weatherCode else null,
+            if (useEnsembleBlend) quinaryCurrent?.weatherCode else null
         )
         val rainModelCount = currentModelCodes.count {
             it in 51..67 || it in 80..89 || it in 95..99
@@ -1963,18 +2086,26 @@ class WeatherRepository(
             primaryLivePrecipMm,
             if (useEnsembleBlend && secondaryCurrent != null) secondaryLivePrecipMm else null,
             if (useEnsembleBlend && tertiaryCurrent != null) tertiaryLivePrecipMm else null,
-            if (useEnsembleBlend && quaternaryCurrent != null) quaternaryLivePrecipMm else null
+            if (useEnsembleBlend && quaternaryCurrent != null) quaternaryLivePrecipMm else null,
+            if (useEnsembleBlend && quinaryCurrent != null) quinaryLivePrecipMm else null
         ).count { it >= 0.10 }
 
-        // Prevent trace 15-minute model virga (< 0.15 mm) or a lone outlier model from overriding dry ground conditions
-        val trustedNowcastPrecipMm = if (nowcastPrecipMm >= 0.15 && (blendedLivePrecipMm >= 0.10 || activeMeasurableModels >= 2 || !useEnsembleBlend)) {
-            nowcastPrecipMm
+        // Convert 15-min precipitation step (mm per 15 min) to true hourly rate (mm/h) for direct comparison with hourly models
+        val nowcastRateMmPerHr = (nowcastPrecipMm * 4.0).coerceAtLeast(0.0)
+        // Prevent trace virga (< 0.16 mm/h) from overriding dry ground conditions while catching real sub-hourly rain onset
+        val trustedNowcastPrecipMm = if (
+            nowcastRateMmPerHr >= 0.25 ||
+            (nowcastRateMmPerHr >= 0.16 && (blendedLivePrecipMm >= 0.08 || activeMeasurableModels >= 1 || !useEnsembleBlend))
+        ) {
+            nowcastRateMmPerHr
         } else {
             0.0
         }
         val fusedCurrentPrecipMm = when {
-            hasStationRainConfirmation -> maxOf(blendedLivePrecipMm, owmRain ?: 0.0).coerceAtLeast(0.0)
-            useEnsembleBlend && currentModelCodes.size >= 2 && activeMeasurableModels == 0 && trustedNowcastPrecipMm < 0.15 -> 0.0
+            hasStationRainConfirmation -> maxOf(blendedLivePrecipMm, trustedNowcastPrecipMm, owmRain ?: 0.0, 0.25).coerceAtLeast(0.0)
+            useEnsembleBlend && currentModelCodes.size >= 2 && activeMeasurableModels == 0 && trustedNowcastPrecipMm < 0.25 -> 0.0
+            trustedNowcastPrecipMm >= 0.25 && blendedLivePrecipMm >= 0.05 ->
+                (trustedNowcastPrecipMm * 0.55 + blendedLivePrecipMm * 0.45).coerceAtLeast(0.0)
             else -> maxOf(blendedLivePrecipMm, trustedNowcastPrecipMm).coerceAtLeast(0.0)
         }
 
@@ -1982,7 +2113,8 @@ class WeatherRepository(
             hourlyDto?.precipitationProbability?.getOrNull(startIndex),
             if (useEnsembleBlend) secondaryHourly?.precipitationProbability?.getOrNull(startIndex + secondaryTimeOffset) else null,
             if (useEnsembleBlend) tertiaryHourly?.precipitationProbability?.getOrNull(startIndex + tertiaryTimeOffset) else null,
-            if (useEnsembleBlend) quaternaryHourly?.precipitationProbability?.getOrNull(startIndex + quaternaryTimeOffset) else null
+            if (useEnsembleBlend) quaternaryHourly?.precipitationProbability?.getOrNull(startIndex + quaternaryTimeOffset) else null,
+            if (useEnsembleBlend) quinaryHourly?.precipitationProbability?.getOrNull(startIndex + quinaryTimeOffset) else null
         )
         val rawCurrentProb = if (candidateProbs.isNotEmpty()) {
             candidateProbs.average().roundToInt().coerceIn(0, 100)
@@ -1993,19 +2125,37 @@ class WeatherRepository(
             ?: secondaryHourly?.freezingLevelHeight?.getOrNull(startIndex + secondaryTimeOffset)
             ?: tertiaryHourly?.freezingLevelHeight?.getOrNull(startIndex + tertiaryTimeOffset)
             ?: quaternaryHourly?.freezingLevelHeight?.getOrNull(startIndex + quaternaryTimeOffset)
+            ?: quinaryHourly?.freezingLevelHeight?.getOrNull(startIndex + quinaryTimeOffset)
 
         val owmId = openWeatherMapResponse?.weather?.firstOrNull()?.id
         val owmWmoCode = if (owmId != null) com.example.network.mapOwmIdToWmoCode(owmId) else null
         val rawPrimaryCode = owmWmoCode ?: (currentDto.weatherCode ?: nowcastCode ?: 0)
+        // Ground-truth airport METAR present-weather assimilation (within 35 km & 45 min)
+        val metarObservedWmoCode = activeMetar?.takeIf {
+            val ageMin = ((System.currentTimeMillis() - it.observedAtEpochMs) / 60_000L).coerceAtLeast(0L)
+            it.distanceKm <= 35.0 && ageMin <= 45L
+        }?.let { obs ->
+            when {
+                obs.confirmsThunderstorm -> 95
+                obs.confirmsSnow -> if (fusedCurrentPrecipMm >= 1.8) 73 else 71
+                obs.confirmsLiquidRain -> when {
+                    fusedCurrentPrecipMm >= 6.0 -> 65
+                    fusedCurrentPrecipMm >= 2.0 -> 63
+                    else -> 61
+                }
+                else -> null
+            }
+        }
         val hasConfirmedCurrentRain = hasStationRainConfirmation ||
             fusedCurrentPrecipMm >= 0.12 ||
             (rainModelCount >= 2 && fusedCurrentPrecipMm >= 0.08) ||
             (currentModelCodes.size == 1 && rawPrimaryCode in 51..82 && primaryLivePrecipMm >= 0.12)
         val effectivePrimaryCurrentCode = when {
+            metarObservedWmoCode != null -> metarObservedWmoCode
             (rawPrimaryCode in 51..67 || rawPrimaryCode in 80..82) && !hasConfirmedCurrentRain ->
                 cloudCodeFromCover(currentCloudCover)
             rawPrimaryCode in 51..99 -> rawPrimaryCode
-            nowcastCode != null && nowcastCode in 51..99 && trustedNowcastPrecipMm >= 0.15 -> nowcastCode
+            nowcastCode != null && nowcastCode in 51..99 && trustedNowcastPrecipMm >= 0.25 -> nowcastCode
             rainModelCount >= 2 && fusedCurrentPrecipMm >= 0.12 ->
                 currentModelCodes.firstOrNull { it in 51..99 } ?: rawPrimaryCode
             else -> rawPrimaryCode
@@ -2016,6 +2166,7 @@ class WeatherRepository(
             secondaryCode = if (useEnsembleBlend) secondaryCurrent?.weatherCode else null,
             tertiaryCode = if (useEnsembleBlend) tertiaryCurrent?.weatherCode else null,
             quaternaryCode = if (useEnsembleBlend) quaternaryCurrent?.weatherCode else null,
+            quinaryCode = if (useEnsembleBlend) quinaryCurrent?.weatherCode else null,
             tempC = currentTempC,
             precipMm = fusedCurrentPrecipMm,
             snowfallCm = currentSnowfallCm,
@@ -2039,6 +2190,7 @@ class WeatherRepository(
             val sIdx = idx + secondaryTimeOffset
             val tIdx = idx + tertiaryTimeOffset
             val qIdx = idx + quaternaryTimeOffset
+            val rIdx = idx + quinaryTimeOffset
             // Smooth Kalman-style 3-hour live-station bias decay so +1h, +2h & +3h glide seamlessly from Now
             val biasDecayWeight = when (i) {
                 1 -> 0.60
@@ -2063,7 +2215,8 @@ class WeatherRepository(
                     currentTempC,
                     useEnsembleBlend,
                     tertiaryHourly?.temperature2m?.getOrNull(tIdx),
-                    quaternaryHourly?.temperature2m?.getOrNull(qIdx)
+                    quaternaryHourly?.temperature2m?.getOrNull(qIdx),
+                    quinaryHourly?.temperature2m?.getOrNull(rIdx)
                 ) + lapseRateCorrectionC + decayingLiveBiasC
             }
             val hFeels = if (i == 0) {
@@ -2075,7 +2228,8 @@ class WeatherRepository(
                     hTemp,
                     useEnsembleBlend,
                     tertiaryHourly?.apparentTemperature?.getOrNull(tIdx),
-                    quaternaryHourly?.apparentTemperature?.getOrNull(qIdx)
+                    quaternaryHourly?.apparentTemperature?.getOrNull(qIdx),
+                    quinaryHourly?.apparentTemperature?.getOrNull(rIdx)
                 ) + lapseRateCorrectionC + decayingLiveBiasC
             }
 
@@ -2086,6 +2240,7 @@ class WeatherRepository(
                 useEnsembleBlend,
                 tertiaryHourly?.snowfall?.getOrNull(tIdx),
                 quaternaryHourly?.snowfall?.getOrNull(qIdx),
+                quinaryHourly?.snowfall?.getOrNull(rIdx),
                 outlierThreshold = 0.5,
                 dampeningSlope = 0.95
             ).coerceAtLeast(0.0)
@@ -2096,6 +2251,7 @@ class WeatherRepository(
                 useEnsembleBlend,
                 tertiaryHourly?.precipitationProbability?.getOrNull(tIdx)?.toDouble(),
                 quaternaryHourly?.precipitationProbability?.getOrNull(qIdx)?.toDouble(),
+                quinaryHourly?.precipitationProbability?.getOrNull(rIdx)?.toDouble(),
                 outlierThreshold = 15.0,
                 dampeningSlope = 0.45
             ).roundToInt().coerceIn(0, 100)
@@ -2106,6 +2262,7 @@ class WeatherRepository(
                 useEnsembleBlend,
                 tertiaryHourly?.precipitation?.getOrNull(tIdx),
                 quaternaryHourly?.precipitation?.getOrNull(qIdx),
+                quinaryHourly?.precipitation?.getOrNull(rIdx),
                 outlierThreshold = 0.8,
                 dampeningSlope = 0.90
             ).coerceAtLeast(0.0)
@@ -2120,6 +2277,7 @@ class WeatherRepository(
                     useEnsembleBlend,
                     tertiaryHourly?.windSpeed10m?.getOrNull(tIdx),
                     quaternaryHourly?.windSpeed10m?.getOrNull(qIdx),
+                    quinaryHourly?.windSpeed10m?.getOrNull(rIdx),
                     outlierThreshold = 7.0,
                     dampeningSlope = 0.55
                 ).coerceAtLeast(0.0)
@@ -2134,6 +2292,7 @@ class WeatherRepository(
                     useEnsembleBlend,
                     tertiaryHourly?.windGusts10m?.getOrNull(tIdx),
                     quaternaryHourly?.windGusts10m?.getOrNull(qIdx),
+                    quinaryHourly?.windGusts10m?.getOrNull(rIdx),
                     outlierThreshold = 10.0,
                     dampeningSlope = 0.50
                 ).coerceAtLeast(hWindSpeed)
@@ -2147,7 +2306,8 @@ class WeatherRepository(
                     defaultVal = currentWindDir,
                     useBlend = useEnsembleBlend,
                     tertiary = tertiaryHourly?.windDirection10m?.getOrNull(tIdx),
-                    quaternary = quaternaryHourly?.windDirection10m?.getOrNull(qIdx)
+                    quaternary = quaternaryHourly?.windDirection10m?.getOrNull(qIdx),
+                    quinary = quinaryHourly?.windDirection10m?.getOrNull(rIdx)
                 )
             }
             val hCloud = if (i == 0) {
@@ -2160,6 +2320,7 @@ class WeatherRepository(
                     useEnsembleBlend,
                     tertiaryHourly?.cloudCover?.getOrNull(tIdx)?.toDouble(),
                     quaternaryHourly?.cloudCover?.getOrNull(qIdx)?.toDouble(),
+                    quinaryHourly?.cloudCover?.getOrNull(rIdx)?.toDouble(),
                     outlierThreshold = 18.0,
                     dampeningSlope = 0.40
                 ).roundToInt().coerceIn(0, 100)
@@ -2168,6 +2329,7 @@ class WeatherRepository(
                 ?: secondaryHourly?.freezingLevelHeight?.getOrNull(sIdx)
                 ?: tertiaryHourly?.freezingLevelHeight?.getOrNull(tIdx)
                 ?: quaternaryHourly?.freezingLevelHeight?.getOrNull(qIdx)
+                ?: quinaryHourly?.freezingLevelHeight?.getOrNull(rIdx)
 
             val hPrecipMm = if (i == 0) fusedCurrentPrecipMm else primaryHPrecip
             val hCode = if (i == 0) {
@@ -2178,6 +2340,7 @@ class WeatherRepository(
                     secondaryCode = if (useEnsembleBlend) secondaryHourly?.weatherCode?.getOrNull(sIdx) else null,
                     tertiaryCode = if (useEnsembleBlend) tertiaryHourly?.weatherCode?.getOrNull(tIdx) else null,
                     quaternaryCode = if (useEnsembleBlend) quaternaryHourly?.weatherCode?.getOrNull(qIdx) else null,
+                    quinaryCode = if (useEnsembleBlend) quinaryHourly?.weatherCode?.getOrNull(rIdx) else null,
                     tempC = hTemp,
                     precipMm = hPrecipMm,
                     snowfallCm = hSnowCm,
@@ -2217,6 +2380,7 @@ class WeatherRepository(
                     useEnsembleBlend,
                     tertiaryHourly?.uvIndex?.getOrNull(tIdx),
                     quaternaryHourly?.uvIndex?.getOrNull(qIdx),
+                    quinaryHourly?.uvIndex?.getOrNull(rIdx),
                     outlierThreshold = 1.5,
                     dampeningSlope = 0.65
                 ).coerceAtLeast(0.0)
@@ -2231,6 +2395,7 @@ class WeatherRepository(
                     useEnsembleBlend,
                     tertiaryHourly?.relativeHumidity2m?.getOrNull(tIdx)?.toDouble(),
                     quaternaryHourly?.relativeHumidity2m?.getOrNull(qIdx)?.toDouble(),
+                    quinaryHourly?.relativeHumidity2m?.getOrNull(rIdx)?.toDouble(),
                     outlierThreshold = 15.0,
                     dampeningSlope = 0.45
                 ) + decayingHumidityBias).roundToInt().coerceIn(5, 100)
@@ -2259,6 +2424,7 @@ class WeatherRepository(
         val dailyList = mutableListOf<DailyForecastItem>()
         val dailyDates = dailyDto.time.orEmpty()
         for (i in dailyDates.indices) {
+            val isExtendedDay = i >= 2
             val dateStr = dailyDates[i]
             val sunriseRaw = dailyDto.sunrise?.getOrNull(i) ?: secondaryDaily?.sunrise?.getOrNull(i) ?: ""
             val sunsetRaw = dailyDto.sunset?.getOrNull(i) ?: secondaryDaily?.sunset?.getOrNull(i) ?: ""
@@ -2274,7 +2440,9 @@ class WeatherRepository(
                     todayHigh,
                     useEnsembleBlend,
                     tertiaryDaily?.temperature2mMax?.getOrNull(i),
-                    quaternaryDaily?.temperature2mMax?.getOrNull(i)
+                    quaternaryDaily?.temperature2mMax?.getOrNull(i),
+                    quinaryDaily?.temperature2mMax?.getOrNull(i),
+                    isExtendedRange = isExtendedDay
                 ) + lapseRateCorrectionC
             }
             val dMin = if (i == 0) {
@@ -2286,7 +2454,9 @@ class WeatherRepository(
                     todayLow,
                     useEnsembleBlend,
                     tertiaryDaily?.temperature2mMin?.getOrNull(i),
-                    quaternaryDaily?.temperature2mMin?.getOrNull(i)
+                    quaternaryDaily?.temperature2mMin?.getOrNull(i),
+                    quinaryDaily?.temperature2mMin?.getOrNull(i),
+                    isExtendedRange = isExtendedDay
                 ) + lapseRateCorrectionC
             }
             val rawDCode = dailyDto.weatherCode?.getOrNull(i) ?: fusedCurrentCode
@@ -2298,7 +2468,9 @@ class WeatherRepository(
                 0.0,
                 useEnsembleBlend,
                 tertiaryDaily?.precipitationProbabilityMax?.getOrNull(i)?.toDouble(),
-                quaternaryDaily?.precipitationProbabilityMax?.getOrNull(i)?.toDouble()
+                quaternaryDaily?.precipitationProbabilityMax?.getOrNull(i)?.toDouble(),
+                quinaryDaily?.precipitationProbabilityMax?.getOrNull(i)?.toDouble(),
+                isExtendedRange = isExtendedDay
             ).roundToInt().coerceIn(0, 100)
             val rawDSumMm = blendMetric(
                 dailyDto.precipitationSum?.getOrNull(i),
@@ -2306,7 +2478,9 @@ class WeatherRepository(
                 0.0,
                 useEnsembleBlend,
                 tertiaryDaily?.precipitationSum?.getOrNull(i),
-                quaternaryDaily?.precipitationSum?.getOrNull(i)
+                quaternaryDaily?.precipitationSum?.getOrNull(i),
+                quinaryDaily?.precipitationSum?.getOrNull(i),
+                isExtendedRange = isExtendedDay
             ).coerceAtLeast(0.0)
             val dailySnowSumCm = blendMetric(
                 dailyDto.snowfallSum?.getOrNull(i),
@@ -2314,7 +2488,9 @@ class WeatherRepository(
                 0.0,
                 useEnsembleBlend,
                 tertiaryDaily?.snowfallSum?.getOrNull(i),
-                quaternaryDaily?.snowfallSum?.getOrNull(i)
+                quaternaryDaily?.snowfallSum?.getOrNull(i),
+                quinaryDaily?.snowfallSum?.getOrNull(i),
+                isExtendedRange = isExtendedDay
             ).coerceAtLeast(0.0)
             val dWindMax = blendMetric(
                 dailyDto.windSpeed10mMax?.getOrNull(i),
@@ -2322,7 +2498,9 @@ class WeatherRepository(
                 dailyDto.windMaxKmh(i),
                 useEnsembleBlend,
                 tertiaryDaily?.windSpeed10mMax?.getOrNull(i),
-                quaternaryDaily?.windSpeed10mMax?.getOrNull(i)
+                quaternaryDaily?.windSpeed10mMax?.getOrNull(i),
+                quinaryDaily?.windSpeed10mMax?.getOrNull(i),
+                isExtendedRange = isExtendedDay
             ).coerceAtLeast(0.0)
             val dUvMax = blendMetric(
                 dailyDto.uvIndexMax?.getOrNull(i),
@@ -2330,7 +2508,9 @@ class WeatherRepository(
                 4.0,
                 useEnsembleBlend,
                 tertiaryDaily?.uvIndexMax?.getOrNull(i),
-                quaternaryDaily?.uvIndexMax?.getOrNull(i)
+                quaternaryDaily?.uvIndexMax?.getOrNull(i),
+                quinaryDaily?.uvIndexMax?.getOrNull(i),
+                isExtendedRange = isExtendedDay
             ).coerceAtLeast(0.0)
 
             val dayHourly = mutableListOf<HourlyForecastItem>()
@@ -2347,6 +2527,18 @@ class WeatherRepository(
                     val sHIdx = hIdx + secondaryTimeOffset
                     val tHIdx = hIdx + tertiaryTimeOffset
                     val qHIdx = hIdx + quaternaryTimeOffset
+                    val rHIdx = hIdx + quinaryTimeOffset
+                    val hoursAhead = (hIdx - startIndex).coerceAtLeast(0)
+                    val dayBiasDecayWeight = if (i == 0) {
+                        when (hoursAhead) {
+                            1 -> 0.60
+                            2 -> 0.30
+                            3 -> 0.12
+                            else -> 0.0
+                        }
+                    } else {
+                        0.0
+                    }
                     val rawHourClock = formatIsoHourLabel(rawTime)
                     val isCurrentLiveHour = (i == 0 && hIdx == startIndex)
                     val displayLabel = if (isCurrentLiveHour) "Now" else rawHourClock
@@ -2360,8 +2552,10 @@ class WeatherRepository(
                             (dMax + dMin) / 2.0,
                             useEnsembleBlend,
                             tertiaryHourly?.temperature2m?.getOrNull(tHIdx),
-                            quaternaryHourly?.temperature2m?.getOrNull(qHIdx)
-                        ) + lapseRateCorrectionC
+                            quaternaryHourly?.temperature2m?.getOrNull(qHIdx),
+                            quinaryHourly?.temperature2m?.getOrNull(rHIdx),
+                            isExtendedRange = isExtendedDay
+                        ) + lapseRateCorrectionC + liveTempBiasC * dayBiasDecayWeight
                     }
                     val hFeels = if (isCurrentLiveHour) {
                         currentFeelsC
@@ -2372,8 +2566,10 @@ class WeatherRepository(
                             hTemp,
                             useEnsembleBlend,
                             tertiaryHourly?.apparentTemperature?.getOrNull(tHIdx),
-                            quaternaryHourly?.apparentTemperature?.getOrNull(qHIdx)
-                        ) + lapseRateCorrectionC
+                            quaternaryHourly?.apparentTemperature?.getOrNull(qHIdx),
+                            quinaryHourly?.apparentTemperature?.getOrNull(rHIdx),
+                            isExtendedRange = isExtendedDay
+                        ) + lapseRateCorrectionC + liveTempBiasC * dayBiasDecayWeight
                     }
                     val hSnowCm = blendMetric(
                         hourlyDto?.snowfall?.getOrNull(hIdx),
@@ -2381,7 +2577,11 @@ class WeatherRepository(
                         0.0,
                         useEnsembleBlend,
                         tertiaryHourly?.snowfall?.getOrNull(tHIdx),
-                        quaternaryHourly?.snowfall?.getOrNull(qHIdx)
+                        quaternaryHourly?.snowfall?.getOrNull(qHIdx),
+                        quinaryHourly?.snowfall?.getOrNull(rHIdx),
+                        isExtendedRange = isExtendedDay,
+                        outlierThreshold = 0.5,
+                        dampeningSlope = 0.95
                     ).coerceAtLeast(0.0)
                     dayHourlyTotalSnowCm += hSnowCm
                     val rawHProb = blendMetric(
@@ -2390,7 +2590,11 @@ class WeatherRepository(
                         0.0,
                         useEnsembleBlend,
                         tertiaryHourly?.precipitationProbability?.getOrNull(tHIdx)?.toDouble(),
-                        quaternaryHourly?.precipitationProbability?.getOrNull(qHIdx)?.toDouble()
+                        quaternaryHourly?.precipitationProbability?.getOrNull(qHIdx)?.toDouble(),
+                        quinaryHourly?.precipitationProbability?.getOrNull(rHIdx)?.toDouble(),
+                        isExtendedRange = isExtendedDay,
+                        outlierThreshold = 15.0,
+                        dampeningSlope = 0.45
                     ).roundToInt().coerceIn(0, 100)
                     val hPrecipMm = if (isCurrentLiveHour) {
                         fusedCurrentPrecipMm
@@ -2401,7 +2605,11 @@ class WeatherRepository(
                             0.0,
                             useEnsembleBlend,
                             tertiaryHourly?.precipitation?.getOrNull(tHIdx),
-                            quaternaryHourly?.precipitation?.getOrNull(qHIdx)
+                            quaternaryHourly?.precipitation?.getOrNull(qHIdx),
+                            quinaryHourly?.precipitation?.getOrNull(rHIdx),
+                            isExtendedRange = isExtendedDay,
+                            outlierThreshold = 0.8,
+                            dampeningSlope = 0.90
                         ).coerceAtLeast(0.0)
                     }
                     val hWindSpeed = if (isCurrentLiveHour) {
@@ -2413,7 +2621,11 @@ class WeatherRepository(
                             dWindMax * 0.72,
                             useEnsembleBlend,
                             tertiaryHourly?.windSpeed10m?.getOrNull(tHIdx),
-                            quaternaryHourly?.windSpeed10m?.getOrNull(qHIdx)
+                            quaternaryHourly?.windSpeed10m?.getOrNull(qHIdx),
+                            quinaryHourly?.windSpeed10m?.getOrNull(rHIdx),
+                            isExtendedRange = isExtendedDay,
+                            outlierThreshold = 7.0,
+                            dampeningSlope = 0.55
                         ).coerceAtLeast(0.0)
                     }
                     val hWindGusts = if (isCurrentLiveHour) {
@@ -2425,7 +2637,11 @@ class WeatherRepository(
                             hWindSpeed * 1.25,
                             useEnsembleBlend,
                             tertiaryHourly?.windGusts10m?.getOrNull(tHIdx),
-                            quaternaryHourly?.windGusts10m?.getOrNull(qHIdx)
+                            quaternaryHourly?.windGusts10m?.getOrNull(qHIdx),
+                            quinaryHourly?.windGusts10m?.getOrNull(rHIdx),
+                            isExtendedRange = isExtendedDay,
+                            outlierThreshold = 10.0,
+                            dampeningSlope = 0.50
                         ).coerceAtLeast(hWindSpeed)
                     }
                     val hWindDir = if (isCurrentLiveHour) {
@@ -2437,7 +2653,8 @@ class WeatherRepository(
                             defaultVal = currentWindDir,
                             useBlend = useEnsembleBlend,
                             tertiary = tertiaryHourly?.windDirection10m?.getOrNull(tHIdx),
-                            quaternary = quaternaryHourly?.windDirection10m?.getOrNull(qHIdx)
+                            quaternary = quaternaryHourly?.windDirection10m?.getOrNull(qHIdx),
+                            quinary = quinaryHourly?.windDirection10m?.getOrNull(rHIdx)
                         )
                     }
                     val hCloud = if (isCurrentLiveHour) {
@@ -2449,13 +2666,18 @@ class WeatherRepository(
                             currentCloudCover.toDouble(),
                             useEnsembleBlend,
                             tertiaryHourly?.cloudCover?.getOrNull(tHIdx)?.toDouble(),
-                            quaternaryHourly?.cloudCover?.getOrNull(qHIdx)?.toDouble()
+                            quaternaryHourly?.cloudCover?.getOrNull(qHIdx)?.toDouble(),
+                            quinaryHourly?.cloudCover?.getOrNull(rHIdx)?.toDouble(),
+                            isExtendedRange = isExtendedDay,
+                            outlierThreshold = 18.0,
+                            dampeningSlope = 0.40
                         ).roundToInt().coerceIn(0, 100)
                     }
                     val hFreezingLevel = hourlyDto?.freezingLevelHeight?.getOrNull(hIdx)
                         ?: secondaryHourly?.freezingLevelHeight?.getOrNull(sHIdx)
                         ?: tertiaryHourly?.freezingLevelHeight?.getOrNull(tHIdx)
                         ?: quaternaryHourly?.freezingLevelHeight?.getOrNull(qHIdx)
+                        ?: quinaryHourly?.freezingLevelHeight?.getOrNull(rHIdx)
 
                     val hCode = if (isCurrentLiveHour) {
                         fusedCurrentCode
@@ -2465,6 +2687,7 @@ class WeatherRepository(
                             secondaryCode = if (useEnsembleBlend) secondaryHourly?.weatherCode?.getOrNull(sHIdx) else null,
                             tertiaryCode = if (useEnsembleBlend) tertiaryHourly?.weatherCode?.getOrNull(tHIdx) else null,
                             quaternaryCode = if (useEnsembleBlend) quaternaryHourly?.weatherCode?.getOrNull(qHIdx) else null,
+                            quinaryCode = if (useEnsembleBlend) quinaryHourly?.weatherCode?.getOrNull(rHIdx) else null,
                             tempC = hTemp,
                             precipMm = hPrecipMm,
                             snowfallCm = hSnowCm,
@@ -2509,20 +2732,28 @@ class WeatherRepository(
                             dayHourUvFallback,
                             useEnsembleBlend,
                             tertiaryHourly?.uvIndex?.getOrNull(tHIdx),
-                            quaternaryHourly?.uvIndex?.getOrNull(qHIdx)
+                            quaternaryHourly?.uvIndex?.getOrNull(qHIdx),
+                            quinaryHourly?.uvIndex?.getOrNull(rHIdx),
+                            isExtendedRange = isExtendedDay,
+                            outlierThreshold = 1.5,
+                            dampeningSlope = 0.65
                         ).coerceAtLeast(0.0)
                     }
                     val resolvedDayHourHumidity = if (isCurrentLiveHour) {
                         currentHumidity
                     } else {
-                        blendMetric(
+                        (blendMetric(
                             hourlyDto?.relativeHumidity2m?.getOrNull(hIdx)?.toDouble(),
                             secondaryHourly?.relativeHumidity2m?.getOrNull(sHIdx)?.toDouble(),
                             currentHumidity.toDouble(),
                             useEnsembleBlend,
                             tertiaryHourly?.relativeHumidity2m?.getOrNull(tHIdx)?.toDouble(),
-                            quaternaryHourly?.relativeHumidity2m?.getOrNull(qHIdx)?.toDouble()
-                        ).roundToInt().coerceIn(5, 100)
+                            quaternaryHourly?.relativeHumidity2m?.getOrNull(qHIdx)?.toDouble(),
+                            quinaryHourly?.relativeHumidity2m?.getOrNull(rHIdx)?.toDouble(),
+                            isExtendedRange = isExtendedDay,
+                            outlierThreshold = 15.0,
+                            dampeningSlope = 0.45
+                        ) + liveHumidityBiasPct * dayBiasDecayWeight).roundToInt().coerceIn(5, 100)
                     }
 
                     dayHourly.add(
@@ -2607,7 +2838,9 @@ class WeatherRepository(
                 dMax,
                 useEnsembleBlend,
                 tertiaryDaily?.apparentTemperatureMax?.getOrNull(i),
-                quaternaryDaily?.apparentTemperatureMax?.getOrNull(i)
+                quaternaryDaily?.apparentTemperatureMax?.getOrNull(i),
+                quinaryDaily?.apparentTemperatureMax?.getOrNull(i),
+                isExtendedRange = isExtendedDay
             ) + lapseRateCorrectionC
             val dApparentMin = blendMetric(
                 dailyDto.apparentTemperatureMin?.getOrNull(i),
@@ -2615,7 +2848,9 @@ class WeatherRepository(
                 dMin,
                 useEnsembleBlend,
                 tertiaryDaily?.apparentTemperatureMin?.getOrNull(i),
-                quaternaryDaily?.apparentTemperatureMin?.getOrNull(i)
+                quaternaryDaily?.apparentTemperatureMin?.getOrNull(i),
+                quinaryDaily?.apparentTemperatureMin?.getOrNull(i),
+                isExtendedRange = isExtendedDay
             ) + lapseRateCorrectionC
 
             dailyList.add(
@@ -2653,7 +2888,8 @@ class WeatherRepository(
             fallbackVisMeters,
             useEnsembleBlend,
             tertiaryHourly?.visibility?.getOrNull(startIndex + tertiaryTimeOffset),
-            quaternaryHourly?.visibility?.getOrNull(startIndex + quaternaryTimeOffset)
+            quaternaryHourly?.visibility?.getOrNull(startIndex + quaternaryTimeOffset),
+            quinaryHourly?.visibility?.getOrNull(startIndex + quinaryTimeOffset)
         )
         val currentVisibilityMeters = activeMetar?.visibilityMeters?.let { obsVis ->
             modelVisibilityMeters * (1.0 - metarWeight) + obsVis * metarWeight
@@ -2665,7 +2901,8 @@ class WeatherRepository(
             calculateDewPointCelsius(currentTempC, currentHumidity) - lapseRateCorrectionC,
             useEnsembleBlend,
             tertiaryCurrent?.dewPoint2m,
-            quaternaryCurrent?.dewPoint2m
+            quaternaryCurrent?.dewPoint2m,
+            quinaryCurrent?.dewPoint2m
         )
         val calibratedDewPoint = activeMetar?.dewPointC?.takeIf { abs(it - blendedDewPointRaw) <= 9.0 }?.let { obsD ->
             blendedDewPointRaw * (1.0 - metarWeight) + obsD * metarWeight
@@ -2684,7 +2921,8 @@ class WeatherRepository(
             currentPressure,
             useEnsembleBlend,
             tertiaryHourly?.pressureMsl?.getOrNull(plus3Idx + tertiaryTimeOffset)?.takeIf { it > 0.0 },
-            quaternaryHourly?.pressureMsl?.getOrNull(plus3Idx + quaternaryTimeOffset)?.takeIf { it > 0.0 }
+            quaternaryHourly?.pressureMsl?.getOrNull(plus3Idx + quaternaryTimeOffset)?.takeIf { it > 0.0 },
+            quinaryHourly?.pressureMsl?.getOrNull(plus3Idx + quinaryTimeOffset)?.takeIf { it > 0.0 }
         )
         val pressureDeltaHpa = (((futurePressure3h - currentPressure) * 10.0).roundToInt() / 10.0)
             .coerceIn(-25.0, 25.0)
@@ -2725,6 +2963,170 @@ class WeatherRepository(
         val insights = buildSmartInsights(currentTelemetry, hourlyList, dailyList, airQuality)
         val rainOutlook = buildRainTimingOutlook(currentTelemetry, hourlyList, dailyList)
 
+        // Build per-agency live consensus snapshots for the v1.60 Zephyr Precision Observatory
+        fun peakNext6hProb(hDto: com.example.network.HourlyDto?, offset: Int): Int {
+            if (hDto?.precipitationProbability == null) return fusedCurrentProb
+            val probs = (0 until 6).mapNotNull { step ->
+                hDto.precipitationProbability.getOrNull(startIndex + offset + step)
+            }
+            return probs.maxOrNull()?.coerceIn(0, 100) ?: fusedCurrentProb
+        }
+        val modelSnapshots = buildList {
+            if (provider == com.example.model.WeatherProvider.BEST_MATCH) {
+                val activeWeights = mutableListOf<Pair<String, Double>>()
+                activeWeights.add("best_match" to 0.30)
+                if (secondaryCurrent != null) activeWeights.add("ecmwf" to 0.22)
+                if (tertiaryCurrent != null) activeWeights.add("dwd_icon" to 0.18)
+                if (quaternaryCurrent != null) activeWeights.add("regional" to 0.16)
+                if (quinaryCurrent != null) activeWeights.add("ukmo" to 0.14)
+                val totalW = activeWeights.sumOf { it.second }.coerceAtLeast(0.01)
+                fun pctFor(key: String): Int =
+                    ((activeWeights.firstOrNull { it.first == key }?.second ?: 0.0) / totalW * 100.0).roundToInt()
+
+                add(
+                    com.example.model.ModelConsensusSnapshot(
+                        id = com.example.model.WeatherProvider.BEST_MATCH.id,
+                        name = "HR-LAM Seamless",
+                        shortTag = "HR-LAM",
+                        resolutionLabel = "1.5–5 km Auto",
+                        currentTempC = currentDto.temperature2m ?: currentTempC,
+                        todayHighC = dailyDto.temperature2mMax?.firstOrNull() ?: todayHigh,
+                        todayLowC = dailyDto.temperature2mMin?.firstOrNull() ?: todayLow,
+                        rainProbNext6h = peakNext6hProb(hourlyDto, 0),
+                        windSpeedKmh = currentDto.windSpeed10m ?: currentWindSpeed,
+                        weatherCode = currentDto.weatherCode ?: fusedCurrentCode,
+                        weightPercent = pctFor("best_match"),
+                        isPrimary = true
+                    )
+                )
+                secondaryCurrent?.let { sc ->
+                    add(
+                        com.example.model.ModelConsensusSnapshot(
+                            id = com.example.model.WeatherProvider.ECMWF.id,
+                            name = "ECMWF IFS",
+                            shortTag = "ECMWF",
+                            resolutionLabel = "0.25° Global #1",
+                            currentTempC = sc.temperature2m ?: currentTempC,
+                            todayHighC = secondaryDaily?.temperature2mMax?.firstOrNull() ?: todayHigh,
+                            todayLowC = secondaryDaily?.temperature2mMin?.firstOrNull() ?: todayLow,
+                            rainProbNext6h = peakNext6hProb(secondaryHourly, secondaryTimeOffset),
+                            windSpeedKmh = sc.windSpeed10m ?: currentWindSpeed,
+                            weatherCode = sc.weatherCode ?: fusedCurrentCode,
+                            weightPercent = pctFor("ecmwf")
+                        )
+                    )
+                }
+                tertiaryCurrent?.let { tc ->
+                    add(
+                        com.example.model.ModelConsensusSnapshot(
+                            id = com.example.model.WeatherProvider.DWD_ICON.id,
+                            name = "DWD ICON",
+                            shortTag = "ICON",
+                            resolutionLabel = "2–7 km HD",
+                            currentTempC = tc.temperature2m ?: currentTempC,
+                            todayHighC = tertiaryDaily?.temperature2mMax?.firstOrNull() ?: todayHigh,
+                            todayLowC = tertiaryDaily?.temperature2mMin?.firstOrNull() ?: todayLow,
+                            rainProbNext6h = peakNext6hProb(tertiaryHourly, tertiaryTimeOffset),
+                            windSpeedKmh = tc.windSpeed10m ?: currentWindSpeed,
+                            weatherCode = tc.weatherCode ?: fusedCurrentCode,
+                            weightPercent = pctFor("dwd_icon")
+                        )
+                    )
+                }
+                quaternaryCurrent?.let { qc ->
+                    val regionalProviderId = if (quaternaryModelTag == "AROME") {
+                        com.example.model.WeatherProvider.METEO_FRANCE.id
+                    } else {
+                        com.example.model.WeatherProvider.NOAA_GFS.id
+                    }
+                    val regionalName = when (quaternaryModelTag) {
+                        "AROME" -> "Météo-France AROME"
+                        "JMA" -> "JMA MSM HD"
+                        "HRRR/GFS" -> "NOAA HRRR / GFS"
+                        else -> "NOAA GFS"
+                    }
+                    val regionalRes = when (quaternaryModelTag) {
+                        "AROME" -> "1.3–10 km Med"
+                        "JMA" -> "5 km Asia HD"
+                        else -> "3–13 km US/Global"
+                    }
+                    add(
+                        com.example.model.ModelConsensusSnapshot(
+                            id = regionalProviderId,
+                            name = regionalName,
+                            shortTag = quaternaryModelTag,
+                            resolutionLabel = regionalRes,
+                            currentTempC = qc.temperature2m ?: currentTempC,
+                            todayHighC = quaternaryDaily?.temperature2mMax?.firstOrNull() ?: todayHigh,
+                            todayLowC = quaternaryDaily?.temperature2mMin?.firstOrNull() ?: todayLow,
+                            rainProbNext6h = peakNext6hProb(quaternaryHourly, quaternaryTimeOffset),
+                            windSpeedKmh = qc.windSpeed10m ?: currentWindSpeed,
+                            weatherCode = qc.weatherCode ?: fusedCurrentCode,
+                            weightPercent = pctFor("regional")
+                        )
+                    )
+                }
+                quinaryCurrent?.let { rc ->
+                    add(
+                        com.example.model.ModelConsensusSnapshot(
+                            id = com.example.model.WeatherProvider.UKMO.id,
+                            name = "UK Met Office",
+                            shortTag = "UKMO",
+                            resolutionLabel = "1.5–10 km Global",
+                            currentTempC = rc.temperature2m ?: currentTempC,
+                            todayHighC = quinaryDaily?.temperature2mMax?.firstOrNull() ?: todayHigh,
+                            todayLowC = quinaryDaily?.temperature2mMin?.firstOrNull() ?: todayLow,
+                            rainProbNext6h = peakNext6hProb(quinaryHourly, quinaryTimeOffset),
+                            windSpeedKmh = rc.windSpeed10m ?: currentWindSpeed,
+                            weatherCode = rc.weatherCode ?: fusedCurrentCode,
+                            weightPercent = pctFor("ukmo")
+                        )
+                    )
+                }
+            } else {
+                add(
+                    com.example.model.ModelConsensusSnapshot(
+                        id = provider.id,
+                        name = provider.displayName.substringBefore(" ("),
+                        shortTag = provider.displayName.substringBefore(" "),
+                        resolutionLabel = provider.resolutionBadge,
+                        currentTempC = currentDto.temperature2m ?: currentTempC,
+                        todayHighC = dailyDto.temperature2mMax?.firstOrNull() ?: todayHigh,
+                        todayLowC = dailyDto.temperature2mMin?.firstOrNull() ?: todayLow,
+                        rainProbNext6h = peakNext6hProb(hourlyDto, 0),
+                        windSpeedKmh = currentDto.windSpeed10m ?: currentWindSpeed,
+                        weatherCode = currentDto.weatherCode ?: fusedCurrentCode,
+                        weightPercent = 100,
+                        isPrimary = true
+                    )
+                )
+            }
+        }
+
+        val nowEpochMs = System.currentTimeMillis()
+        val metarSummary = activeMetar?.let { m ->
+            val ageMin = ((nowEpochMs - m.observedAtEpochMs).coerceAtLeast(0L) / 60_000L).toInt().coerceAtMost(95)
+            com.example.model.MetarCalibrationSummary(
+                icaoId = m.icaoId,
+                stationName = m.stationName,
+                stationCount = m.stationCount,
+                contributingIcaos = m.contributingIcaos,
+                distanceKm = (m.distanceKm * 10.0).roundToInt() / 10.0,
+                stationElevationM = m.stationElevationM,
+                observedTempC = m.tempC,
+                appliedTempDeltaC = (liveTempBiasC * 10.0).roundToInt() / 10.0,
+                pressureHpa = m.pressureMslHpa,
+                observedAgeMinutes = ageMin,
+                cressmanWeightPercent = (m.cressmanWeight * 100.0).roundToInt().coerceIn(5, 45)
+            )
+        }
+        val confidencePercent = computeForecastConfidencePercent(
+            activeModelCount = modelSnapshots.size,
+            ensembleSpreadTempC = ensembleSpreadTempC,
+            hasMetarLock = activeMetar != null,
+            metarStationCount = activeMetar?.stationCount ?: 0
+        )
+
         return CityWeatherBundle(
             cityId = city.id,
             cityName = city.name,
@@ -2744,12 +3146,16 @@ class WeatherRepository(
             insights = insights,
             activities = activities,
             bestOutdoorWindow = bestWindow,
-            fetchedAtEpochMs = System.currentTimeMillis(),
+            fetchedAtEpochMs = nowEpochMs,
             isLiveNetwork = true,
             provider = provider,
             activeModelCount = activeModelCount,
             activeModelsSummary = activeModelsSummary,
-            ensembleSpreadTempC = ensembleSpreadTempC
+            ensembleSpreadTempC = ensembleSpreadTempC,
+            forecastConfidencePercent = confidencePercent,
+            modelSnapshots = modelSnapshots,
+            metarCalibration = metarSummary,
+            minutely15Nowcast = minutely15Nowcast
         )
     }
 
@@ -2819,7 +3225,7 @@ class WeatherRepository(
             val dayCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, d) }
             val dMax = high + sin(d * 0.9) * 2.8
             val dMin = low + cos(d * 0.8) * 2.2
-            val code = if (effectiveWeatherCode >= 71 && d == 0) {
+            val code = if (effectiveWeatherCode >= 51 && d == 0) {
                 effectiveWeatherCode
             } else {
                 when (d % 4) {

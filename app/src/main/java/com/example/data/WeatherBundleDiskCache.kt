@@ -10,6 +10,9 @@ import com.example.model.CurrentWeatherTelemetry
 import com.example.model.DailyForecastItem
 import com.example.model.HourlyForecastItem
 import com.example.model.HourlyRainPoint
+import com.example.model.MetarCalibrationSummary
+import com.example.model.Minutely15Point
+import com.example.model.ModelConsensusSnapshot
 import com.example.model.RainTimingOutlook
 import com.example.model.SmartWeatherInsight
 import com.example.model.WeatherProvider
@@ -181,7 +184,50 @@ internal data class CachedWeatherBundleDto(
     val activeModelsSummary: String = "Open-Meteo",
     val ensembleSpreadTempC: Double = 0.0,
     val webcamVerifiedSkyLabel: String? = null,
-    val webcamVerifiedCount: Int = 0
+    val webcamVerifiedCount: Int = 0,
+    val forecastConfidencePercent: Int = 88,
+    val modelSnapshots: List<CachedModelSnapshotDto> = emptyList(),
+    val metarCalibration: CachedMetarCalibrationDto? = null,
+    val minutely15Nowcast: List<CachedMinutely15PointDto> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+internal data class CachedModelSnapshotDto(
+    val id: String,
+    val name: String,
+    val shortTag: String,
+    val resolutionLabel: String,
+    val currentTempC: Double,
+    val todayHighC: Double,
+    val todayLowC: Double,
+    val rainProbNext6h: Int,
+    val windSpeedKmh: Double,
+    val weatherCode: Int,
+    val weightPercent: Int,
+    val isPrimary: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+internal data class CachedMetarCalibrationDto(
+    val icaoId: String,
+    val stationName: String = "",
+    val stationCount: Int = 1,
+    val contributingIcaos: List<String> = emptyList(),
+    val distanceKm: Double,
+    val stationElevationM: Double,
+    val observedTempC: Double?,
+    val appliedTempDeltaC: Double,
+    val pressureHpa: Double?,
+    val observedAgeMinutes: Int,
+    val cressmanWeightPercent: Int
+)
+
+@JsonClass(generateAdapter = true)
+internal data class CachedMinutely15PointDto(
+    val timeLabel: String,
+    val precipMmPerHour: Double,
+    val snowfallCm: Double = 0.0,
+    val weatherCode: Int = 0
 )
 
 @JsonClass(generateAdapter = true)
@@ -432,7 +478,47 @@ private fun CityWeatherBundle.toDiskDto() = CachedWeatherBundleDto(
     activeModelsSummary = activeModelsSummary,
     ensembleSpreadTempC = ensembleSpreadTempC,
     webcamVerifiedSkyLabel = webcamVerifiedSkyLabel,
-    webcamVerifiedCount = webcamVerifiedCount
+    webcamVerifiedCount = webcamVerifiedCount,
+    forecastConfidencePercent = forecastConfidencePercent,
+    modelSnapshots = modelSnapshots.map { m ->
+        CachedModelSnapshotDto(
+            id = m.id,
+            name = m.name,
+            shortTag = m.shortTag,
+            resolutionLabel = m.resolutionLabel,
+            currentTempC = m.currentTempC,
+            todayHighC = m.todayHighC,
+            todayLowC = m.todayLowC,
+            rainProbNext6h = m.rainProbNext6h,
+            windSpeedKmh = m.windSpeedKmh,
+            weatherCode = m.weatherCode,
+            weightPercent = m.weightPercent,
+            isPrimary = m.isPrimary
+        )
+    },
+    metarCalibration = metarCalibration?.let { mc ->
+        CachedMetarCalibrationDto(
+            icaoId = mc.icaoId,
+            stationName = mc.stationName,
+            stationCount = mc.stationCount,
+            contributingIcaos = mc.contributingIcaos,
+            distanceKm = mc.distanceKm,
+            stationElevationM = mc.stationElevationM,
+            observedTempC = mc.observedTempC,
+            appliedTempDeltaC = mc.appliedTempDeltaC,
+            pressureHpa = mc.pressureHpa,
+            observedAgeMinutes = mc.observedAgeMinutes,
+            cressmanWeightPercent = mc.cressmanWeightPercent
+        )
+    },
+    minutely15Nowcast = minutely15Nowcast.map { pt ->
+        CachedMinutely15PointDto(
+            timeLabel = pt.timeLabel,
+            precipMmPerHour = pt.precipMmPerHour,
+            snowfallCm = pt.snowfallCm,
+            weatherCode = pt.weatherCode
+        )
+    }
 )
 
 private fun CachedWeatherBundleDto.toDomain(): CityWeatherBundle {
@@ -540,6 +626,46 @@ private fun CachedWeatherBundleDto.toDomain(): CityWeatherBundle {
         activeModelsSummary = activeModelsSummary,
         ensembleSpreadTempC = ensembleSpreadTempC,
         webcamVerifiedSkyLabel = webcamVerifiedSkyLabel,
-        webcamVerifiedCount = webcamVerifiedCount
+        webcamVerifiedCount = webcamVerifiedCount,
+        forecastConfidencePercent = forecastConfidencePercent,
+        modelSnapshots = modelSnapshots.map { m ->
+            ModelConsensusSnapshot(
+                id = m.id,
+                name = m.name,
+                shortTag = m.shortTag,
+                resolutionLabel = m.resolutionLabel,
+                currentTempC = m.currentTempC,
+                todayHighC = m.todayHighC,
+                todayLowC = m.todayLowC,
+                rainProbNext6h = m.rainProbNext6h,
+                windSpeedKmh = m.windSpeedKmh,
+                weatherCode = m.weatherCode,
+                weightPercent = m.weightPercent,
+                isPrimary = m.isPrimary
+            )
+        },
+        metarCalibration = metarCalibration?.let { mc ->
+            MetarCalibrationSummary(
+                icaoId = mc.icaoId,
+                stationName = mc.stationName,
+                stationCount = mc.stationCount,
+                contributingIcaos = mc.contributingIcaos,
+                distanceKm = mc.distanceKm,
+                stationElevationM = mc.stationElevationM,
+                observedTempC = mc.observedTempC,
+                appliedTempDeltaC = mc.appliedTempDeltaC,
+                pressureHpa = mc.pressureHpa,
+                observedAgeMinutes = mc.observedAgeMinutes,
+                cressmanWeightPercent = mc.cressmanWeightPercent
+            )
+        },
+        minutely15Nowcast = minutely15Nowcast.map { pt ->
+            Minutely15Point(
+                timeLabel = pt.timeLabel,
+                precipMmPerHour = pt.precipMmPerHour,
+                snowfallCm = pt.snowfallCm,
+                weatherCode = pt.weatherCode
+            )
+        }
     )
 }

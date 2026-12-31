@@ -76,28 +76,36 @@ fun WhatsNewChangelogDialog(
     val defaultHighlights = remember {
         listOf(
             ChangelogHighlight(
-                icon = WeatherIcons.WaterDrop,
-                accent = CyanZephyr,
-                titleEn = "Radar Next 12h Rain Chance",
-                titleEl = "Ραντάρ: Πιθανότητα Βροχής 12ώρου",
-                bodyEn = "Added an interactive 12-hour chance-of-rain bar breakdown and peak/total rain summary right inside the Radar tab.",
-                bodyEl = "Προσθήκη διαδραστικής πιθανότητας βροχής για τις επόμενες 12 ώρες με μπάρες ανά ώρα μέσα στην καρτέλα Ραντάρ."
-            ),
-            ChangelogHighlight(
                 icon = WeatherIcons.Public,
-                accent = EmeraldBreeze,
-                titleEn = "Full Codebase Bug & Crash Fixes",
-                titleEl = "Πλήρης Διόρθωση Σφαλμάτων & Crashes",
-                bodyEn = "Fixed thermal/telemetry bar crashes, negative wind direction, homonym city collisions, disk cache races, satellite bitmap leaks, 12h clock & inHg units, widget sync, and GitHub APK selection.",
-                bodyEl = "Διορθώθηκαν crashes σε μπάρες, σύγκρουση ομώνυμων πόλεων, εγγραφές cache, μνήμη χαρτών, 12ωρο ρολόι, μονάδες inHg, συγχρονισμός widgets και επιλογή APK από GitHub."
+                accent = CyanGlow,
+                titleEn = "Pro 6-Layer Interactive Radar & Fullscreen",
+                titleEl = "Επαγγελματικό Ραντάρ 6 Επιπέδων & Πλήρης Οθόνη",
+                bodyEn = "Added Pressure Isobars (H/L) & Humidity layers, Tap-to-Probe live telemetry HUD, wind streamline stacking, Doppler range rings, storm drift vector, 2h 15-min storm tracker, regional extremes, and Fullscreen radar.",
+                bodyEl = "Νέα επίπεδα Ισοβαρών Πίεσης (H/L) & Υγρασίας, πάτημα στον χάρτη για ζωντανή τηλεμετρία, δακτύλιοι Doppler, πορεία καταιγίδας, 2ωρος ιχνηλάτης βροχής, περιφερειακά άκρα & πλήρης οθόνη."
             ),
             ChangelogHighlight(
-                icon = WeatherIcons.Discord,
-                accent = Color(0xFF8EA1E1),
-                titleEn = "Official Discord Server & Feedback",
-                titleEl = "Επίσημος Discord Server & Σχόλια",
-                bodyEn = "Join our Discord server from the top of Settings (discord.gg/KHAWxW5aq) to share feedback and report issues.",
-                bodyEl = "Μπείτε στον Discord server από την κορυφή των Ρυθμίσεων (discord.gg/KHAWxW5aq) για σχόλια και αναφορές."
+                icon = WeatherIcons.WaterDrop,
+                accent = EmeraldBreeze,
+                titleEn = "Most Accurate 5-Agency + METAR Engine Ever",
+                titleEl = "Η Πιο Ακριβής Μηχανή 5 Μοντέλων + METAR",
+                bodyEn = "Added UK Met Office (UKMO), lead-time adaptive fusion across 10-day hourly rows, 3-station airport METAR live weather assimilation, exact 15-min mm/h nowcast rates, and Precision Observatory at the bottom of the dashboard.",
+                bodyEl = "Προσθήκη UK Met Office (UKMO), δυναμική σύντηξη και στις 10ήμερες ωριαίες γραμμές, ζωντανή επαλήθευση καιρού METAR, ακριβείς ρυθμοί βροχής ανά 15' και Παρατηρητήριο Ακρίβειας στο τέλος της αρχικής."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.NotificationsActive,
+                accent = CyanZephyr,
+                titleEn = "Compact Live Alerts & Instant Sky Continuity",
+                titleEl = "Συμπαγείς Ζωντανές Ειδοποιήσεις & Ομαλή Ανανέωση",
+                bodyEn = "Live weather alert banners are now sleeker and more compact, and refreshing or resetting preserves active rain/sky visuals without flashing clouds.",
+                bodyEl = "Οι ζωντανές ειδοποιήσεις καιρού είναι πλέον πιο κομψές και συμπαγείς, ενώ η ανανέωση διατηρεί τη βροχή χωρίς να αναβοσβήνουν σύννεφα."
+            ),
+            ChangelogHighlight(
+                icon = WeatherIcons.AutoAwesome,
+                accent = AmberSol,
+                titleEn = "Happy New Year 2027!",
+                titleEl = "Καλή Χρονιά 2027!",
+                bodyEn = "From the owner of the app, we wish you a Happy New Year! Thank you for making 2026 unforgettable for Zephyr Weather.",
+                bodyEl = "Από τον δημιουργό της εφαρμογής, σας ευχόμαστε Καλή Χρονιά! Σας ευχαριστούμε που κάνατε το 2026 αξέχαστο για το Zephyr Weather."
             )
         )
     }
@@ -106,7 +114,7 @@ fun WhatsNewChangelogDialog(
         parseMarkdownReleaseHighlights(remoteReleaseNotes)
     }
     val highlights = remember(parsedRemoteHighlights, defaultHighlights, isUpcomingUpdatePreview) {
-        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.5.4"))) {
+        if (parsedRemoteHighlights.isNotEmpty() && (isUpcomingUpdatePreview || !versionLabel.contains("1.60"))) {
             parsedRemoteHighlights
         } else {
             defaultHighlights

@@ -397,13 +397,30 @@ class WeatherPreferences(context: Context) {
         prefs.edit { putBoolean(KEY_PROMPTED_NOTIFICATION_PERMISSION, true) }
     }
 
-    fun hasSeenFeedbackNotice(): Boolean = runCatching {
-        prefs.getBoolean(KEY_SEEN_DISCORD_FEEDBACK_NOTICE_V1_54, false)
+    fun hasSeenNewYearGreeting2026(): Boolean = runCatching {
+        prefs.getBoolean(KEY_SEEN_NEW_YEAR_GREETING_2026_V1_60, false)
     }.getOrDefault(false)
 
-    fun markFeedbackNoticeSeen() {
-        prefs.edit(commit = true) { putBoolean(KEY_SEEN_DISCORD_FEEDBACK_NOTICE_V1_54, true) }
+    fun markNewYearGreeting2026Seen() {
+        prefs.edit(commit = true) { putBoolean(KEY_SEEN_NEW_YEAR_GREETING_2026_V1_60, true) }
     }
+
+    fun saveLastSkyCondition(weatherCode: Int, isDay: Boolean, cloudCoverPercent: Int) {
+        prefs.edit {
+            putInt(KEY_LAST_SKY_WEATHER_CODE, weatherCode)
+            putBoolean(KEY_LAST_SKY_IS_DAY, isDay)
+            putInt(KEY_LAST_SKY_CLOUD_COVER, cloudCoverPercent.coerceIn(0, 100))
+        }
+    }
+
+    fun loadLastSkyCondition(): LastKnownSkySnapshot? = runCatching {
+        if (!prefs.contains(KEY_LAST_SKY_WEATHER_CODE)) return@runCatching null
+        LastKnownSkySnapshot(
+            weatherCode = prefs.getInt(KEY_LAST_SKY_WEATHER_CODE, 1),
+            isDay = prefs.getBoolean(KEY_LAST_SKY_IS_DAY, true),
+            cloudCoverPercent = prefs.getInt(KEY_LAST_SKY_CLOUD_COVER, 20)
+        )
+    }.getOrNull()
 
     companion object {
         const val DEFAULT_LARISSA_CITY_ID = 258576L
@@ -436,9 +453,18 @@ class WeatherPreferences(context: Context) {
         private const val KEY_CACHED_UPDATE_TOTAL_DOWNLOADS = "cached_update_total_downloads_v1"
         private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_app_version_code_v1"
         private const val KEY_PROMPTED_NOTIFICATION_PERMISSION = "prompted_notification_permission_v1"
-        private const val KEY_SEEN_DISCORD_FEEDBACK_NOTICE_V1_54 = "seen_discord_feedback_notice_v1_54"
+        private const val KEY_SEEN_NEW_YEAR_GREETING_2026_V1_60 = "seen_new_year_greeting_2026_v1_60"
+        private const val KEY_LAST_SKY_WEATHER_CODE = "last_sky_weather_code_v1"
+        private const val KEY_LAST_SKY_IS_DAY = "last_sky_is_day_v1"
+        private const val KEY_LAST_SKY_CLOUD_COVER = "last_sky_cloud_cover_v1"
     }
 }
+
+data class LastKnownSkySnapshot(
+    val weatherCode: Int,
+    val isDay: Boolean,
+    val cloudCoverPercent: Int
+)
 
 data class CachedGitHubUpdateInfo(
     val versionTag: String,

@@ -4,28 +4,44 @@ All notable changes to **Zephyr Weather** are documented in this file.
 
 ---
 
-## [v1.5.4] — Build 38 (Latest Official Release)
+## [v1.60] — Build 40 (Latest Official Release — 2026 Grand Finale)
+
+### 🥂 Happy New Year & Streamlined Settings
+- **New Year Message from the Owner**: Added a festive **Happy New Year** greeting card at the top of **Settings** and a one-time launch popup (`"From the owner of the app, we wish you a Happy New Year!"` / `"Από τον δημιουργό της εφαρμογής, σας ευχόμαστε Καλή Χρονιά!"`).
+- **Removed Discord & Feedback Sections**: Removed the Discord community invite card, in-app feedback form, and launch feedback dialog for a cleaner Settings experience.
+
+### 🛰️ Pro 6-Layer Interactive Weather Radar & Fullscreen Mode
+- **6 Live Meteorological Layers**: Added **Pressure Isobars (H/L badges)** and **Relative Humidity** alongside **Precipitation**, **Wind Flow**, **Cloud Cover**, and **Temperature** powered by a live 25-point spatial Open-Meteo grid.
+- **Tap-to-Probe Live Telemetry HUD**: Tap anywhere on the radar map to drop an interactive crosshair and inspect exact bilinearly interpolated latitude/longitude, temperature, rain rate & chance, wind speed/gusts, pressure, and humidity.
+- **Pro Overlay Toolbar & Fullscreen Radar**: Stack animated **+Wind** streamlines on any layer, toggle concentric **Doppler Range Rings** & live radar scan pulse, view the **Storm Drift Vector** arrow, adjust layer **Opacity (60% / 85% / 100%)** and **Playback Speed (0.5× / 1× / 2×)**, read a live **km/mi scale bar**, and expand into an edge-to-edge **Fullscreen Interactive Radar**.
+- **Storm Cell & Regional Extremes Cards**: Added a **Storm Cell & 2-Hour 15-Min Nowcast Tracker** card and a **25-Point Regional Extremes & Barometric Gradient** card right under the radar.
+
+### 🎯 5-Agency Super-Ensemble, METAR Live Weather & Precision Observatory
+- **5th Meteorological Agency Added (Now Across All 10-Day Hourly Rows)**: Expanded **Best Forecast** auto-fusion to 5 parallel agencies by integrating **UK Met Office (`ukmo_seamless`)** alongside **HR-LAM**, **ECMWF IFS**, **DWD ICON**, and regional **AROME / HRRR / JMA** — with lead-time-adaptive skill weights and 3h Kalman station bias decay applied to expandable 10-day hourly rows as well.
+- **Live METAR Present-Weather Assimilation & 15-Min Rate Accuracy**: Assimilates live airport METAR `wxString` observations (rain, drizzle, snow, thunderstorms, fog) within 35 km / 45 min, converts Open-Meteo `minutely_15` precipitation accurately to `mm/h` (`×4`), blends up to 3 nearby METAR stations via Cressman weighting with outlier rejection, and fixes double ISA lapse-rate subtraction.
+- **Zephyr Precision Observatory (Bottom of Dashboard)**: Interactive 3-lens Liquid Glass card (**Models**, **15-Min Rain**, **METAR Live**) positioned cleanly at the bottom of the Forecast tab.
+
+### ✨ Compact Live Weather Alerts & Zero-Flash Refresh
+- **Sleeker, Compact Live Alerts**: Made live severe weather & rain alert banners ~40% more compact while preserving full `48.dp` accessible touch targets.
+- **Fixed Rain-to-Clouds Flash on Refresh / Reset**: Persisted the last live sky condition across cold launches, kept the active live bundle visible during pull-to-refresh and GPS relocation, preserved Day-0 rain codes in fallback previews, and disabled webcam optical cloud override during active precipitation so rain never flashes clouds on reset.
+
+---
+
+## [v1.54] — Build 39
 
 ### 🌧️ Radar Enhancement
 - **Next 12 Hours Chance of Rain**: Added an interactive 12-hour chance-of-rain bar breakdown and 12h peak/total summary row inside the Radar tab's Precipitation & Visibility card, synced directly with the radar timeline.
 
+### 💬 Discord Community & Cleaner Forecast
+- **Official Discord Server in Settings**: Added a prominent Discord community card at the top of **Settings** with a one-tap invite button (`https://discord.gg/KHAWxW5aq`) to chat, report bugs, and share feedback.
+- **Cleaner Forecast Tab**: Removed the **Search city** input bar from the Forecast tab while preserving saved city quick-switch chips and full search in the **Cities** tab.
+
 ### 🐛 Comprehensive Bug & Crash Fixes
+- **Fixed Non-Greece GPS Timezones (e.g., Florencia, Colombia → `America/Bogota`)**: Changed `SavedCityEntity` and GPS city creation from defaulting to `"Europe/Athens"` to `"auto"`, forced `timezone=auto` on all Open-Meteo forecast requests, added geographic self-healing for already-saved cities and caches, restricted **"Greece Time"** strictly to Greek locations, and fixed radar `"auto"` clock formatting.
 - **Canvas & Telemetry Crash Fixes**: Fixed `coerceIn` bounds crashes in `TenDayRangeBar` and `ZephyrTelemetryBar`, normalized negative wind degrees in `CurrentWeatherTelemetry.windCardinal` and Sahara dust detection, and clamped Haversine math in `WebcamRepository` with bounded memory caching.
 - **Satellite Memory & Live Grid Integrity**: Recycled invalid and intermediate RainViewer/satellite tile bitmaps in `finally` blocks and stopped `LiveWeatherGridLoader` from emitting fake all-zero grids when all grid points fail.
 - **Cities, Cache & Concurrency**: Prevented non-Greek homonyms (e.g., Athens, GA) from colliding with Greek city IDs or deleting each other, synchronized `WeatherBundleDiskCache` writes with unique temp files, cleared disk cache on city removal, included city coordinates/timezone in UI diffing, and cancelled in-flight weather fetches when switching forecast models.
-- **Clocks, Units, Widgets & Updater**: Fixed cached `sunProgressFraction` and widget wall-clock alignment, applied multi-model time offsets to 3h pressure delta, fixed ISO sunrise/sunset parsing in `LunarAstronomy`, switched `CircularObservatoryDashboardCard` to a live ticking clock, synced widgets on unit/language changes, applied 12h clock & `inHg`/inch units consistently across screens and alerts, localized Greek rain/weekend/alert strings, enforced 48dp touch targets, and fixed GitHub updater APK selection to prefer the release's own versioned APK.
-
----
-
-## [v1.54] — Build 36
-
-### 💬 Discord Community & Feedback
-- **Official Discord Server in Settings**: Added a prominent Discord community card at the top of **Settings** with a one-tap invite button (`https://discord.gg/KHAWxW5aq`) to chat, report bugs, and share feedback.
-- **Focused Update Notice**: Streamlined the one-time update popup to invite users to join our Discord server and send feedback.
-
-### 🐛 Bug Fixes & UI Polish
-- **Fixed Non-Greece GPS Timezones (e.g., Florencia, Colombia → `America/Bogota`)**: Changed `SavedCityEntity` and GPS city creation from defaulting to `"Europe/Athens"` to `"auto"`, forced `timezone=auto` on all Open-Meteo forecast requests, added geographic self-healing for already-saved cities and caches, restricted **"Greece Time"** strictly to Greek locations, and fixed radar `"auto"` clock formatting.
-- **Cleaner Forecast Tab**: Removed the **Search city** input bar from the Forecast tab while preserving saved city quick-switch chips and full search in the **Cities** tab.
+- **Clocks, Units, Widgets & Updater**: Fixed cached `sunProgressFraction` and widget wall-clock alignment, applied multi-model time offsets to 3h pressure delta, fixed ISO sunrise/sunset parsing in `LunarAstronomy`, switched `CircularObservatoryDashboardCard` to a live ticking clock, synced widgets on unit/language changes, applied 12h clock & `inHg`/inch units consistently across screens and alerts, localized Greek rain/weekend/alert strings, enforced 48dp touch targets, fixed GitHub updater APK selection, and cleared stale update banners after app upgrades.
 
 ---
 

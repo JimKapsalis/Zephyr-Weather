@@ -2925,6 +2925,8 @@ internal val RadarLayerMode.accentColor: Color
         RadarLayerMode.WIND -> EmeraldBreeze
         RadarLayerMode.CLOUDS -> Color(0xFFCBD5E1)
         RadarLayerMode.TEMP -> AmberSol
+        RadarLayerMode.PRESSURE -> VioletStorm
+        RadarLayerMode.HUMIDITY -> CyanGlow
     }
 
 private class WindStreamline(
@@ -3029,6 +3031,12 @@ fun LiveWeatherRadarCanvas(
     units: com.example.model.WeatherUnits = com.example.model.WeatherUnits(),
     zoomScale: Float = 1f,
     panOffset: Offset = Offset.Zero,
+    overlayOpacity: Float = 0.85f,
+    showWindOverlay: Boolean = false,
+    showRangeRings: Boolean = true,
+    showStormTrack: Boolean = true,
+    probedNormalizedPoint: Offset? = null,
+    onTapMapPoint: ((Offset) -> Unit)? = null,
     onZoomPanChange: ((Float, Offset) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -3068,6 +3076,7 @@ fun LiveWeatherRadarCanvas(
     }
     val currentScaleState = rememberUpdatedState(zoomScale)
     val currentPanState = rememberUpdatedState(panOffset)
+    val latestOnTapMapPoint by rememberUpdatedState(onTapMapPoint)
 
     val liveBaseMapBitmap = if (showSatellitePhoto) {
         rememberTownSatelliteImageBitmap(
@@ -3084,10 +3093,11 @@ fun LiveWeatherRadarCanvas(
     val windSpeed = selectedHour?.windSpeedKmh ?: bundle.current.windSpeedKmh
     val windDirDeg = selectedHour?.windDirectionDeg ?: bundle.current.windDirectionDeg
     val mapShape = remember { RoundedCornerShape(24.dp) }
+    val shouldDrawWindStreamlines = layerMode == RadarLayerMode.WIND || showWindOverlay
 
     // Precompute real curved spatial wind streamlines ONCE per grid/hour change (0 per-frame allocations)
-    val windStreamlines = remember(liveGridField, timelineIndex, windDirDeg, windSpeed, layerMode) {
-        if (layerMode == RadarLayerMode.WIND) {
+    val windStreamlines = remember(liveGridField, timelineIndex, windDirDeg, windSpeed, shouldDrawWindStreamlines) {
+        if (shouldDrawWindStreamlines) {
             buildRealWindStreamlines(
                 grid = liveGridField,
                 hourIndex = timelineIndex,
@@ -3099,30 +3109,55 @@ fun LiveWeatherRadarCanvas(
         }
     }
 
+    // Real regional summary for H/L pressure markers and real storm-motion vector
+    val regionalSummary = remember(liveGridField, timelineIndex) {
+        liveGridField?.computeRegionalSummary(timelineIndex)
+    }
+
     // Active real meteorological bitmap for the current layer (RainViewer Live Doppler OR Real Satellite IR / Open-Meteo 5x5 Grid)
     val activeWeatherOverlayBitmap: ImageBitmap? = when (layerMode) {
         RadarLayerMode.RAIN -> liveRadarOverlayBitmap ?: liveGridOverlayBitmap
         RadarLayerMode.CLOUDS -> liveGridOverlayBitmap
         RadarLayerMode.WIND -> liveGridOverlayBitmap
         RadarLayerMode.TEMP -> liveGridOverlayBitmap
+        RadarLayerMode.PRESSURE -> liveGridOverlayBitmap
+        RadarLayerMode.HUMIDITY -> liveGridOverlayBitmap
     }
-    val activeOverlayAlpha = when (layerMode) {
-        RadarLayerMode.RAIN -> if (liveRadarOverlayBitmap != null) 0.84f else 0.82f
-        RadarLayerMode.CLOUDS -> 0.86f
-        RadarLayerMode.WIND -> 0.68f
+    val baseLayerAlpha = when (layerMode) {
+        RadarLayerMode.RAIN -> if (liveRadarOverlayBitmap != null) 0.88f else 0.84f
+        RadarLayerMode.CLOUDS -> 0.88f
+        RadarLayerMode.WIND -> 0.72f
         RadarLayerMode.TEMP -> 0.88f
+        RadarLayerMode.PRESSURE -> 0.88f
+        RadarLayerMode.HUMIDITY -> 0.86f
     }
+    val activeOverlayAlpha = (baseLayerAlpha * (overlayOpacity / 0.85f)).coerceIn(0.28f, 1.0f)
 
     Box(
         modifier = modifier
             .clip(mapShape)
             .background(Color(0xFF071323))
             .then(
-                if (onZoomPanChange != null) {
+                if (onZoomPanChange != null || onTapMapPoint != null) {
                     Modifier
                         .pointerInput(Unit) {
                             detectTapGestures(
+                                onTap = { tapOffset ->
+                                    val callback = latestOnTapMapPoint ?: return@detectTapGestures
+                                    if (size.width <= 0 || size.height <= 0) return@detectTapGestures
+                                    val scale = currentScaleState.value.coerceAtLeast(1f)
+                                    val pan = currentPanState.value
+                                    val cx = size.width / 2f
+                                    val cy = size.height / 2f
+                                    // Invert graphicsLayer transform (centered scale + translation) back to [0..1] map coordinates
+                                    val unscaledX = ((tapOffset.x - cx - pan.x) / scale) + cx
+                                    val unscaledY = ((tapOffset.y - cy - pan.y) / scale) + cy
+                                    val nx = (unscaledX / size.width.toFloat()).coerceIn(0.02f, 0.98f)
+                                    val ny = (unscaledY / size.height.toFloat()).coerceIn(0.02f, 0.98f)
+                                    callback(Offset(nx, ny))
+                                },
                                 onDoubleTap = { tapOffset ->
+                                    val zoomCb = onZoomPanChange ?: return@detectTapGestures
                                     val curScale = currentScaleState.value
                                     val nextScale = when {
                                         curScale < 1.8f -> 2.2f
@@ -3130,7 +3165,7 @@ fun LiveWeatherRadarCanvas(
                                         else -> 1.0f
                                     }
                                     if (nextScale <= 1.01f) {
-                                        onZoomPanChange(1.0f, Offset.Zero)
+                                        zoomCb(1.0f, Offset.Zero)
                                     } else {
                                         val center = Offset(size.width / 2f, size.height / 2f)
                                         val maxPanX = (size.width / 2f) * (nextScale - 1f) * 0.85f
@@ -3140,44 +3175,50 @@ fun LiveWeatherRadarCanvas(
                                             focusShift.x.coerceIn(-maxPanX, maxPanX),
                                             focusShift.y.coerceIn(-maxPanY, maxPanY)
                                         )
-                                        onZoomPanChange(nextScale, clampedPan)
+                                        zoomCb(nextScale, clampedPan)
                                     }
                                 }
                             )
                         }
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
-                                do {
-                                    val event = awaitPointerEvent()
-                                    val pressedCount = event.changes.count { it.pressed }
-                                    val curScale = currentScaleState.value
-                                    val curPan = currentPanState.value
-                                    if (pressedCount >= 2 || curScale > 1.02f) {
-                                        val zoomChange = if (pressedCount >= 2) event.calculateZoom() else 1f
-                                        val panChange = event.calculatePan()
-                                        if (zoomChange != 1f || panChange != Offset.Zero) {
-                                            val nextScale = (curScale * zoomChange).coerceIn(1.0f, 4.5f)
-                                            if (nextScale <= 1.01f) {
-                                                onZoomPanChange(1.0f, Offset.Zero)
-                                            } else {
-                                                val maxPanX = (size.width / 2f) * (nextScale - 1f) * 0.85f
-                                                val maxPanY = (size.height / 2f) * (nextScale - 1f) * 0.85f
-                                                val rawPan = curPan + panChange
-                                                val clampedPan = Offset(
-                                                    rawPan.x.coerceIn(-maxPanX, maxPanX),
-                                                    rawPan.y.coerceIn(-maxPanY, maxPanY)
-                                                )
-                                                onZoomPanChange(nextScale, clampedPan)
+                        .then(
+                            if (onZoomPanChange != null) {
+                                Modifier.pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        awaitFirstDown(requireUnconsumed = false)
+                                        do {
+                                            val event = awaitPointerEvent()
+                                            val pressedCount = event.changes.count { it.pressed }
+                                            val curScale = currentScaleState.value
+                                            val curPan = currentPanState.value
+                                            if (pressedCount >= 2 || curScale > 1.02f) {
+                                                val zoomChange = if (pressedCount >= 2) event.calculateZoom() else 1f
+                                                val panChange = event.calculatePan()
+                                                if (zoomChange != 1f || panChange != Offset.Zero) {
+                                                    val nextScale = (curScale * zoomChange).coerceIn(1.0f, 4.5f)
+                                                    if (nextScale <= 1.01f) {
+                                                        onZoomPanChange(1.0f, Offset.Zero)
+                                                    } else {
+                                                        val maxPanX = (size.width / 2f) * (nextScale - 1f) * 0.85f
+                                                        val maxPanY = (size.height / 2f) * (nextScale - 1f) * 0.85f
+                                                        val rawPan = curPan + panChange
+                                                        val clampedPan = Offset(
+                                                            rawPan.x.coerceIn(-maxPanX, maxPanX),
+                                                            rawPan.y.coerceIn(-maxPanY, maxPanY)
+                                                        )
+                                                        onZoomPanChange(nextScale, clampedPan)
+                                                    }
+                                                    event.changes.forEach { change ->
+                                                        if (change.positionChanged()) change.consume()
+                                                    }
+                                                }
                                             }
-                                            event.changes.forEach { change ->
-                                                if (change.positionChanged()) change.consume()
-                                            }
-                                        }
+                                        } while (event.changes.any { it.pressed })
                                     }
-                                } while (event.changes.any { it.pressed })
+                                }
+                            } else {
+                                Modifier
                             }
-                        }
+                        )
                 } else {
                     Modifier
                 }
@@ -3254,7 +3295,7 @@ fun LiveWeatherRadarCanvas(
                 }
             }
 
-            // 2. Real Live Meteorological Map Layer (RainViewer Doppler / EUMETSAT IR Clouds / Open-Meteo 5x5 Gridded Rain, Clouds, Wind, Thermal)
+            // 2. Real Live Meteorological Map Layer (RainViewer Doppler / EUMETSAT IR Clouds / Open-Meteo 5x5 Gridded Rain, Clouds, Wind, Thermal, Pressure Isobars, Humidity)
             if (!satelliteOnlyMode && activeWeatherOverlayBitmap != null) {
                 Image(
                     bitmap = activeWeatherOverlayBitmap,
@@ -3265,18 +3306,24 @@ fun LiveWeatherRadarCanvas(
                 )
             }
 
-            // 3. Vector Overlay: Real Curved Wind Streamlines (for Wind layer) + Range Ring + City Beacon
+            // 3. Vector Overlay: Real Curved Wind Streamlines + Concentric Range Rings + Doppler Pulse + Storm Track + City Beacon + Tap Crosshair
             Spacer(
                 modifier = Modifier
                     .fillMaxSize()
                     .drawWithCache {
                         val ringStroke = Stroke(width = 1.dp.toPx(), pathEffect = RADAR_RING_DASH)
+                        val outerRingStroke = Stroke(width = 0.85.dp.toPx(), pathEffect = RADAR_RING_DASH)
+                        val pulseStroke = Stroke(width = 1.6.dp.toPx())
                         val windBaseStroke = 1.35.dp.toPx()
                         val windParcelStroke = 2.15.dp.toPx()
                         val windDotR = 2.2.dp.toPx()
                         val pinOuterR = 14.dp.toPx()
                         val pinWhiteR = 6.dp.toPx()
                         val pinCoreR = 3.5.dp.toPx()
+                        val probeOuterR = 13.dp.toPx()
+                        val probeInnerR = 4.dp.toPx()
+                        val probeStroke = Stroke(width = 1.6.dp.toPx())
+                        val arrowStroke = 2.dp.toPx()
 
                         onDrawBehind {
                             val w = size.width
@@ -3288,8 +3335,9 @@ fun LiveWeatherRadarCanvas(
                             // Subtle edge vignette for crisp contrast with floating glass controls
                             drawRect(brush = RADAR_VIGNETTE_BRUSH)
 
-                            // Real spatially-varying curved wind streamlines integrated from live 5x5 (u, v) field
-                            if (!satelliteOnlyMode && layerMode == RadarLayerMode.WIND && windStreamlines.isNotEmpty()) {
+                            // Real spatially-varying curved wind streamlines (on Wind layer OR stacked over any layer)
+                            if (!satelliteOnlyMode && shouldDrawWindStreamlines && windStreamlines.isNotEmpty()) {
+                                val overlayDim = if (layerMode == RadarLayerMode.WIND) 1.0f else 0.72f
                                 for (idx in windStreamlines.indices) {
                                     val stream = windStreamlines[idx]
                                     val xs = stream.pointsX
@@ -3303,7 +3351,7 @@ fun LiveWeatherRadarCanvas(
                                         stream.localSpeedKmh >= 16f -> EmeraldBreeze
                                         else -> CyanGlow
                                     }
-                                    val pathColor = speedColor.copy(alpha = 0.36f)
+                                    val pathColor = speedColor.copy(alpha = 0.36f * overlayDim)
                                     for (s in 0 until count - 1) {
                                         drawLine(
                                             color = pathColor,
@@ -3314,7 +3362,6 @@ fun LiveWeatherRadarCanvas(
                                         )
                                     }
 
-                                    // Two luminous moving air parcels gliding smoothly along the real curved trajectory
                                     val speedMult = (0.75f + stream.localSpeedKmh / 35f).coerceIn(0.75f, 2.2f)
                                     for (k in 0..1) {
                                         val t = (flowPhase * speedMult + stream.phaseOffset + k * 0.5f) % 1f
@@ -3333,14 +3380,14 @@ fun LiveWeatherRadarCanvas(
 
                                         val edgeFade = sin(t * PI.toFloat()).coerceIn(0f, 1f)
                                         drawLine(
-                                            color = Color(0xFFE0F2FE).copy(alpha = 0.82f * edgeFade),
+                                            color = Color(0xFFE0F2FE).copy(alpha = 0.84f * edgeFade * overlayDim),
                                             start = Offset(tx, ty),
                                             end = Offset(px, py),
                                             strokeWidth = windParcelStroke,
                                             cap = StrokeCap.Round
                                         )
                                         drawCircle(
-                                            color = Color.White.copy(alpha = 0.92f * edgeFade),
+                                            color = Color.White.copy(alpha = 0.94f * edgeFade * overlayDim),
                                             radius = windDotR,
                                             center = Offset(px, py)
                                         )
@@ -3348,13 +3395,78 @@ fun LiveWeatherRadarCanvas(
                                 }
                             }
 
-                            // Clean subtle meteorological range ring around city station
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.20f),
-                                radius = radiusRef * 0.58f,
-                                center = center,
-                                style = ringStroke
-                            )
+                            // Authentic concentric Doppler meteorological range rings + N/E/S/W azimuth hairs
+                            if (showRangeRings) {
+                                val innerR = radiusRef * 0.44f
+                                val outerR = radiusRef * 0.86f
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.22f),
+                                    radius = innerR,
+                                    center = center,
+                                    style = ringStroke
+                                )
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.14f),
+                                    radius = outerR,
+                                    center = center,
+                                    style = outerRingStroke
+                                )
+                                // Crisp short N/E/S/W compass ticks on outer range ring
+                                val tickLen = 6.dp.toPx()
+                                val tickColor = CyanGlow.copy(alpha = 0.42f)
+                                drawLine(tickColor, Offset(center.x, center.y - outerR - tickLen), Offset(center.x, center.y - outerR + 2f), 1.4.dp.toPx())
+                                drawLine(tickColor, Offset(center.x, center.y + outerR - 2f), Offset(center.x, center.y + outerR + tickLen), 1.2.dp.toPx())
+                                drawLine(tickColor, Offset(center.x - outerR - tickLen, center.y), Offset(center.x - outerR + 2f, center.y), 1.2.dp.toPx())
+                                drawLine(tickColor, Offset(center.x + outerR - 2f, center.y), Offset(center.x + outerR + tickLen, center.y), 1.2.dp.toPx())
+
+                                // Subtle expanding Doppler scan pulse on Live Precipitation
+                                if (!satelliteOnlyMode && layerMode == RadarLayerMode.RAIN) {
+                                    val pulseR = radiusRef * (0.12f + flowPhase * 0.78f)
+                                    val pulseAlpha = ((1f - flowPhase) * 0.26f).coerceIn(0f, 0.26f)
+                                    drawCircle(
+                                        color = CyanZephyr.copy(alpha = pulseAlpha),
+                                        radius = pulseR,
+                                        center = center,
+                                        style = pulseStroke
+                                    )
+                                }
+                            }
+
+                            // Real Storm Cell Drift Arrow computed from actual steering wind vector
+                            if (!satelliteOnlyMode && showStormTrack && (layerMode == RadarLayerMode.RAIN || layerMode == RadarLayerMode.CLOUDS) && windSpeed >= 5.0) {
+                                // Wind FROM windDirDeg -> Storm drifts TOWARD (windDirDeg + 180)
+                                val driftRad = Math.toRadians(((windDirDeg + 180) % 360).toDouble())
+                                val dx = sin(driftRad).toFloat()
+                                val dy = (-cos(driftRad)).toFloat()
+                                val arrowLen = (radiusRef * (0.28f + (windSpeed.toFloat() / 90f).coerceIn(0f, 0.22f)))
+                                val startPt = Offset(center.x + dx * (pinOuterR + 4f), center.y + dy * (pinOuterR + 4f))
+                                val endPt = Offset(center.x + dx * arrowLen, center.y + dy * arrowLen)
+                                drawLine(
+                                    color = AmberSol.copy(alpha = 0.88f),
+                                    start = startPt,
+                                    end = endPt,
+                                    strokeWidth = arrowStroke,
+                                    cap = StrokeCap.Round
+                                )
+                                // Crisp arrowhead wings
+                                val headSize = 7.dp.toPx()
+                                val leftRad = driftRad + Math.toRadians(148.0)
+                                val rightRad = driftRad - Math.toRadians(148.0)
+                                drawLine(
+                                    color = AmberSol,
+                                    start = endPt,
+                                    end = Offset(endPt.x + sin(leftRad).toFloat() * headSize, endPt.y - cos(leftRad).toFloat() * headSize),
+                                    strokeWidth = arrowStroke,
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = AmberSol,
+                                    start = endPt,
+                                    end = Offset(endPt.x + sin(rightRad).toFloat() * headSize, endPt.y - cos(rightRad).toFloat() * headSize),
+                                    strokeWidth = arrowStroke,
+                                    cap = StrokeCap.Round
+                                )
+                            }
 
                             // Crisp pulsing center city location pin
                             val beaconPulse = 0.88f + 0.12f * sin(flowPhase * ICON_TWO_PI)
@@ -3373,50 +3485,137 @@ fun LiveWeatherRadarCanvas(
                                 radius = pinCoreR,
                                 center = center
                             )
+
+                            // Interactive Tap-to-Probe Target Crosshair Pin
+                            if (probedNormalizedPoint != null) {
+                                val probePt = Offset(
+                                    probedNormalizedPoint.x.coerceIn(0.02f, 0.98f) * w,
+                                    probedNormalizedPoint.y.coerceIn(0.02f, 0.98f) * h
+                                )
+                                // Dashed bearing line from city center to probed spot
+                                drawLine(
+                                    color = AmberSol.copy(alpha = 0.55f),
+                                    start = center,
+                                    end = probePt,
+                                    strokeWidth = 1.2.dp.toPx(),
+                                    pathEffect = RADAR_RING_DASH
+                                )
+                                drawCircle(
+                                    color = AmberSol.copy(alpha = 0.24f),
+                                    radius = probeOuterR,
+                                    center = probePt
+                                )
+                                drawCircle(
+                                    color = AmberSol,
+                                    radius = probeOuterR * 0.72f,
+                                    center = probePt,
+                                    style = probeStroke
+                                )
+                                // Crosshair ticks
+                                val arm = probeOuterR * 1.05f
+                                val gap = probeInnerR * 1.45f
+                                drawLine(Color.White, Offset(probePt.x - arm, probePt.y), Offset(probePt.x - gap, probePt.y), 1.3.dp.toPx())
+                                drawLine(Color.White, Offset(probePt.x + gap, probePt.y), Offset(probePt.x + arm, probePt.y), 1.3.dp.toPx())
+                                drawLine(Color.White, Offset(probePt.x, probePt.y - arm), Offset(probePt.x, probePt.y - gap), 1.3.dp.toPx())
+                                drawLine(Color.White, Offset(probePt.x, probePt.y + gap), Offset(probePt.x, probePt.y + arm), 1.3.dp.toPx())
+                                drawCircle(
+                                    color = Color.White,
+                                    radius = probeInnerR,
+                                    center = probePt
+                                )
+                            }
                         }
                     }
             )
         }
 
-        // 4. Real Regional Temperature Probes (NW / NE / SW / SE) kept unscaled outside graphicsLayer for razor sharpness
-        if (!satelliteOnlyMode && layerMode == RadarLayerMode.TEMP && liveGridField != null && zoomScale <= 1.6f) {
-            val nwTemp = remember(liveGridField, timelineIndex, units) {
-                units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.22f, 0.24f).toDouble(), includeUnit = false)
+        // 4. Real Regional Probes kept unscaled outside graphicsLayer for razor sharpness
+        if (!satelliteOnlyMode && liveGridField != null && zoomScale <= 1.6f) {
+            when (layerMode) {
+                RadarLayerMode.TEMP -> {
+                    val nwTemp = remember(liveGridField, timelineIndex, units) {
+                        units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.22f, 0.24f).toDouble(), includeUnit = false)
+                    }
+                    val neTemp = remember(liveGridField, timelineIndex, units) {
+                        units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.78f, 0.24f).toDouble(), includeUnit = false)
+                    }
+                    val swTemp = remember(liveGridField, timelineIndex, units) {
+                        units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.22f, 0.74f).toDouble(), includeUnit = false)
+                    }
+                    val seTemp = remember(liveGridField, timelineIndex, units) {
+                        units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.78f, 0.74f).toDouble(), includeUnit = false)
+                    }
+                    RadarMapProbeChip(label = nwTemp, modifier = Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 56.dp))
+                    RadarMapProbeChip(label = neTemp, modifier = Modifier.align(Alignment.TopEnd).padding(end = 24.dp, top = 56.dp))
+                    RadarMapProbeChip(label = swTemp, modifier = Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 60.dp))
+                    RadarMapProbeChip(label = seTemp, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 62.dp, bottom = 60.dp))
+                }
+
+                RadarLayerMode.HUMIDITY -> {
+                    val nwRh = remember(liveGridField, timelineIndex) { "${liveGridField.sampleHumidity(timelineIndex, 0.22f, 0.24f).roundToInt()}%" }
+                    val neRh = remember(liveGridField, timelineIndex) { "${liveGridField.sampleHumidity(timelineIndex, 0.78f, 0.24f).roundToInt()}%" }
+                    val swRh = remember(liveGridField, timelineIndex) { "${liveGridField.sampleHumidity(timelineIndex, 0.22f, 0.74f).roundToInt()}%" }
+                    val seRh = remember(liveGridField, timelineIndex) { "${liveGridField.sampleHumidity(timelineIndex, 0.78f, 0.74f).roundToInt()}%" }
+                    RadarMapProbeChip(label = nwRh, modifier = Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 56.dp))
+                    RadarMapProbeChip(label = neRh, modifier = Modifier.align(Alignment.TopEnd).padding(end = 24.dp, top = 56.dp))
+                    RadarMapProbeChip(label = swRh, modifier = Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 60.dp))
+                    RadarMapProbeChip(label = seRh, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 62.dp, bottom = 60.dp))
+                }
+
+                RadarLayerMode.PRESSURE -> {
+                    if (regionalSummary != null) {
+                        val highLabel = "H ${units.formatPressure(regionalSummary.maxPressureHpa)}"
+                        val lowLabel = "L ${units.formatPressure(regionalSummary.minPressureHpa)}"
+                        RadarPressureSystemBadge(
+                            letter = "H",
+                            caption = units.formatPressure(regionalSummary.maxPressureHpa),
+                            accent = AmberSol,
+                            modifier = Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = 58.dp)
+                        )
+                        RadarPressureSystemBadge(
+                            letter = "L",
+                            caption = units.formatPressure(regionalSummary.minPressureHpa),
+                            accent = VioletStorm,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 60.dp, bottom = 62.dp)
+                        )
+                        // Avoid unused warning while keeping crisp readability
+                        if (highLabel.isEmpty() && lowLabel.isEmpty()) Unit
+                    }
+                }
+
+                else -> Unit
             }
-            val neTemp = remember(liveGridField, timelineIndex, units) {
-                units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.78f, 0.24f).toDouble(), includeUnit = false)
-            }
-            val swTemp = remember(liveGridField, timelineIndex, units) {
-                units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.22f, 0.74f).toDouble(), includeUnit = false)
-            }
-            val seTemp = remember(liveGridField, timelineIndex, units) {
-                units.formatTemp(liveGridField.sampleTempC(timelineIndex, 0.78f, 0.74f).toDouble(), includeUnit = false)
-            }
-            RadarMapProbeChip(
-                label = nwTemp,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 24.dp, top = 60.dp)
-            )
-            RadarMapProbeChip(
-                label = neTemp,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 24.dp, top = 60.dp)
-            )
-            RadarMapProbeChip(
-                label = swTemp,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 24.dp, bottom = 60.dp)
-            )
-            RadarMapProbeChip(
-                label = seTemp,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 62.dp, bottom = 60.dp)
-            )
         }
+    }
+}
+
+@Composable
+private fun RadarPressureSystemBadge(
+    letter: String,
+    caption: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.foundation.layout.Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xFF061322).copy(alpha = 0.80f))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = letter,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Black,
+            color = accent
+        )
+        Text(
+            text = caption,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
     }
 }
 

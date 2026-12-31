@@ -53,12 +53,16 @@ data class WeatherMapGridField(
     val windU: FloatArray,
     val windV: FloatArray,
     val precipMm: FloatArray,
-    val snowfallCm: FloatArray
+    val snowfallCm: FloatArray,
+    val pressureMslHpa: FloatArray = FloatArray(0),
+    val humidityPercent: FloatArray = FloatArray(0),
+    val windGustsKmh: FloatArray = FloatArray(0)
 ) {
     private fun clampHour(hourIndex: Int): Int =
         hourIndex.coerceIn(0, (hourCount - 1).coerceAtLeast(0))
 
     fun sampleBilinear(values: FloatArray, hourIndex: Int, nx: Float, ny: Float): Float {
+        if (values.isEmpty()) return 0f
         val h = clampHour(hourIndex)
         val n = gridSize
         val base = h * n * n
@@ -92,6 +96,10 @@ data class WeatherMapGridField(
     fun sampleWindSpeed(hourIndex: Int, nx: Float, ny: Float): Float =
         sampleBilinear(windSpeedKmh, hourIndex, nx, ny)
 
+    fun sampleWindGusts(hourIndex: Int, nx: Float, ny: Float): Float =
+        if (windGustsKmh.isNotEmpty()) sampleBilinear(windGustsKmh, hourIndex, nx, ny)
+        else sampleWindSpeed(hourIndex, nx, ny) * 1.25f
+
     fun sampleWindU(hourIndex: Int, nx: Float, ny: Float): Float =
         sampleBilinear(windU, hourIndex, nx, ny)
 
@@ -100,6 +108,175 @@ data class WeatherMapGridField(
 
     fun samplePrecipMm(hourIndex: Int, nx: Float, ny: Float): Float =
         sampleBilinear(precipMm, hourIndex, nx, ny)
+
+    fun sampleSnowfallCm(hourIndex: Int, nx: Float, ny: Float): Float =
+        sampleBilinear(snowfallCm, hourIndex, nx, ny)
+
+    fun samplePressureMsl(hourIndex: Int, nx: Float, ny: Float): Float =
+        if (pressureMslHpa.isNotEmpty()) sampleBilinear(pressureMslHpa, hourIndex, nx, ny) else 1013.2f
+
+    fun sampleHumidity(hourIndex: Int, nx: Float, ny: Float): Float =
+        if (humidityPercent.isNotEmpty()) sampleBilinear(humidityPercent, hourIndex, nx, ny).coerceIn(0f, 100f) else 55f
+
+    /**
+     * Exact ground width in kilometers across the full 512x512 Web Mercator viewport (2.0 tiles wide).
+     */
+    fun viewportWidthKm(): Double {
+        val latRad = Math.toRadians(centerLat.coerceIn(-82.0, 82.0))
+        val metersPerTile = 40075016.68557849 * cos(latRad) / 2.0.pow(zoom.toDouble())
+        return (metersPerTile * 2.0 / 1000.0).coerceAtLeast(1.0)
+    }
+
+    /**
+     * Converts a normalized viewport position [nx], [ny] (0..1) into geographic (lat, lon).
+     */
+    fun normalizedToLatLon(nx: Float, ny: Float): Pair<Double, Double> {
+        val centerCoord = SatelliteTileLoader.computeWebMercatorTile(centerLat, centerLon, zoom)
+        val n = 2.0.pow(zoom.toDouble())
+        val tileX = centerCoord.exactTileX - 1.0 + nx.coerceIn(0f, 1f) * 2.0
+        val tileY = centerCoord.exactTileY - 1.0 + ny.coerceIn(0f, 1f) * 2.0
+        val lon = ((tileX / n) * 360.0 - 180.0).coerceIn(-180.0, 180.0)
+        val lat = Math.toDegrees(atan(sinh(PI * (1.0 - 2.0 * tileY / n)))).coerceIn(-85.0, 85.0)
+        return lat to lon
+    }
+
+    /**
+     * Computes real live spatial probe telemetry for any tapped point [nx], [ny] on the radar map.
+     */
+    fun sampleProbeAt(hourIndex: Int, nx: Float, ny: Float): RadarMapProbeTelemetry {
+        val (ptLat, ptLon) = normalizedToLatLon(nx, ny)
+        val spanKm = viewportWidthKm()
+        val dxKm = (nx - 0.5f) * spanKm
+        val dyKm = (ny - 0.5f) * spanKm
+        val distKm = hypot(dxKm, dyKm)
+        val bearingDeg = ((Math.toDegrees(kotlin.math.atan2(dxKm, -dyKm)) + 360.0) % 360.0).toInt()
+        val u = sampleWindU(hourIndex, nx, ny)
+        val v = sampleWindV(hourIndex, nx, ny)
+        val windSpd = sampleWindSpeed(hourIndex, nx, ny).coerceAtLeast(hypot(u.toDouble(), v.toDouble()).toFloat())
+        // Reverse (u = -spd*sin(dir), v = spd*cos(dir)) back to meteorological "blowing FROM" degrees
+        val windFromDeg = if (windSpd > 0.3f) {
+            ((Math.toDegrees(kotlin.math.atan2((-u).toDouble(), v.toDouble())) + 360.0) % 360.0).toInt()
+        } else {
+            0
+        }
+        return RadarMapProbeTelemetry(
+            nx = nx.coerceIn(0f, 1f),
+            ny = ny.coerceIn(0f, 1f),
+            latitude = ptLat,
+            longitude = ptLon,
+            distanceFromCityKm = distKm,
+            bearingFromCityDeg = bearingDeg,
+            tempC = sampleTempC(hourIndex, nx, ny).toDouble(),
+            windSpeedKmh = windSpd.toDouble(),
+            windGustsKmh = sampleWindGusts(hourIndex, nx, ny).toDouble().coerceAtLeast(windSpd.toDouble()),
+            windDirectionDeg = windFromDeg,
+            precipMmPerHour = samplePrecipMm(hourIndex, nx, ny).toDouble().coerceAtLeast(0.0),
+            snowfallCmPerHour = sampleSnowfallCm(hourIndex, nx, ny).toDouble().coerceAtLeast(0.0),
+            cloudCoverPercent = sampleCloudTotal(hourIndex, nx, ny).toInt().coerceIn(0, 100),
+            humidityPercent = sampleHumidity(hourIndex, nx, ny).toInt().coerceIn(0, 100),
+            pressureMslHpa = samplePressureMsl(hourIndex, nx, ny).toDouble()
+        )
+    }
+
+    /**
+     * Scans all 25 real spatial grid cells across the current viewport to summarize regional extremes,
+     * pressure High/Low centers, and the strongest nearby storm cell.
+     */
+    fun computeRegionalSummary(hourIndex: Int): RadarRegionalSummary {
+        val h = clampHour(hourIndex)
+        val n = gridSize
+        val base = h * n * n
+        val spanKm = viewportWidthKm()
+
+        var minTemp = Float.MAX_VALUE
+        var maxTemp = -Float.MAX_VALUE
+        var maxWind = 0f
+        var maxGust = 0f
+        var minPressure = Float.MAX_VALUE
+        var maxPressure = -Float.MAX_VALUE
+        var highNx = 0.72f
+        var highNy = 0.28f
+        var lowNx = 0.28f
+        var lowNy = 0.72f
+        var maxPrecip = 0f
+        var maxPrecipDistKm = 0.0
+        var maxPrecipBearingDeg = 0
+        var humiditySum = 0f
+        var cloudSum = 0f
+        var count = 0
+
+        for (gy in 0 until n) {
+            val ny = gy.toFloat() / (n - 1).coerceAtLeast(1)
+            for (gx in 0 until n) {
+                val nx = gx.toFloat() / (n - 1).coerceAtLeast(1)
+                val idx = base + gy * n + gx
+                if (idx >= tempC.size) continue
+                count++
+                val t = tempC[idx]
+                if (t < minTemp) minTemp = t
+                if (t > maxTemp) maxTemp = t
+
+                val w = windSpeedKmh.getOrElse(idx) { 0f }
+                if (w > maxWind) maxWind = w
+                val g = windGustsKmh.getOrElse(idx) { w * 1.25f }
+                if (g > maxGust) maxGust = g
+
+                val p = pressureMslHpa.getOrElse(idx) { 1013.2f }
+                if (p < minPressure) {
+                    minPressure = p
+                    lowNx = nx
+                    lowNy = ny
+                }
+                if (p > maxPressure) {
+                    maxPressure = p
+                    highNx = nx
+                    highNy = ny
+                }
+
+                val pr = precipMm.getOrElse(idx) { 0f }
+                if (pr > maxPrecip) {
+                    maxPrecip = pr
+                    val dxKm = (nx - 0.5f) * spanKm
+                    val dyKm = (ny - 0.5f) * spanKm
+                    maxPrecipDistKm = hypot(dxKm, dyKm)
+                    maxPrecipBearingDeg = ((Math.toDegrees(kotlin.math.atan2(dxKm, -dyKm)) + 360.0) % 360.0).toInt()
+                }
+                humiditySum += humidityPercent.getOrElse(idx) { 55f }
+                cloudSum += cloudTotal.getOrElse(idx) { 0f }
+            }
+        }
+        val safeCount = count.coerceAtLeast(1)
+        val centerU = sampleWindU(h, 0.5f, 0.5f)
+        val centerV = sampleWindV(h, 0.5f, 0.5f)
+        val stormSpeedKmh = hypot(centerU.toDouble(), centerV.toDouble())
+        // Direction storm cells are MOVING TOWARD (screen +X = East, +Y = South)
+        val stormMoveToDeg = if (stormSpeedKmh > 0.5) {
+            ((Math.toDegrees(kotlin.math.atan2(centerU.toDouble(), (-centerV).toDouble())) + 360.0) % 360.0).toInt()
+        } else {
+            0
+        }
+
+        return RadarRegionalSummary(
+            viewportWidthKm = spanKm,
+            minTempC = if (minTemp == Float.MAX_VALUE) 15.0 else minTemp.toDouble(),
+            maxTempC = if (maxTemp == -Float.MAX_VALUE) 15.0 else maxTemp.toDouble(),
+            maxWindKmh = maxWind.toDouble(),
+            maxGustKmh = maxGust.toDouble().coerceAtLeast(maxWind.toDouble()),
+            minPressureHpa = if (minPressure == Float.MAX_VALUE) 1013.0 else minPressure.toDouble(),
+            maxPressureHpa = if (maxPressure == -Float.MAX_VALUE) 1013.0 else maxPressure.toDouble(),
+            highPressureNormX = highNx,
+            highPressureNormY = highNy,
+            lowPressureNormX = lowNx,
+            lowPressureNormY = lowNy,
+            maxPrecipMmPerHour = maxPrecip.toDouble(),
+            maxPrecipDistanceKm = maxPrecipDistKm,
+            maxPrecipBearingDeg = maxPrecipBearingDeg,
+            stormMotionToDeg = stormMoveToDeg,
+            stormMotionSpeedKmh = stormSpeedKmh,
+            avgHumidityPercent = (humiditySum / safeCount).toInt().coerceIn(0, 100),
+            avgCloudPercent = (cloudSum / safeCount).toInt().coerceIn(0, 100)
+        )
+    }
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -122,6 +299,47 @@ data class WeatherMapGridField(
         return result
     }
 }
+
+@Immutable
+data class RadarMapProbeTelemetry(
+    val nx: Float,
+    val ny: Float,
+    val latitude: Double,
+    val longitude: Double,
+    val distanceFromCityKm: Double,
+    val bearingFromCityDeg: Int,
+    val tempC: Double,
+    val windSpeedKmh: Double,
+    val windGustsKmh: Double,
+    val windDirectionDeg: Int,
+    val precipMmPerHour: Double,
+    val snowfallCmPerHour: Double,
+    val cloudCoverPercent: Int,
+    val humidityPercent: Int,
+    val pressureMslHpa: Double
+)
+
+@Immutable
+data class RadarRegionalSummary(
+    val viewportWidthKm: Double,
+    val minTempC: Double,
+    val maxTempC: Double,
+    val maxWindKmh: Double,
+    val maxGustKmh: Double,
+    val minPressureHpa: Double,
+    val maxPressureHpa: Double,
+    val highPressureNormX: Float,
+    val highPressureNormY: Float,
+    val lowPressureNormX: Float,
+    val lowPressureNormY: Float,
+    val maxPrecipMmPerHour: Double,
+    val maxPrecipDistanceKm: Double,
+    val maxPrecipBearingDeg: Int,
+    val stormMotionToDeg: Int,
+    val stormMotionSpeedKmh: Double,
+    val avgHumidityPercent: Int,
+    val avgCloudPercent: Int
+)
 
 @Immutable
 data class LiveGridOverlayResult(
@@ -246,13 +464,13 @@ object LiveWeatherGridLoader {
             val url = "https://api.open-meteo.com/v1/forecast" +
                 "?latitude=$lats" +
                 "&longitude=$lons" +
-                "&hourly=temperature_2m,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_direction_10m,precipitation,snowfall" +
+                "&hourly=temperature_2m,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,snowfall,pressure_msl,relative_humidity_2m" +
                 "&forecast_hours=$HOURS_TO_FETCH" +
                 "&timezone=auto"
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.4")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.60")
                 .build()
 
             httpClient.newCall(request).execute().use { response ->
@@ -271,10 +489,13 @@ object LiveWeatherGridLoader {
                 val cloudMid = FloatArray(totalCells)
                 val cloudHigh = FloatArray(totalCells)
                 val windSpeed = FloatArray(totalCells)
+                val windGusts = FloatArray(totalCells)
                 val windU = FloatArray(totalCells)
                 val windV = FloatArray(totalCells)
                 val precipMm = FloatArray(totalCells)
                 val snowfallCm = FloatArray(totalCells)
+                val pressureMsl = FloatArray(totalCells) { 1013.2f }
+                val humidityPct = FloatArray(totalCells) { 55f }
 
                 var actualHours = HOURS_TO_FETCH
                 var validPoints = 0
@@ -287,9 +508,12 @@ object LiveWeatherGridLoader {
                     val cMid = hourly.optJSONArray("cloud_cover_mid")
                     val cHigh = hourly.optJSONArray("cloud_cover_high")
                     val wSpd = hourly.optJSONArray("wind_speed_10m")
+                    val wGst = hourly.optJSONArray("wind_gusts_10m")
                     val wDir = hourly.optJSONArray("wind_direction_10m")
                     val prec = hourly.optJSONArray("precipitation")
                     val snow = hourly.optJSONArray("snowfall")
+                    val pres = hourly.optJSONArray("pressure_msl")
+                    val rh = hourly.optJSONArray("relative_humidity_2m")
 
                     val count = (temps?.length() ?: 0).coerceAtMost(HOURS_TO_FETCH)
                     if (count <= 0) continue
@@ -304,14 +528,18 @@ object LiveWeatherGridLoader {
                         cloudMid[idx] = (cMid?.optDouble(h, 0.0)?.toFloat() ?: 0f).coerceIn(0f, 100f)
                         cloudHigh[idx] = (cHigh?.optDouble(h, 0.0)?.toFloat() ?: 0f).coerceIn(0f, 100f)
                         val spd = (wSpd?.optDouble(h, 0.0)?.toFloat() ?: 0f).coerceAtLeast(0f)
+                        val gst = (wGst?.optDouble(h, spd * 1.25)?.toFloat() ?: (spd * 1.25f)).coerceAtLeast(spd)
                         val dirDeg = (wDir?.optDouble(h, 0.0)?.toFloat() ?: 0f)
                         // Meteorological wind direction = FROM where wind blows (0° = North -> blows South/+Y in screen space)
                         val dirRad = Math.toRadians(dirDeg.toDouble())
                         windSpeed[idx] = spd
+                        windGusts[idx] = gst
                         windU[idx] = (-spd * sin(dirRad)).toFloat()
                         windV[idx] = (spd * cos(dirRad)).toFloat()
                         precipMm[idx] = (prec?.optDouble(h, 0.0)?.toFloat() ?: 0f).coerceAtLeast(0f)
                         snowfallCm[idx] = (snow?.optDouble(h, 0.0)?.toFloat() ?: 0f).coerceAtLeast(0f)
+                        pressureMsl[idx] = (pres?.optDouble(h, 1013.2)?.toFloat() ?: 1013.2f).coerceIn(930f, 1060f)
+                        humidityPct[idx] = (rh?.optDouble(h, 55.0)?.toFloat() ?: 55f).coerceIn(0f, 100f)
                     }
                 }
 
@@ -332,7 +560,10 @@ object LiveWeatherGridLoader {
                     windU = windU,
                     windV = windV,
                     precipMm = precipMm,
-                    snowfallCm = snowfallCm
+                    snowfallCm = snowfallCm,
+                    pressureMslHpa = pressureMsl,
+                    humidityPercent = humidityPct,
+                    windGustsKmh = windGusts
                 ).also { gridFieldCache.put(cacheKey, it) }
             }
         }.getOrNull()
@@ -371,7 +602,7 @@ object LiveWeatherGridLoader {
 
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "ZephyrWeatherAndroid/1.5.4")
+                .header("User-Agent", "ZephyrWeatherAndroid/1.60")
                 .header("Accept", "image/png,image/*")
                 .build()
 
@@ -526,6 +757,33 @@ object LiveWeatherGridLoader {
                     }
                 }
             }
+
+            RadarLayerMode.PRESSURE -> {
+                for (py in 0 until dim) {
+                    val ny = py * invDim
+                    val rowOff = py * dim
+                    for (px in 0 until dim) {
+                        val nx = px * invDim
+                        val p = grid.samplePressureMsl(safeHour, nx, ny)
+                        // Highlight authentic meteorological isobar contour lines every 2 hPa
+                        val distToIsobar = abs((p / 2f) - kotlin.math.round(p / 2f))
+                        val isIsobarLine = distToIsobar < 0.06f
+                        pixels[rowOff + px] = pressureToIsobarArgb(p, isIsobarLine)
+                    }
+                }
+            }
+
+            RadarLayerMode.HUMIDITY -> {
+                for (py in 0 until dim) {
+                    val ny = py * invDim
+                    val rowOff = py * dim
+                    for (px in 0 until dim) {
+                        val nx = px * invDim
+                        val rh = grid.sampleHumidity(safeHour, nx, ny)
+                        pixels[rowOff + px] = humidityToArgb(rh)
+                    }
+                }
+            }
         }
 
         val bitmap = createBitmap(dim, dim, Bitmap.Config.ARGB_8888)
@@ -599,10 +857,40 @@ object LiveWeatherGridLoader {
                 val t = (precipMm - 2.2f) / 4.3f
                 lerpColor(Color.rgb(52, 211, 153), Color.rgb(251, 191, 36), t, (188 + t * 22).toInt())
             }
-            else -> {
-                val t = ((precipMm - 6.5f) / 10f).coerceIn(0f, 1f)
+            precipMm < 14.0f -> {
+                val t = ((precipMm - 6.5f) / 7.5f).coerceIn(0f, 1f)
                 lerpColor(Color.rgb(251, 191, 36), Color.rgb(239, 68, 68), t, 215)
             }
+            else -> {
+                val t = ((precipMm - 14.0f) / 14f).coerceIn(0f, 1f)
+                lerpColor(Color.rgb(239, 68, 68), Color.rgb(192, 38, 211), t, 226)
+            }
+        }
+    }
+
+    // Authentic meteorological barometric pressure scale (990 hPa Low -> 1013 Normal -> 1032 High) + crisp isobar lines
+    private fun pressureToIsobarArgb(pressureHpa: Float, isIsobarLine: Boolean): Int {
+        if (isIsobarLine) {
+            return Color.argb(175, 240, 249, 255)
+        }
+        val alpha = 104
+        return when {
+            pressureHpa <= 996f -> Color.argb(alpha, 129, 140, 248) // Deep cyclonic Low (indigo-violet)
+            pressureHpa <= 1008f -> lerpColor(Color.rgb(129, 140, 248), Color.rgb(56, 189, 248), (pressureHpa - 996f) / 12f, alpha)
+            pressureHpa <= 1016f -> lerpColor(Color.rgb(56, 189, 248), Color.rgb(52, 211, 153), (pressureHpa - 1008f) / 8f, alpha)
+            pressureHpa <= 1024f -> lerpColor(Color.rgb(52, 211, 153), Color.rgb(251, 191, 36), (pressureHpa - 1016f) / 8f, alpha)
+            else -> lerpColor(Color.rgb(251, 191, 36), Color.rgb(249, 115, 22), ((pressureHpa - 1024f) / 10f).coerceIn(0f, 1f), alpha)
+        }
+    }
+
+    // Authentic relative humidity / moisture scale (dry amber -> comfortable emerald -> moist cyan -> fog/saturated deep blue)
+    private fun humidityToArgb(rhPercent: Float): Int {
+        val alpha = 112
+        return when {
+            rhPercent <= 30f -> lerpColor(Color.rgb(249, 115, 22), Color.rgb(251, 191, 36), (rhPercent / 30f).coerceIn(0f, 1f), alpha)
+            rhPercent <= 55f -> lerpColor(Color.rgb(251, 191, 36), Color.rgb(52, 211, 153), (rhPercent - 30f) / 25f, alpha)
+            rhPercent <= 78f -> lerpColor(Color.rgb(52, 211, 153), Color.rgb(56, 189, 248), (rhPercent - 55f) / 23f, alpha)
+            else -> lerpColor(Color.rgb(56, 189, 248), Color.rgb(99, 102, 241), ((rhPercent - 78f) / 22f).coerceIn(0f, 1f), (alpha + 24).coerceAtMost(142))
         }
     }
 }

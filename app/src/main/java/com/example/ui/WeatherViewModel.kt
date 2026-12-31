@@ -135,8 +135,7 @@ data class WeatherUiState(
     val lastBackgroundUpdateCheckEpochMs: Long = 0L,
     val showWhatsNewDialog: Boolean = false,
     val showUpcomingReleaseChangelogDialog: Boolean = false,
-    val showFeedbackNoticeDialog: Boolean = false,
-    val scrollToFeedbackPending: Boolean = false,
+    val showNewYearGreetingDialog: Boolean = false,
     val installedVersionReleaseNotes: String? = null,
     val townWebcamsState: com.example.data.TownWebcamsUiState = com.example.data.TownWebcamsUiState.Idle,
     val cameraSearchRadiusKm: Int = com.example.data.WebcamRepository.DEFAULT_RADIUS_KM,
@@ -145,7 +144,10 @@ data class WeatherUiState(
     val cameraExploreLon: Double? = null,
     val cameraSearchQuery: String = "",
     val cameraSearchResults: List<SavedCityEntity> = emptyList(),
-    val isSearchingCameraPlaces: Boolean = false
+    val isSearchingCameraPlaces: Boolean = false,
+    val lastKnownWeatherCode: Int? = null,
+    val lastKnownIsDay: Boolean? = null,
+    val lastKnownCloudCover: Int? = null
 )
 
 class WeatherViewModel(
@@ -154,6 +156,8 @@ class WeatherViewModel(
     private val appContext: Context? = null,
     private val webcamRepository: com.example.data.WebcamRepository = com.example.data.WebcamRepository()
 ) : ViewModel() {
+
+    private val initialSkySnapshot = runCatching { preferences?.loadLastSkyCondition() }.getOrNull()
 
     private val _uiState = MutableStateFlow(
         WeatherUiState(
@@ -166,7 +170,10 @@ class WeatherViewModel(
             isLocatingGps = false,
             githubRepoSlug = WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG,
             latestReleaseDownloadUrl = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest",
-            latestReleasePageUrl = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest"
+            latestReleasePageUrl = "https://github.com/${WeatherPreferences.DEFAULT_GITHUB_REPO_SLUG}/releases/latest",
+            lastKnownWeatherCode = initialSkySnapshot?.weatherCode,
+            lastKnownIsDay = initialSkySnapshot?.isDay,
+            lastKnownCloudCover = initialSkySnapshot?.cloudCoverPercent
         )
     )
     val uiState: StateFlow<WeatherUiState> = _uiState.asStateFlow()
@@ -236,8 +243,9 @@ class WeatherViewModel(
                 val lastSeenBuild = preferences?.loadLastSeenAppVersionCode() ?: 0
                 if (preferences != null && lastSeenBuild < CURRENT_APP_BUILD_NUMBER) {
                     preferences.saveLastSeenAppVersionCode(CURRENT_APP_BUILD_NUMBER)
+                    preferences.saveLastGitHubSyncEpochMs(0L)
                 }
-                val shouldShowFeedbackNotice = preferences != null && !preferences.hasSeenFeedbackNotice()
+                val shouldShowNewYearGreeting = preferences != null && !preferences.hasSeenNewYearGreeting2026()
                 val matchingInstalledNotes = cachedUpdate
                     ?.takeIf { it.versionTag.equals(CURRENT_APP_VERSION_TAG, ignoreCase = true) }
                     ?.releaseNotes
@@ -290,7 +298,7 @@ class WeatherViewModel(
                             backgroundUpdateCheckEnabled = loadedBgUpdateEnabled,
                             lastBackgroundUpdateCheckEpochMs = loadedLastBgUpdateMs,
                             showWhatsNewDialog = shouldShowWhatsNew,
-                            showFeedbackNoticeDialog = shouldShowFeedbackNotice,
+                            showNewYearGreetingDialog = shouldShowNewYearGreeting,
                             installedVersionReleaseNotes = matchingInstalledNotes,
                             activeSevereAlert = initialAlerts.firstOrNull() ?: it.activeSevereAlert,
                             activeSevereAlerts = if (initialAlerts.isNotEmpty()) initialAlerts else it.activeSevereAlerts,
@@ -337,7 +345,7 @@ class WeatherViewModel(
                             backgroundUpdateCheckEnabled = loadedBgUpdateEnabled,
                             lastBackgroundUpdateCheckEpochMs = loadedLastBgUpdateMs,
                             showWhatsNewDialog = false,
-                            showFeedbackNoticeDialog = shouldShowFeedbackNotice,
+                            showNewYearGreetingDialog = shouldShowNewYearGreeting,
                             installedVersionReleaseNotes = matchingInstalledNotes,
                             isInitialDbLoaded = true
                         )
@@ -347,7 +355,7 @@ class WeatherViewModel(
                 _uiState.update {
                     it.copy(
                         isInitialDbLoaded = true,
-                        showFeedbackNoticeDialog = preferences != null && !preferences.hasSeenFeedbackNotice()
+                        showNewYearGreetingDialog = preferences != null && !preferences.hasSeenNewYearGreeting2026()
                     )
                 }
             }
@@ -674,7 +682,6 @@ class WeatherViewModel(
                 com.example.util.LiveWeatherGridLoader.clearMemoryCaches()
                 com.example.util.WebcamImageLoader.clearCache()
                 com.example.util.MetarStationCalibrator.clearMemoryCaches()
-                com.example.ui.components.clearSkyBitmapCache()
                 com.example.network.NetworkModule.sharedOkHttpClient.connectionPool.evictAll()
                 if (ctx != null) {
                     WeatherBackgroundSyncScheduler.scheduleBackgroundSync(
@@ -924,15 +931,15 @@ class WeatherViewModel(
                         }
                     } else state.lastUpdateCheckStatus
                     state.copy(
-                        latestReleaseTag = if (hasNewer) cached.versionTag else state.latestReleaseTag,
+                        latestReleaseTag = if (hasNewer) cached.versionTag else CURRENT_APP_VERSION_TAG,
                         latestReleaseDownloadUrl = if (hasNewer) cached.downloadUrl else state.latestReleaseDownloadUrl,
                         latestReleasePageUrl = if (hasNewer && cached.pageUrl.isNotBlank()) cached.pageUrl else state.latestReleasePageUrl,
                         latestReleaseNotes = if (hasNewer) (cached.releaseNotes ?: state.latestReleaseNotes) else state.latestReleaseNotes,
                         installedVersionReleaseNotes = matchingCurrentNotes ?: state.installedVersionReleaseNotes,
-                        isNewGitHubReleaseAvailable = hasNewer || state.isNewGitHubReleaseAvailable,
+                        isNewGitHubReleaseAvailable = hasNewer,
                         totalApkDownloads = cached.totalDownloads.takeIf { it > 0 } ?: state.totalApkDownloads,
                         lastBackgroundUpdateCheckEpochMs = maxOf(state.lastBackgroundUpdateCheckEpochMs, lastChecked),
-                        lastUpdateCheckStatus = statusMsg
+                        lastUpdateCheckStatus = if (hasNewer) statusMsg else null
                     )
                 }
             }
@@ -1021,7 +1028,10 @@ class WeatherViewModel(
         val provider = _uiState.value.selectedProvider
         activeWeatherLoadJob?.cancel()
         activeWeatherLoadJob = viewModelScope.launch(Dispatchers.IO) {
-            val diskBundle = repository.loadCachedBundleFromDisk(city, provider)
+            val currentLiveSameCity = _uiState.value.primaryBundle?.takeIf {
+                it.isLiveNetwork && it.cityId == city.id
+            }
+            val diskBundle = currentLiveSameCity ?: repository.loadCachedBundleFromDisk(city, provider)
             val immediateBundle = diskBundle ?: repository.buildInstantPreviewBundle(city, provider)
             _uiState.update {
                 it.copy(
@@ -1070,9 +1080,9 @@ class WeatherViewModel(
             it.copy(
                 isRefreshing = currentCity != null,
                 selectedHourIndex = 0,
-                animationTriggerKey = it.animationTriggerKey + 1,
                 dismissedAlertIds = emptySet(),
-                statusBanner = null
+                statusBanner = null,
+                animationTriggerKey = it.animationTriggerKey + 1
             )
         }
         if (currentCity == null) return
@@ -1090,6 +1100,11 @@ class WeatherViewModel(
         val bundle = repository.fetchWeatherForCity(city, _uiState.value.selectedProvider, forceRefresh = forceRefresh)
         if (bundle.isLiveNetwork) {
             lastLiveFetchCompletedAtMs = System.currentTimeMillis()
+            preferences?.saveLastSkyCondition(
+                weatherCode = bundle.current.weatherCode,
+                isDay = bundle.current.isDay,
+                cloudCoverPercent = bundle.current.cloudCoverPercent
+            )
         }
         val latestSelectedId = _uiState.value.selectedCityId
         if (latestSelectedId != -1L && latestSelectedId != city.id) {
@@ -1135,7 +1150,9 @@ class WeatherViewModel(
                 isLocatingGps = false,
                 isLocationSetupOpen = false,
                 statusBanner = refreshMsg,
-                animationTriggerKey = if (showRefreshConfirmation) state.animationTriggerKey + 1 else state.animationTriggerKey
+                lastKnownWeatherCode = bundle.current.weatherCode,
+                lastKnownIsDay = bundle.current.isDay,
+                lastKnownCloudCover = bundle.current.cloudCoverPercent
             )
         }
 
@@ -1547,7 +1564,22 @@ class WeatherViewModel(
             preferences?.markInitialGpsSetupCompleted()
 
             repository.saveCity(saved)
-            val instantBundle = repository.buildInstantPreviewBundle(saved, _uiState.value.selectedProvider)
+            val provider = _uiState.value.selectedProvider
+            val reusableLiveBundle = _uiState.value.primaryBundle?.takeIf { existing ->
+                existing.isLiveNetwork && (
+                    existing.cityId == saved.id ||
+                        (kotlin.math.abs(existing.latitude - saved.latitude) < 0.05 &&
+                            kotlin.math.abs(existing.longitude - saved.longitude) < 0.05)
+                    )
+            }?.copy(
+                cityId = saved.id,
+                cityName = saved.name,
+                regionName = saved.regionName,
+                countryName = saved.countryName
+            )
+            val immediateBundle = reusableLiveBundle
+                ?: repository.loadCachedBundleFromDisk(saved, provider)
+                ?: repository.buildInstantPreviewBundle(saved, provider)
             _uiState.update { state ->
                 val updatedList = state.savedCities
                     .filterNot { WeatherRepository.areCitiesSameLocation(it, saved) && it.id != saved.id }
@@ -1559,8 +1591,8 @@ class WeatherViewModel(
                         }
                     }
                 state.copy(
-                    loadingState = LoadingState.Success(instantBundle),
-                    primaryBundle = instantBundle,
+                    loadingState = LoadingState.Success(immediateBundle),
+                    primaryBundle = immediateBundle,
                     savedCities = updatedList,
                     searchQuery = "",
                     searchResults = emptyList(),
@@ -1568,7 +1600,7 @@ class WeatherViewModel(
                     isLocationSetupOpen = false,
                     isLocatingGps = false,
                     activeTab = WeatherNavTab.FORECAST,
-                    isRefreshing = false
+                    isRefreshing = true
                 )
             }
             activeWeatherLoadJob?.cancel()
@@ -1576,87 +1608,6 @@ class WeatherViewModel(
                 loadWeatherForCity(saved)
             }
         }
-    }
-
-    fun sendFeedbackEmail(
-        context: Context,
-        category: String,
-        rating: Int,
-        message: String
-    ) {
-        val state = _uiState.value
-        val lang = state.language
-        val trimmedMessage = message.trim()
-        val emailIntent = buildFeedbackEmailIntent(
-            recipient = FEEDBACK_RECIPIENT_EMAIL,
-            category = category,
-            rating = rating,
-            message = trimmedMessage,
-            appVersion = CURRENT_APP_VERSION_LABEL,
-            cityName = state.primaryBundle?.cityName,
-            providerName = state.selectedProvider.name
-        )
-
-        val chooserTitle = if (lang == AppLanguage.GREEK) {
-            "Αποστολή σχολίων μέσω Email"
-        } else {
-            "Send Feedback via Email"
-        }
-
-        val launched = runCatching {
-            val pm = context.packageManager
-            val canResolveMailto = emailIntent.resolveActivity(pm) != null
-            val targetIntent = if (canResolveMailto) {
-                Intent.createChooser(emailIntent, chooserTitle).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            } else {
-                val fallbackSend = Intent(Intent.ACTION_SEND).apply {
-                    type = "message/rfc822"
-                    putExtra(Intent.EXTRA_EMAIL, arrayOf(FEEDBACK_RECIPIENT_EMAIL))
-                    putExtra(Intent.EXTRA_SUBJECT, emailIntent.getStringExtra(Intent.EXTRA_SUBJECT))
-                    putExtra(Intent.EXTRA_TEXT, emailIntent.getStringExtra(Intent.EXTRA_TEXT))
-                }
-                if (fallbackSend.resolveActivity(pm) != null) {
-                    Intent.createChooser(fallbackSend, chooserTitle).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                } else {
-                    null
-                }
-            }
-            if (targetIntent != null) {
-                context.startActivity(targetIntent)
-                true
-            } else {
-                false
-            }
-        }.getOrDefault(false)
-
-        val banner = if (launched) {
-            if (lang == AppLanguage.GREEK) {
-                "Άνοιγμα email προς $FEEDBACK_RECIPIENT_EMAIL ($category • $rating/5 ★)"
-            } else {
-                "Opening email to $FEEDBACK_RECIPIENT_EMAIL ($category • $rating/5 ★)"
-            }
-        } else {
-            runCatching {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                val clipText = buildString {
-                    appendLine("To: $FEEDBACK_RECIPIENT_EMAIL")
-                    appendLine("Subject: ${emailIntent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty()}")
-                    appendLine()
-                    append(emailIntent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
-                }
-                clipboard?.setPrimaryClip(ClipData.newPlainText("Zephyr Feedback", clipText))
-            }
-            if (lang == AppLanguage.GREEK) {
-                "Δεν βρέθηκε εφαρμογή email. Αντιγράφηκε για αποστολή στο $FEEDBACK_RECIPIENT_EMAIL"
-            } else {
-                "No email app found. Copied feedback to send to $FEEDBACK_RECIPIENT_EMAIL"
-            }
-        }
-        _uiState.update { it.copy(statusBanner = banner) }
     }
 
     fun updateGitHubRepoSlug(slug: String) {
@@ -2069,45 +2020,9 @@ class WeatherViewModel(
         _uiState.update { it.copy(showUpcomingReleaseChangelogDialog = false) }
     }
 
-    fun openDiscordServer(context: Context) {
-        runCatching {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DISCORD_SERVER_INVITE_URL)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        }
-    }
-
-    fun openDiscordFromNotice(context: Context) {
-        preferences?.markFeedbackNoticeSeen()
-        _uiState.update {
-            it.copy(
-                showWhatsNewDialog = false,
-                showFeedbackNoticeDialog = false
-            )
-        }
-        openDiscordServer(context)
-    }
-
-    fun openFeedbackFromNotice() {
-        preferences?.markFeedbackNoticeSeen()
-        _uiState.update {
-            it.copy(
-                showWhatsNewDialog = false,
-                showFeedbackNoticeDialog = false,
-                activeTab = WeatherNavTab.SETTINGS,
-                scrollToFeedbackPending = true
-            )
-        }
-    }
-
-    fun dismissFeedbackNoticeDialog() {
-        preferences?.markFeedbackNoticeSeen()
-        _uiState.update { it.copy(showFeedbackNoticeDialog = false) }
-    }
-
-    fun clearFeedbackScrollPending() {
-        _uiState.update { it.copy(scrollToFeedbackPending = false) }
+    fun dismissNewYearGreetingDialog() {
+        preferences?.markNewYearGreeting2026Seen()
+        _uiState.update { it.copy(showNewYearGreetingDialog = false) }
     }
 
     fun togglePinCity(city: SavedCityEntity) {
@@ -2965,12 +2880,27 @@ class WeatherViewModel(
         }
 
         repository.saveCity(gpsCity)
-        val instantBundle = repository.buildInstantPreviewBundle(gpsCity, _uiState.value.selectedProvider)
+        val activeProvider = _uiState.value.selectedProvider
+        val reusableLiveBundle = _uiState.value.primaryBundle?.takeIf { existing ->
+            existing.isLiveNetwork && (
+                existing.cityId == gpsCity.id ||
+                    (kotlin.math.abs(existing.latitude - gpsCity.latitude) < 0.08 &&
+                        kotlin.math.abs(existing.longitude - gpsCity.longitude) < 0.08)
+                )
+        }?.copy(
+            cityId = gpsCity.id,
+            cityName = gpsCity.name,
+            regionName = gpsCity.regionName,
+            countryName = gpsCity.countryName
+        )
+        val immediateBundle = reusableLiveBundle
+            ?: repository.loadCachedBundleFromDisk(gpsCity, activeProvider)
+            ?: repository.buildInstantPreviewBundle(gpsCity, activeProvider)
         _uiState.update { state ->
             val updatedList = listOf(gpsCity) + preservedOtherCities
             state.copy(
-                loadingState = LoadingState.Success(instantBundle),
-                primaryBundle = instantBundle,
+                loadingState = LoadingState.Success(immediateBundle),
+                primaryBundle = immediateBundle,
                 savedCities = updatedList,
                 selectedCityId = gpsCity.id,
                 selectedHourIndex = 0,
@@ -3117,9 +3047,15 @@ class WeatherViewModel(
             }
 
             // Silently verify current daytime sky conditions using 1–3 closest active outdoor webcams
+            // Never run optical sky refinement during active precipitation/rain/snow/thunderstorm
             if (result is com.example.data.TownWebcamsUiState.Ready && _uiState.value.cameraExploreCityName == null) {
                 val activeBundle = _uiState.value.primaryBundle
-                if (activeBundle != null && activeBundle.current.isDay && activeBundle.cityName.equals(cityName, ignoreCase = true)) {
+                val isDryDaytimeSky = activeBundle != null &&
+                    activeBundle.current.isDay &&
+                    activeBundle.current.weatherCode < 51 &&
+                    activeBundle.current.precipitationMm < 0.08 &&
+                    activeBundle.cityName.equals(cityName, ignoreCase = true)
+                if (isDryDaytimeSky && activeBundle != null) {
                     val isGreek = _uiState.value.language == AppLanguage.GREEK
                     val verification = com.example.util.WebcamWeatherVerifier.verifyFromWebcams(
                         cityId = activeBundle.cityId,
@@ -3162,50 +3098,6 @@ class WeatherViewModel(
     }
 
     companion object {
-        const val FEEDBACK_RECIPIENT_EMAIL = "kapsalesdemetres11@gmail.com"
-        const val DISCORD_SERVER_INVITE_URL = "https://discord.gg/KHAWxW5aq"
-
-        fun buildFeedbackEmailIntent(
-            recipient: String = FEEDBACK_RECIPIENT_EMAIL,
-            category: String,
-            rating: Int,
-            message: String,
-            appVersion: String = CURRENT_APP_VERSION_LABEL,
-            cityName: String? = null,
-            providerName: String? = null
-        ): Intent {
-            val clampedRating = rating.coerceIn(1, 5)
-            val subject = "[Zephyr Weather $appVersion] $category ($clampedRating/5 ★)"
-            val body = buildString {
-                appendLine("Category: $category")
-                appendLine("Rating: $clampedRating / 5 ★")
-                appendLine()
-                appendLine(
-                    message.ifBlank { "(No additional comment provided)" }
-                )
-                appendLine()
-                appendLine("---")
-                appendLine("App: Zephyr Weather $appVersion")
-                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
-                if (!cityName.isNullOrBlank()) {
-                    appendLine("Active City: $cityName")
-                }
-                if (!providerName.isNullOrBlank()) {
-                    appendLine("Forecast Engine: $providerName")
-                }
-            }
-            val mailtoUri = Uri.parse(
-                "mailto:$recipient" +
-                    "?subject=${Uri.encode(subject)}" +
-                    "&body=${Uri.encode(body)}"
-            )
-            return Intent(Intent.ACTION_SENDTO, mailtoUri).apply {
-                putExtra(Intent.EXTRA_EMAIL, arrayOf(recipient))
-                putExtra(Intent.EXTRA_SUBJECT, subject)
-                putExtra(Intent.EXTRA_TEXT, body)
-            }
-        }
-
         val CURRENT_APP_VERSION_TAG: String
             get() = "v${com.example.BuildConfig.VERSION_NAME}"
         val CURRENT_APP_BUILD_NUMBER: Int

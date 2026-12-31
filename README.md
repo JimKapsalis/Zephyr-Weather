@@ -6,7 +6,7 @@
 
 ### Crystal-Clear Liquid Glass • Multi-Model Forecast Precision • Live Worldwide Cameras & Doppler Radar
 
-[![Download APK](https://img.shields.io/badge/⬇_Download_Latest_APK-v1.5.4_(Build_38)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
+[![Download APK](https://img.shields.io/badge/⬇_Download_Latest_APK-v1.60_(Build_40)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/JimKapsalis/Zephyr-Weather/total?style=for-the-badge&logo=github&label=Total%20APK%20Downloads&color=0EA5E9)](https://github.com/JimKapsalis/Zephyr-Weather/releases)
 [![Latest Release](https://img.shields.io/github/v/release/JimKapsalis/Zephyr-Weather?style=for-the-badge&logo=tag&label=Release&color=38BDF8)](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest)
 [![CI Build](https://img.shields.io/github/actions/workflow/status/JimKapsalis/Zephyr-Weather/build-apk.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI%20Build)](https://github.com/JimKapsalis/Zephyr-Weather/actions/workflows/build-apk.yml)
@@ -33,7 +33,7 @@
 
 <p align="center">
   <b>Zephyr Weather</b> (<code>com.jimkapsalis.zephyrweather</code>) is an ultra-fast, zero-ad, open-source Android weather app engineered with <b>Kotlin</b> and <b>Jetpack Compose (Material 3)</b>.<br/>
-  Built around a <b>crystal-clear Transparent Liquid Glass UI</b> with a spring-animated floating dock, photorealistic WebP skies, sub-second parallel GPS location detection, a <b>4-Agency Super-Ensemble + Live METAR Ground-Station Calibration Engine</b>, <b>100% real Satellite IR / Wind / Thermal / Doppler Radar</b>, and live 1-minute worldwide town webcams — engineered for minimal RAM, battery, and storage inside an R8-minified ARM APK.
+  Built around a <b>crystal-clear Transparent Liquid Glass UI</b> with a spring-animated floating dock, photorealistic WebP skies, sub-second parallel GPS location detection, a <b>5-Agency Lead-Time Super-Ensemble + Multi-Station METAR Calibration Engine</b>, the interactive <b>Precision Observatory</b> (5-model spread, 15-minute rain nowcast & live METAR), <b>100% real Satellite IR / Wind / Thermal / Doppler Radar</b>, and live 1-minute worldwide town webcams — engineered for minimal RAM, battery, and storage inside an R8-minified ARM APK.
 </p>
 
 </div>
@@ -46,9 +46,9 @@
 
 | Asset | Package ID | Version | Build | Direct Link |
 | :--- | :--- | :---: | :---: | :---: |
-| **`ZephyrWeather.1.5.4.apk`** | `com.jimkapsalis.zephyrweather` | **`v1.5.4`** | `Build 38` (`versionCode 38`) | [**⬇ Latest Release**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest) • [**Direct APK (`ZephyrWeather.apk`)**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.apk) |
+| **`ZephyrWeather.1.60.apk`** | `com.jimkapsalis.zephyrweather` | **`v1.60`** | `Build 40` (`versionCode 40`) | [**⬇ Latest Release**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest) • [**Direct APK (`ZephyrWeather.apk`)**](https://github.com/JimKapsalis/Zephyr-Weather/releases/latest/download/ZephyrWeather.apk) |
 
-- **All Releases & History**: [`GitHub Releases`](https://github.com/JimKapsalis/Zephyr-Weather/releases) • [`v1.5.4 Release Notes`](./releases/RELEASE_NOTES_v1.5.4.md) • [`CHANGELOG.md`](./CHANGELOG.md) • [`CONTRIBUTING.md`](./CONTRIBUTING.md)
+- **All Releases & History**: [`GitHub Releases`](https://github.com/JimKapsalis/Zephyr-Weather/releases) • [`v1.60 Release Notes`](./releases/RELEASE_NOTES_v1.60.md) • [`CHANGELOG.md`](./CHANGELOG.md) • [`CONTRIBUTING.md`](./CONTRIBUTING.md)
 - **Built-In GitHub Auto-Updater**: Checks GitHub Releases via Doze-batched background sync, displays exact live GitHub APK download stats, and installs updates with one tap in **Settings → GitHub Releases App Updater**.
 
 ---
@@ -66,10 +66,10 @@
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🎯 4-Agency + Live METAR Accuracy Engine</h3>
+      <h3>🎯 5-Agency + Multi-Station METAR Accuracy Engine</h3>
       <ul>
-        <li><b>4-Agency Super-Ensemble</b> — Fuses <b>HR-LAM</b>, <b>ECMWF IFS 0.25°</b>, <b>DWD ICON</b>, and regional high-res models (<b>Météo-France AROME 1.3km</b>, <b>NOAA HRRR/GFS</b>, <b>JMA MSM</b>) with inverse-spread outlier dampening and exact ISO-hour alignment.</li>
-        <li><b>Live Airport METAR Calibration</b> — Assimilates real-time <b>NOAA Aviation Weather Center</b> thermometers, barometers, anemometers, and rain observers using lapse-rate + Cressman distance/elevation weighting.</li>
+        <li><b>5-Agency Lead-Time Super-Ensemble</b> — Fuses <b>HR-LAM</b>, <b>ECMWF IFS 0.25°</b>, <b>DWD ICON</b>, <b>UK Met Office</b>, and regional high-res models (<b>Météo-France AROME 1.3km</b>, <b>NOAA HRRR/GFS</b>, <b>JMA MSM</b>) with lead-time adaptive skill weights, outlier dampening, and exact ISO-hour alignment.</li>
+        <li><b>Multi-Station METAR & Precision Observatory</b> — Blends up to 3 nearby <b>NOAA Aviation Weather Center</b> ground stations with single-pass ISA lapse-rate adjustment, live model spread comparison, and 15-minute 2-hour rain nowcasting.</li>
         <li><b>Zero-Wait Parallel GPS</b> — Races cached fix, Fused GPS, LocationManager, and pre-warmed IP fallback simultaneously for sub-second city locks.</li>
       </ul>
     </td>
@@ -128,7 +128,7 @@ Switch forecast engines anytime without losing cached cities. Every model uses `
 
 | Forecast Engine | Grid Resolution | Best For |
 | :--- | :---: | :--- |
-| **Best Forecast (4-Agency + METAR)** | `1–2 km` smart fusion | Inverse-spread consensus of **HR-LAM**, **ECMWF IFS**, **DWD ICON**, and regional **AROME / HRRR / JMA** calibrated by live **NOAA METAR** ground stations |
+| **Best Forecast (5-Agency + METAR)** | `1–2 km` smart fusion | Lead-time-adaptive consensus of **HR-LAM**, **ECMWF IFS**, **DWD ICON**, **UK Met Office**, and regional **AROME / HRRR / JMA** calibrated by multi-station **NOAA METAR** ground observations |
 | **ECMWF IFS** | `0.25°` global | Gold-standard European & global medium-range synoptic accuracy |
 | **DWD ICON** | `2–7 km` | Sharp European topography, alpine valleys, and mountain microclimates |
 | **Météo-France AROME / ARPEGE** | `1.3–10 km` | Mediterranean & Aegean convective storms, sea breezes, and local showers |
@@ -193,7 +193,7 @@ cd Zephyr-Weather
 # 2. Run the full JUnit & Robolectric test suite
 ./gradlew :app:testDebugUnitTest
 
-# 3. Build the R8-minified Release APK (outputs ZephyrWeather.1.5.4.apk)
+# 3. Build the R8-minified Release APK (outputs ZephyrWeather.1.60.apk)
 ./gradlew :app:assembleRelease
 ```
 

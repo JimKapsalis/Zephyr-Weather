@@ -31,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -58,8 +59,7 @@ import com.example.util.SevereWeatherAlertEvent
 import java.util.Locale
 
 /**
- * Dashboard section that displays active weather cards in a clean horizontal pager
- * without "Ειδοποιήσεις", "Σύρετε δίπλα", or pagination dots.
+ * Compact dashboard section displaying active live weather alerts in a sleek horizontal pager.
  */
 @Composable
 fun SevereWeatherAlertsDashboardSection(
@@ -92,7 +92,7 @@ fun SevereWeatherAlertsDashboardSection(
         modifier = modifier
             .fillMaxWidth()
             .testTag("severe_alerts_dashboard_section"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -101,66 +101,78 @@ fun SevereWeatherAlertsDashboardSection(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
                     imageVector = WeatherIcons.NotificationsActive,
                     contentDescription = null,
                     tint = AmberSol,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = if (isGreek) "Ζωντανές Ειδοποιήσεις Καιρού" else "Live Weather Alerts",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = if (isGreek) "Ζωντανές Ειδοποιήσεις" else "Live Alerts",
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 if (dismissedCount > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = Color.White.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                    Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(50))
                             .clickable { onRestoreDismissedAlerts() }
-                            .testTag("restore_dismissed_alerts_button")
+                            .testTag("restore_dismissed_alerts_button"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = if (isGreek) "Επαναφορά ($dismissedCount)" else "Restore ($dismissedCount)",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = CyanGlow,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color.White.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.26f))
+                        ) {
+                            Text(
+                                text = if (isGreek) "Επαναφορά ($dismissedCount)" else "Restore ($dismissedCount)",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = CyanGlow,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = CyanZephyr.copy(alpha = 0.20f),
-                    border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.55f)),
+                Box(
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(50))
                         .clickable { onNavigateToRadar() }
-                        .testTag("alerts_open_radar_view_button")
+                        .testTag("alerts_open_radar_view_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = if (isGreek) "Προβολή Ραντάρ →" else "Radar View →",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = CyanZephyr.copy(alpha = 0.20f),
+                        border = BorderStroke(1.dp, CyanZephyr.copy(alpha = 0.50f))
+                    ) {
+                        Text(
+                            text = if (isGreek) "Ραντάρ →" else "Radar →",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
         }
@@ -177,7 +189,7 @@ fun SevereWeatherAlertsDashboardSection(
             HorizontalPager(
                 state = pagerState,
                 contentPadding = PaddingValues(horizontal = 2.dp),
-                pageSpacing = 12.dp,
+                pageSpacing = 10.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("severe_alerts_horizontal_pager")
@@ -200,9 +212,7 @@ fun SevereWeatherAlertsDashboardSection(
 }
 
 /**
- * Distinct, dismissible Material 3 card representing a single [SevereWeatherAlertEvent]
- * inside the horizontal alert pager, designed with large high-contrast typography
- * so it remains effortlessly readable even at thumbnail / social feed scale.
+ * Compact, dismissible Material 3 live weather alert banner card with crisp telemetry chips.
  */
 @Composable
 fun DismissibleSevereWeatherAlertCard(
@@ -244,14 +254,14 @@ fun DismissibleSevereWeatherAlertCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable { onClickCard() }
             .testTag("dismissible_alert_card_${alert.id}"),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = Color(0xFF0E2138).copy(alpha = 0.62f)
         ),
-        border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.72f))
+        border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.68f))
     ) {
         Box(
             modifier = Modifier
@@ -259,13 +269,13 @@ fun DismissibleSevereWeatherAlertCard(
                 .background(
                     Brush.horizontalGradient(
                         colors = listOf(
-                            accentColor.copy(alpha = 0.22f),
-                            Color(0xFF0B1A2E).copy(alpha = 0.35f)
+                            accentColor.copy(alpha = 0.20f),
+                            Color(0xFF0B1A2E).copy(alpha = 0.34f)
                         )
                     )
                 )
         ) {
-            Column(modifier = Modifier.padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 18.dp)) {
+            Column(modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -274,18 +284,18 @@ fun DismissibleSevereWeatherAlertCard(
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = accentColor.copy(alpha = 0.25f),
-                            border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.65f)),
-                            modifier = Modifier.size(44.dp)
+                            color = accentColor.copy(alpha = 0.24f),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.60f)),
+                            modifier = Modifier.size(34.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 AnimatedWeatherStatusIcon(
                                     visualSpec = alertVisualSpec,
-                                    iconSize = 28.dp,
+                                    iconSize = 20.dp,
                                     contentDescription = severityBadgeLabel,
                                     animateContinuous = false
                                 )
@@ -295,28 +305,28 @@ fun DismissibleSevereWeatherAlertCard(
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
                                     color = accentColor.copy(alpha = 0.28f),
-                                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.60f))
+                                    border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.58f))
                                 ) {
                                     Text(
                                         text = severityBadgeLabel,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color.White,
                                         maxLines = 1,
                                         softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
                                     )
                                 }
 
                                 if (alert.onsetHourLabel != "--") {
                                     Text(
                                         text = "• ${alert.onsetHourLabel}",
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = AmberSol,
                                         maxLines = 1,
@@ -325,62 +335,64 @@ fun DismissibleSevereWeatherAlertCard(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(2.dp))
 
                             Text(
                                 text = alert.title,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("severe_alert_title_${alert.id}")
                             )
                         }
                     }
 
-                    // Accessible 48dp dismiss button
+                    // Accessible 48dp dismiss button with compact inner visual circle
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("dismiss_severe_alert_${alert.id}")
+                        modifier = Modifier.testTag("dismiss_severe_alert_${alert.id}")
                     ) {
                         Surface(
                             shape = CircleShape,
                             color = Color.White.copy(alpha = 0.14f),
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(24.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = WeatherIcons.Close,
                                     contentDescription = if (isGreek) "Κλείσιμο" else "Dismiss",
                                     tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
                     text = alert.message,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White.copy(alpha = 0.96f),
-                    maxLines = 3,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.92f),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("severe_alert_message_${alert.id}")
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .testTag("severe_alert_message_${alert.id}")
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(7.dp))
 
-                // High-contrast oversized telemetry chips row (Rain %, Precip mm, Wind Gusts)
+                // Compact telemetry chips row (Rain %, Precip mm, Wind Gusts)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AlertTelemetryPill(
@@ -414,17 +426,17 @@ private fun AlertTelemetryPill(
 ) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = color.copy(alpha = 0.20f),
-        border = BorderStroke(1.2.dp, color.copy(alpha = 0.55f))
+        color = color.copy(alpha = 0.18f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.50f))
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelSmall,
             color = Color.White,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
     }
 }

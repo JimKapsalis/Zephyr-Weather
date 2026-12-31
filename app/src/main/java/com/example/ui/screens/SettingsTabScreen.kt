@@ -110,10 +110,10 @@ fun SettingsTabScreen(
     onOpenLocationSetup: () -> Unit = {},
     onTriggerTestAlert: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
-    appVersionLabel: String = "v1.5.4 (Build 38)",
+    appVersionLabel: String = "v1.60 (Build 40)",
     lastUpdateCheckStatus: String? = null,
     githubRepoSlug: String = "JimKapsalis/Zephyr-Weather",
-    latestReleaseTag: String = "v1.5.4",
+    latestReleaseTag: String = "v1.60",
     latestReleaseNotes: String? = null,
     isNewGitHubReleaseAvailable: Boolean = false,
     totalApkDownloads: Int = 0,
@@ -124,10 +124,6 @@ fun SettingsTabScreen(
     onUpdateGitHubRepoSlug: (String) -> Unit = {},
     onOpenGitHubReleaseDownload: (directApk: Boolean) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
-    onSendFeedbackEmail: (category: String, rating: Int, message: String) -> Unit = { _, _, _ -> },
-    onJoinDiscord: () -> Unit = {},
-    scrollToFeedbackPending: Boolean = false,
-    onFeedbackScrollHandled: () -> Unit = {},
     onScrollingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -143,14 +139,6 @@ fun SettingsTabScreen(
             .collect { scrolling ->
                 latestOnScrollingChanged(scrolling)
             }
-    }
-    LaunchedEffect(scrollToFeedbackPending) {
-        if (scrollToFeedbackPending) {
-            // Preceding items: intro, discord, language, gps, units, providers_header, providers[], refresh, alerts
-            val feedbackItemIndex = 8 + WeatherProvider.entries.size
-            listState.animateScrollToItem(feedbackItemIndex)
-            onFeedbackScrollHandled()
-        }
     }
     DisposableEffect(Unit) {
         onDispose { latestOnScrollingChanged(false) }
@@ -233,132 +221,16 @@ fun SettingsTabScreen(
             )
         }
 
-        // Top Section: Official Discord Community Server
-        item(key = "settings_discord_community", contentType = "discord_community") {
-            val discordBlurple = Color(0xFF5865F2)
-            val discordBlurpleGlow = Color(0xFF8EA1E1)
-            Column(
+        // Top Section: Happy New Year 2027 Message from the App Owner
+        item(key = "settings_new_year_greeting", contentType = "new_year_greeting") {
+            com.example.ui.components.NewYearOwnerGreetingCard(
+                language = language,
                 modifier = Modifier.zephyrSmoothReveal(
-                    revealKey = "settings_discord_community",
+                    revealKey = "settings_new_year_greeting",
                     revealedKeys = revealedSettingsKeys,
                     delayMillis = 20
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SettingSectionHeader(
-                    icon = WeatherIcons.Discord,
-                    title = if (isGreek) "Κοινότητα Discord" else "Discord Community",
-                    subtitle = if (isGreek) {
-                        "Μπείτε στον server μας για σχόλια, ιδέες & υποστήριξη"
-                    } else {
-                        "Join our server for feedback, bug reports & community updates"
-                    }
                 )
-
-                ZephyrGlassCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("settings_discord_card"),
-                    cornerRadius = 26.dp,
-                    accentColor = discordBlurple,
-                    elevated = true,
-                    borderWidth = 1.4.dp
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = discordBlurple.copy(alpha = 0.28f),
-                                border = BorderStroke(1.dp, discordBlurpleGlow.copy(alpha = 0.65f)),
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = WeatherIcons.Discord,
-                                        contentDescription = "Discord",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(23.dp)
-                                    )
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (isGreek) "Επίσημος Discord Server" else "Official Zephyr Discord",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = "discord.gg/KHAWxW5aq",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = discordBlurpleGlow
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = if (isGreek) {
-                                "Στείλτε σχόλια απευθείας, αναφέρετε σφάλματα, προτείνετε νέες λειτουργίες και δείτε πρώτοι τις νέες εκδόσεις."
-                            } else {
-                                "Send feedback directly, report bugs, suggest features, and get notified first when new builds drop."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.84f)
-                        )
-
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = discordBlurple,
-                            border = BorderStroke(1.dp, discordBlurpleGlow.copy(alpha = 0.70f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .clickable { onJoinDiscord() }
-                                .testTag("settings_join_discord_button")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 13.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = WeatherIcons.Discord,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (isGreek) "Είσοδος στο Discord" else "Join Discord Server",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = WeatherIcons.OpenInNew,
-                                    contentDescription = null,
-                                    tint = Color.White.copy(alpha = 0.90f),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            )
         }
 
         // Section 1: App Language / Γλώσσα
@@ -1119,249 +991,14 @@ fun SettingsTabScreen(
             }
         }
 
-        // Section 7: App Feedback & Support (matching Screenshot 3)
-        item(key = "settings_feedback", contentType = "feedback") {
-            var selectedCategory by remember { mutableStateOf("General") }
-            var rating by remember { mutableIntStateOf(5) }
-            var feedbackMessage by remember { mutableStateOf("") }
-            var feedbackSentConfirmation by remember { mutableStateOf(false) }
-
-            val categories = remember(isGreek) {
-                listOf(
-                    "General" to (if (isGreek) "Γενικά" else "General"),
-                    "Bug Report" to (if (isGreek) "Σφάλμα" else "Bug Report"),
-                    "Weather Accuracy" to (if (isGreek) "Ακρίβεια..." else "Weather ..."),
-                    "Feature Request" to (if (isGreek) "Πρόταση..." else "Feature ...")
-                )
-            }
-
-            Column(
-                modifier = Modifier.zephyrSmoothReveal(
-                    revealKey = "settings_feedback",
-                    revealedKeys = revealedSettingsKeys,
-                    delayMillis = 20
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SettingSectionHeader(
-                    icon = WeatherIcons.Send,
-                    title = if (isGreek) "Σχόλια & Υποστήριξη Εφαρμογής" else "App Feedback & Support",
-                    subtitle = if (isGreek) "Στείλτε τα σχόλια, αναφορές σφαλμάτων ή ιδέες σας απευθείας στο email μας" else "Send your feedback, bug reports, or ideas directly to our email"
-                )
-
-                ZephyrGlassCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("feedback_settings_card"),
-                    cornerRadius = 26.dp
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (isGreek) "Σχόλια &\nΥποστήριξη" else "In-App Feedback &\nSupport",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = if (isGreek) {
-                                        "Αποστολή απευθείας στο ${com.example.ui.WeatherViewModel.FEEDBACK_RECIPIENT_EMAIL}"
-                                    } else {
-                                        "Sent directly to ${com.example.ui.WeatherViewModel.FEEDBACK_RECIPIENT_EMAIL}"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = CyanGlow
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                (1..5).forEach { star ->
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (star <= rating) AmberSol.copy(alpha = 0.22f) else Color(0xFF0A192F).copy(alpha = 0.70f),
-                                        border = BorderStroke(1.2.dp, if (star <= rating) AmberSol else Color.White.copy(alpha = 0.16f)),
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .clickable { rating = star }
-                                            .testTag("feedback_star_$star")
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = "★",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = if (star <= rating) AmberSol else Color.White.copy(alpha = 0.45f)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            categories.forEach { (id, label) ->
-                                val isSelected = selectedCategory == id
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = if (isSelected) CyanZephyr.copy(alpha = 0.28f) else Color(0xFF0A192F).copy(alpha = 0.55f),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isSelected) CyanZephyr else Color.White.copy(alpha = 0.18f)
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(50))
-                                        .clickable { selectedCategory = id }
-                                        .testTag("feedback_category_${id.lowercase().replace(' ', '_')}")
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp)
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color.White else Color.White.copy(alpha = 0.78f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        OutlinedTextField(
-                            value = feedbackMessage,
-                            onValueChange = {
-                                feedbackMessage = it
-                                feedbackSentConfirmation = false
-                            },
-                            placeholder = {
-                                Text(
-                                    text = if (isGreek) {
-                                        "Γράψτε τα σχόλιά σας, αναφορά σφάλματος ή προτάσεις για την εφαρμογή..."
-                                    } else {
-                                        "Write your feedback, bug report, or suggestions for the app..."
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.62f)
-                                )
-                            },
-                            minLines = 3,
-                            maxLines = 5,
-                            shape = RoundedCornerShape(20.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedContainerColor = Color(0xFF0A192F).copy(alpha = 0.72f),
-                                unfocusedContainerColor = Color(0xFF0A192F).copy(alpha = 0.58f),
-                                focusedBorderColor = CyanZephyr,
-                                unfocusedBorderColor = Color.White.copy(alpha = 0.20f),
-                                cursorColor = CyanZephyr
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("settings_feedback_input")
-                        )
-
-                        if (feedbackSentConfirmation) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = EmeraldBreeze.copy(alpha = 0.22f),
-                                border = BorderStroke(1.dp, EmeraldBreeze),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("feedback_sent_confirmation")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = WeatherIcons.Check,
-                                        contentDescription = null,
-                                        tint = EmeraldBreeze,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = if (isGreek) {
-                                            "Έτοιμο για αποστολή στο ${com.example.ui.WeatherViewModel.FEEDBACK_RECIPIENT_EMAIL}"
-                                        } else {
-                                            "Ready to send to ${com.example.ui.WeatherViewModel.FEEDBACK_RECIPIENT_EMAIL}"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = CyanZephyr.copy(alpha = 0.26f),
-                            border = BorderStroke(1.2.dp, CyanZephyr),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(50))
-                                .clickable {
-                                    onSendFeedbackEmail(selectedCategory, rating, feedbackMessage)
-                                    feedbackSentConfirmation = true
-                                    feedbackMessage = ""
-                                }
-                                .testTag("settings_send_feedback_button")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 13.dp, horizontal = 18.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = WeatherIcons.Send,
-                                    contentDescription = null,
-                                    tint = CyanGlow,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (isGreek) "Αποστολή μέσω Email" else "Send Feedback via Email",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Section 8: GitHub Releases App Updater (v1.5.4 Build 38)
+        // Section 7: GitHub Releases App Updater (v1.60 Build 40)
         item(key = "settings_github_updater", contentType = "github_updater") {
             var repoInput by remember(githubRepoSlug) { mutableStateOf(githubRepoSlug) }
             val defaultChangelog = remember(isGreek) {
                 if (isGreek) {
-                    "## Zephyr Weather v1.5.4 (Build 38)\n• Ραντάρ: Προσθήκη διαδραστικής πιθανότητας βροχής για τις επόμενες 12 ώρες με μπάρες ανά ώρα.\n• Σταθερότητα & Crashes: Διόρθωση crashes σε μπάρες θερμοκρασίας/τηλεμετρίας, αρνητικές μοίρες ανέμου, αποστάσεις καμερών και αποδέσμευση bitmaps δορυφορικού χάρτη.\n• Πόλεις, Cache & Ζώνες Ώρας: Αποφυγή σύγκρουσης ομώνυμων πόλεων, συγχρονισμένες εγγραφές cache, σωστή ευθυγράμμιση ώρας/ήλιου σε widgets και επιδιόρθωση τάσης πίεσης 3ώρου.\n• Ώρα, Μονάδες & Ελληνικά: Πλήρης υποστήριξη 12ωρου ρολογιού & μονάδων inHg/in, ζωντανό ρολόι στο παρατηρητήριο, σωστή επιλογή νεότερου APK από GitHub και πλήρης ελληνική απόδοση."
+                    "## Zephyr Weather v1.60 (Build 40) — Μεγάλη Έκδοση Τέλους 2026\n• Καλή Χρονιά 2027: Εορταστικό μήνυμα από τον δημιουργό της εφαρμογής (αφαιρέθηκαν Discord & φόρμα σχολίων).\n• Παρατηρητήριο Ακρίβειας (Νέο): Ζωντανή σύγκριση 5 παγκόσμιων μοντέλων (HR-LAM, ECMWF, ICON, AROME/GFS, UKMO), δείκτης αξιοπιστίας & μπάρα σύγκλισης θερμοκρασίας.\n• Υπερ-Σύντηξη 5 Μοντέλων & UK Met Office: Προσθήκη του UKMO Seamless με δυναμικά βάρη ανά ημέρα πρόγνωσης (0–48ω vs Ημέρες 3–10).\n• Βροχή ανά 15 Λεπτά & Πολυ-Σταθμικό METAR: Νέα πρόγνωση βροχόπτωσης 2 ωρών ανά 15', σύντηξη έως 3 κοντινών αεροδρομίων METAR & διόρθωση διπλής θερμοβαθμίδας υψομέτρου."
                 } else {
-                    "## Zephyr Weather v1.5.4 (Build 38)\n• Radar Next 12h Rain Chance: Added an interactive 12-hour chance-of-rain breakdown with hourly bars and 12h peak/total summary right inside the Radar tab.\n• Stability & Crash Fixes: Fixed bounds crashes in 10-day range & telemetry bars, negative wind degree indexing, antipodal haversine NaN, and satellite tile bitmap recycling.\n• Cities, Cache & Sync: Fixed homonym city ID/deletion collisions, synchronized disk cache writes, wall-clock alignment for cached bundles & widgets, 3h pressure trend offsets, and model-switch job races.\n• Clock, Units, Localization & Updater: Fixed 12-hour clock formatting, inHg/inch units, live observatory clock ticking, widget unit/language sync, Greek alert/card labels, touch targets, and newest GitHub APK asset selection."
+                    "## Zephyr Weather v1.60 (Build 40) — 2026 Grand Finale Update\n• Happy New Year 2027: Festive greeting from the owner of the app (removed Discord & Feedback sections).\n• Zephyr Precision Observatory (New): Interactive Forecast lab comparing all 5 live weather agencies side-by-side with a live temperature spread bar and confidence score.\n• 5-Agency Super-Ensemble + UK Met Office: Added UKMO Seamless with lead-time adaptive skill weights (0–48h high-res regional focus vs Days 3–10 ECMWF/UKMO global physics).\n• 15-Minute Rain Nowcast & Multi-Station METAR: Live 2-hour 15-minute rain rate timeline, 3-station Cressman METAR fusion (45 km / 350 m), and fixed double ISA lapse-rate subtraction."
                 }
             }
 

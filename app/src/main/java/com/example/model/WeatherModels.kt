@@ -25,7 +25,9 @@ enum class RadarLayerMode(
     RAIN("rain", "Precipitation", "Βροχή"),
     WIND("wind", "Wind Flow", "Άνεμος"),
     CLOUDS("clouds", "Cloud Cover", "Νεφοκάλυψη"),
-    TEMP("temp", "Temperature", "Θερμοκρασία");
+    TEMP("temp", "Temperature", "Θερμοκρασία"),
+    PRESSURE("pressure", "Pressure", "Πίεση"),
+    HUMIDITY("humidity", "Humidity", "Υγρασία");
 
     fun localizedTitle(lang: AppLanguage): String =
         if (lang == AppLanguage.GREEK) titleEl else titleEn
@@ -110,9 +112,9 @@ enum class WeatherProvider(
     BEST_MATCH(
         id = "best_match",
         displayName = "Best Forecast (Auto)",
-        subtitleEn = "Blends ECMWF, ICON, GFS & live precipitation radar for top local accuracy",
-        subtitleEl = "Αυτόματος συνδυασμός ECMWF, ICON, GFS & ζωντανού ραντάρ για κορυφαία ακρίβεια",
-        resolutionBadge = "Auto • Live Radar",
+        subtitleEn = "5-agency super-ensemble (ECMWF, ICON, UKMO, AROME/GFS) + live METAR ground calibration",
+        subtitleEl = "Υπερ-συνδυασμός 5 μοντέλων (ECMWF, ICON, UKMO, AROME/GFS) + ζωντανή βαθμονόμηση METAR",
+        resolutionBadge = "5-Model • METAR",
         modelQuery = null
     ),
     ECMWF(
@@ -1025,6 +1027,45 @@ data class SmartWeatherInsight(
 )
 
 @Immutable
+data class ModelConsensusSnapshot(
+    val id: String,
+    val name: String,
+    val shortTag: String,
+    val resolutionLabel: String,
+    val currentTempC: Double,
+    val todayHighC: Double,
+    val todayLowC: Double,
+    val rainProbNext6h: Int,
+    val windSpeedKmh: Double,
+    val weatherCode: Int,
+    val weightPercent: Int,
+    val isPrimary: Boolean = false
+)
+
+@Immutable
+data class MetarCalibrationSummary(
+    val icaoId: String,
+    val stationName: String = "",
+    val stationCount: Int = 1,
+    val contributingIcaos: List<String> = emptyList(),
+    val distanceKm: Double,
+    val stationElevationM: Double,
+    val observedTempC: Double?,
+    val appliedTempDeltaC: Double,
+    val pressureHpa: Double?,
+    val observedAgeMinutes: Int,
+    val cressmanWeightPercent: Int
+)
+
+@Immutable
+data class Minutely15Point(
+    val timeLabel: String,
+    val precipMmPerHour: Double,
+    val snowfallCm: Double = 0.0,
+    val weatherCode: Int = 0
+)
+
+@Immutable
 data class CityWeatherBundle(
     val cityId: Long,
     val cityName: String,
@@ -1051,7 +1092,11 @@ data class CityWeatherBundle(
     val activeModelsSummary: String = "Open-Meteo",
     val ensembleSpreadTempC: Double = 0.0,
     val webcamVerifiedSkyLabel: String? = null,
-    val webcamVerifiedCount: Int = 0
+    val webcamVerifiedCount: Int = 0,
+    val forecastConfidencePercent: Int = 88,
+    val modelSnapshots: List<ModelConsensusSnapshot> = emptyList(),
+    val metarCalibration: MetarCalibrationSummary? = null,
+    val minutely15Nowcast: List<Minutely15Point> = emptyList()
 )
 
 fun calculateDewPointCelsius(tempC: Double, humidityPercent: Int): Double {

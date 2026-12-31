@@ -70,7 +70,7 @@ class ExampleRobolectricTest {
 
     @Test
     fun `verify radar layer modes localized titles`() {
-        assertEquals(4, RadarLayerMode.entries.size)
+        assertEquals(6, RadarLayerMode.entries.size)
         assertEquals("Βροχή", RadarLayerMode.RAIN.localizedTitle(AppLanguage.GREEK))
         assertEquals("Precipitation", RadarLayerMode.RAIN.localizedTitle(AppLanguage.ENGLISH))
         assertEquals("Άνεμος", RadarLayerMode.WIND.localizedTitle(AppLanguage.GREEK))
@@ -79,6 +79,10 @@ class ExampleRobolectricTest {
         assertEquals("Cloud Cover", RadarLayerMode.CLOUDS.localizedTitle(AppLanguage.ENGLISH))
         assertEquals("Θερμοκρασία", RadarLayerMode.TEMP.localizedTitle(AppLanguage.GREEK))
         assertEquals("Temperature", RadarLayerMode.TEMP.localizedTitle(AppLanguage.ENGLISH))
+        assertEquals("Πίεση", RadarLayerMode.PRESSURE.localizedTitle(AppLanguage.GREEK))
+        assertEquals("Pressure", RadarLayerMode.PRESSURE.localizedTitle(AppLanguage.ENGLISH))
+        assertEquals("Υγρασία", RadarLayerMode.HUMIDITY.localizedTitle(AppLanguage.GREEK))
+        assertEquals("Humidity", RadarLayerMode.HUMIDITY.localizedTitle(AppLanguage.ENGLISH))
     }
 
     @Test
@@ -655,25 +659,12 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `verify location setup screen state and direct feedback email routing`() {
+    fun `verify location setup screen state and New Year 2026 greeting dismiss`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = WeatherDatabase.getInstance(context)
         val repo = WeatherRepository(db.cityDao())
         val prefs = WeatherPreferences(context)
         val viewModel = com.example.ui.WeatherViewModel(repo, prefs, context.applicationContext)
-
-        assertEquals("kapsalesdemetres11@gmail.com", com.example.ui.WeatherViewModel.FEEDBACK_RECIPIENT_EMAIL)
-
-        val intent = com.example.ui.WeatherViewModel.buildFeedbackEmailIntent(
-            category = "Feature Request",
-            rating = 5,
-            message = "Great weather app and background alerts!",
-            cityName = "Athens"
-        )
-        assertEquals(android.content.Intent.ACTION_SENDTO, intent.action)
-        assertTrue(intent.dataString?.startsWith("mailto:kapsalesdemetres11@gmail.com") == true)
-        assertTrue(intent.getStringExtra(android.content.Intent.EXTRA_SUBJECT)?.contains("Feature Request") == true)
-        assertTrue(intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.contains("Great weather app") == true)
 
         viewModel.openLocationSetup()
         assertTrue(viewModel.uiState.value.isLocationSetupOpen)
@@ -681,13 +672,9 @@ class ExampleRobolectricTest {
         viewModel.closeLocationSetup()
         assertFalse(viewModel.uiState.value.isLocationSetupOpen)
 
-        viewModel.sendFeedbackEmail(
-            context = context,
-            category = "Feature Request",
-            rating = 5,
-            message = "Great weather app and background alerts!"
-        )
-        assertTrue(viewModel.uiState.value.statusBanner?.contains("kapsalesdemetres11@gmail.com") == true)
+        viewModel.dismissNewYearGreetingDialog()
+        assertFalse(viewModel.uiState.value.showNewYearGreetingDialog)
+        assertTrue(prefs.hasSeenNewYearGreeting2026())
     }
 
     @Test
@@ -747,33 +734,39 @@ class ExampleRobolectricTest {
     @Test
     fun `export release apk and verify package id and version tags`() {
         assertEquals("com.jimkapsalis.zephyrweather", BuildConfig.APPLICATION_ID)
-        assertEquals("1.5.4", BuildConfig.VERSION_NAME)
-        assertEquals(38, BuildConfig.VERSION_CODE)
-        assertEquals("v1.5.4", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
-        assertEquals(38, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
-        assertEquals("ZephyrWeather.1.5.4.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
-        assertEquals("https://discord.gg/KHAWxW5aq", com.example.ui.WeatherViewModel.DISCORD_SERVER_INVITE_URL)
-        assertEquals("v1.5.4", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.5.4.apk"))
+        assertEquals("1.60", BuildConfig.VERSION_NAME)
+        assertEquals(40, BuildConfig.VERSION_CODE)
+        assertEquals("v1.60", com.example.ui.WeatherViewModel.CURRENT_APP_VERSION_TAG)
+        assertEquals(40, com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
+        assertEquals("ZephyrWeather.1.60.apk", com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME)
+        assertEquals("v1.60", com.example.ui.WeatherViewModel.extractSemanticVersionToken("ZephyrWeather.1.60.apk"))
         assertEquals("v1.6", com.example.ui.WeatherViewModel.extractSemanticVersionToken("Zephyr Weather v1.6 — Official Release"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.5", "v1.5.4"))
-        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.5.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.5.4", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.4.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.3.1.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.3.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.5.4"))
-        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.5.4"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.60", "v1.54"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.61", "v1.60"))
+        assertTrue(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.61.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.60", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.60.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("v1.54", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.54.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.53.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.52.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.10.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.4.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.3.1.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.3.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.1.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.5.0.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.8.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.7.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.6.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.5.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.1.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.4.0.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.8.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.3.7.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZephyrWeather.1.2.apk", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("zephyrweather148", "v1.60"))
+        assertFalse(com.example.ui.WeatherViewModel.isRemoteVersionNewer("ZEPHYRWEATHER", "v1.60"))
 
         // Verify drag-to-scrub bottom navigation bar coordinate mapping & clamping
         assertEquals(0, com.example.ui.components.resolveNavTabIndex(-40f, 500f, 5))
@@ -1597,9 +1590,9 @@ class ExampleRobolectricTest {
         prefs.saveLastSeenAppVersionCode(com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER)
         assertEquals(com.example.ui.WeatherViewModel.CURRENT_APP_BUILD_NUMBER, prefs.loadLastSeenAppVersionCode())
 
-        assertFalse(prefs.hasSeenFeedbackNotice())
-        prefs.markFeedbackNoticeSeen()
-        assertTrue(prefs.hasSeenFeedbackNotice())
+        assertFalse(prefs.hasSeenNewYearGreeting2026())
+        prefs.markNewYearGreeting2026Seen()
+        assertTrue(prefs.hasSeenNewYearGreeting2026())
 
         // 5. Verify 5-tab navigation dock & dedicated Cameras tab icons instantiate cleanly
         assertEquals(
@@ -2342,9 +2335,9 @@ class ExampleRobolectricTest {
 
         // 5. GitHub release selector must pick the newer release's own APK over an older CURRENT_APK_FILENAME asset
         val mixedRelease = com.example.network.GitHubReleaseResponse(
-            tagName = "v1.55",
-            name = "Zephyr Weather v1.55",
-            htmlUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.55",
+            tagName = "v1.61",
+            name = "Zephyr Weather v1.61",
+            htmlUrl = "https://github.com/JimKapsalis/Zephyr-Weather/releases/tag/v1.61",
             assets = listOf(
                 com.example.network.GitHubReleaseAssetDto(
                     name = com.example.ui.WeatherViewModel.CURRENT_APK_FILENAME,
@@ -2352,8 +2345,8 @@ class ExampleRobolectricTest {
                     downloadCount = 10
                 ),
                 com.example.network.GitHubReleaseAssetDto(
-                    name = "ZephyrWeather.1.55.apk",
-                    browserDownloadUrl = "https://example.com/new-1.55.apk",
+                    name = "ZephyrWeather.1.61.apk",
+                    browserDownloadUrl = "https://example.com/new-1.61.apk",
                     downloadCount = 5
                 )
             )
@@ -2364,8 +2357,8 @@ class ExampleRobolectricTest {
             repo = "Zephyr-Weather"
         )
         assertTrue(resolved != null)
-        assertEquals("ZephyrWeather.1.55.apk", resolved!!.apkFileName)
-        assertEquals("https://example.com/new-1.55.apk", resolved.downloadUrl)
+        assertEquals("ZephyrWeather.1.61.apk", resolved!!.apkFileName)
+        assertEquals("https://example.com/new-1.61.apk", resolved.downloadUrl)
 
         // 6. SevereWeatherNotifier must respect 12h clock mode and Greek localization for upcoming onset hours
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -2418,6 +2411,223 @@ class ExampleRobolectricTest {
             "Greek alert should localize onset time without raw 'Soon'",
             alertsGr.isNotEmpty() && alertsGr.none { it.message.contains("Soon") }
         )
+    }
+
+    @Test
+    fun `verify v1_60 5-agency lead-time fusion, multi-station METAR, confidence score, and observatory disk cache`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = WeatherDatabase.getInstance(context)
+        val repo = WeatherRepository(db.cityDao())
+
+        // 1. 5-agency lead-time adaptive weighting: short range favors primary HR-LAM, extended favors ECMWF + UKMO
+        val shortRangeTemp = repo.blendMetric(
+            primary = 20.0,
+            secondary = 22.0,
+            defaultVal = 20.0,
+            useBlend = true,
+            tertiary = 20.5,
+            quaternary = 20.2,
+            quinary = 22.0,
+            isExtendedRange = false
+        )
+        val extendedRangeTemp = repo.blendMetric(
+            primary = 20.0,
+            secondary = 22.0,
+            defaultVal = 20.0,
+            useBlend = true,
+            tertiary = 20.5,
+            quaternary = 20.2,
+            quinary = 22.0,
+            isExtendedRange = true
+        )
+        assertTrue(
+            "Extended range ($extendedRangeTemp) must shift higher toward ECMWF/UKMO than short range ($shortRangeTemp)",
+            extendedRangeTemp > shortRangeTemp
+        )
+
+        // 2. Multi-station Cressman METAR fusion: deduplicates duplicate ICAO keeping freshest, filters temperature outlier, applies single-pass lapse rate
+        val nowMs = System.currentTimeMillis()
+        val nowSec = nowMs / 1000L
+        val metarJson = """
+            [
+              {"icaoId":"LGAV","name":"Athens Intl","lat":37.936,"lon":23.944,"elev":94,"obsTime":${nowSec - 1800},"temp":15.0,"dewp":8.0,"wspd":10,"wdir":180,"altim":1016.0},
+              {"icaoId":"LGAV","name":"Athens Intl","lat":37.936,"lon":23.944,"elev":94,"obsTime":${nowSec - 300},"temp":18.0,"dewp":9.0,"wspd":12,"wdir":190,"altim":1017.0},
+              {"icaoId":"LGEL","name":"Elefsis AB","lat":38.064,"lon":23.556,"elev":44,"obsTime":${nowSec - 400},"temp":18.4,"dewp":9.2,"wspd":10,"wdir":200,"altim":1016.8},
+              {"icaoId":"LGTT","name":"Tatoi Bad Sensor","lat":38.109,"lon":23.784,"elev":239,"obsTime":${nowSec - 300},"temp":29.5,"dewp":5.0,"wspd":8,"wdir":170,"altim":1016.5}
+            ]
+        """.trimIndent()
+        val parsedMetar = com.example.util.MetarStationCalibrator.parseBestStation(
+            jsonArray = org.json.JSONArray(metarJson),
+            targetLat = 37.9838,
+            targetLon = 23.7275,
+            targetElevationM = 100.0,
+            nowMs = nowMs
+        )
+        org.junit.Assert.assertNotNull("Multi-station METAR must parse valid nearby airports", parsedMetar)
+        assertEquals("LGAV", parsedMetar!!.icaoId) // Closest elevation match (94m vs 100m) + freshest report beats lower-elevation LGEL
+        assertEquals(3, parsedMetar.stationCount)
+        assertTrue("Contributing ICAOs must include LGAV, LGEL, and LGTT", parsedMetar.contributingIcaos.containsAll(listOf("LGAV", "LGEL", "LGTT")))
+        assertTrue("Outlier station 29.5°C must be rejected; blended temp should stay near ~18°C (got ${parsedMetar.tempC})", parsedMetar.tempC!! in 17.5..18.6)
+
+        // 3. Confidence score reflects 5 models + multi-station METAR + tight spread
+        val highConfidence = repo.computeForecastConfidencePercent(
+            activeModelCount = 5,
+            ensembleSpreadTempC = 0.4,
+            hasMetarLock = true,
+            metarStationCount = 2
+        )
+        val lowConfidence = repo.computeForecastConfidencePercent(
+            activeModelCount = 2,
+            ensembleSpreadTempC = 4.5,
+            hasMetarLock = false,
+            metarStationCount = 0
+        )
+        assertTrue("5-model tight spread + 2 METAR stations ($highConfidence%) must exceed 2-model wide spread ($lowConfidence%)", highConfidence >= 92 && lowConfidence <= 75)
+
+        // 4. WeatherBundleDiskCache round-trip preserves v1.60 Precision Observatory fields
+        val athensEntity = SavedCityEntity(
+            id = 2643710L,
+            name = "Athens",
+            regionName = "Attica",
+            countryName = "Greece",
+            latitude = 37.9838,
+            longitude = 23.7275,
+            timezoneId = "Europe/Athens"
+        )
+        val enrichedBundle = repo.buildInstantPreviewBundle(athensEntity).copy(
+            isLiveNetwork = true,
+            forecastConfidencePercent = 95,
+            modelSnapshots = listOf(
+                com.example.model.ModelConsensusSnapshot(
+                    id = "ecmwf",
+                    name = "ECMWF IFS",
+                    shortTag = "ECMWF",
+                    resolutionLabel = "0.25°",
+                    currentTempC = 18.2,
+                    todayHighC = 22.0,
+                    todayLowC = 13.5,
+                    rainProbNext6h = 10,
+                    windSpeedKmh = 14.0,
+                    weatherCode = 1,
+                    weightPercent = 34,
+                    isPrimary = false
+                )
+            ),
+            metarCalibration = com.example.model.MetarCalibrationSummary(
+                icaoId = "LGEL",
+                stationName = "Elefsis AB",
+                stationCount = 2,
+                contributingIcaos = listOf("LGEL", "LGAV"),
+                distanceKm = 17.5,
+                stationElevationM = 44.0,
+                observedTempC = 18.0,
+                appliedTempDeltaC = -0.3,
+                pressureHpa = 1016.9,
+                observedAgeMinutes = 6,
+                cressmanWeightPercent = 72
+            ),
+            minutely15Nowcast = listOf(
+                com.example.model.Minutely15Point(timeLabel = "14:00", precipMmPerHour = 0.4, snowfallCm = 0.0, weatherCode = 51),
+                com.example.model.Minutely15Point(timeLabel = "14:15", precipMmPerHour = 1.6, snowfallCm = 0.0, weatherCode = 61)
+            )
+        )
+        val diskCache = com.example.data.WeatherBundleDiskCache(context)
+        diskCache.saveBundle(enrichedBundle)
+        val loaded = diskCache.loadBundle(athensEntity.id, enrichedBundle.provider)
+        org.junit.Assert.assertNotNull("Disk cache must reload v1.60 enriched bundle", loaded)
+        assertEquals(95, loaded!!.forecastConfidencePercent)
+        assertEquals(1, loaded.modelSnapshots.size)
+        assertEquals("ECMWF IFS", loaded.modelSnapshots.first().name)
+        assertEquals("LGEL", loaded.metarCalibration?.icaoId)
+        assertEquals(2, loaded.metarCalibration?.stationCount)
+        assertEquals(2, loaded.minutely15Nowcast.size)
+        assertEquals(1.6, loaded.minutely15Nowcast[1].precipMmPerHour, 0.001)
+        diskCache.clearCity(athensEntity.id)
+    }
+
+    @Test
+    fun `verify v1_60 pro radar 25-point spatial probing, regional extremes, and persisted rain sky across resets`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = WeatherPreferences(context)
+        val repo = WeatherRepository(WeatherDatabase.getInstance(context).cityDao())
+
+        // 1. Persisted last known sky condition preserves active rain across cold restarts / resets
+        prefs.saveLastSkyCondition(weatherCode = 61, isDay = true, cloudCoverPercent = 95)
+        val savedSky = prefs.loadLastSkyCondition()
+        org.junit.Assert.assertNotNull("Saved sky snapshot must not be null", savedSky)
+        assertEquals(61, savedSky!!.weatherCode)
+        assertTrue(savedSky.isDay)
+        assertEquals(95, savedSky.cloudCoverPercent)
+
+        // 2. Resilient instant preview bundle preserves active rain on Day 0 (never flashing cloudy)
+        val rainyCity = SavedCityEntity(
+            id = 771002L,
+            name = "Larissa",
+            regionName = "Thessaly",
+            countryName = "Greece",
+            latitude = 39.6390,
+            longitude = 22.4191,
+            cachedWeatherCode = 63,
+            cachedTempC = 12.5,
+            cachedIsDay = true
+        )
+        val previewBundle = repo.buildInstantPreviewBundle(rainyCity)
+        assertEquals(63, previewBundle.current.weatherCode)
+        assertEquals(63, previewBundle.daily.first().weatherCode)
+
+        // 3. 5x5 spatial radar grid probe + regional extremes compute real telemetry
+        val size = 5
+        val cellCount = size * size
+        val temp = FloatArray(cellCount) { idx -> 10f + (idx % size) * 2f }
+        val cloud = FloatArray(cellCount) { 70f }
+        val windSpeed = FloatArray(cellCount) { idx -> if (idx == 12) 42f else 14f }
+        val windU = FloatArray(cellCount) { 8f }
+        val windV = FloatArray(cellCount) { -6f }
+        val precip = FloatArray(cellCount) { idx -> if (idx == 6) 4.8f else 0.2f }
+        val snowfall = FloatArray(cellCount) { 0f }
+        val pressure = FloatArray(cellCount) { idx -> 1006f + (idx / size) * 3f }
+        val humidity = FloatArray(cellCount) { idx -> 55f + (idx % size) * 8f }
+        val windGusts = FloatArray(cellCount) { idx -> if (idx == 12) 64f else 22f }
+
+        val grid = com.example.util.WeatherMapGridField(
+            gridSize = size,
+            hourCount = 1,
+            centerLat = 39.6390,
+            centerLon = 22.4191,
+            zoom = 9,
+            fetchedAtEpochMs = System.currentTimeMillis(),
+            tempC = temp,
+            cloudTotal = cloud,
+            cloudLow = cloud,
+            cloudMid = cloud,
+            cloudHigh = cloud,
+            windSpeedKmh = windSpeed,
+            windU = windU,
+            windV = windV,
+            precipMm = precip,
+            snowfallCm = snowfall,
+            pressureMslHpa = pressure,
+            humidityPercent = humidity,
+            windGustsKmh = windGusts
+        )
+
+        val centerProbe = grid.sampleProbeAt(0, 0.5f, 0.5f)
+        assertEquals(39.6390, centerProbe.latitude, 0.05)
+        assertEquals(22.4191, centerProbe.longitude, 0.05)
+        assertEquals(14.0, centerProbe.tempC, 0.2)
+        assertEquals(42.0, centerProbe.windSpeedKmh, 0.5)
+        assertEquals(64.0, centerProbe.windGustsKmh, 0.5)
+        assertEquals(1012.0, centerProbe.pressureMslHpa, 0.5)
+
+        val summary = grid.computeRegionalSummary(0)
+        assertEquals(10.0, summary.minTempC, 0.01)
+        assertEquals(18.0, summary.maxTempC, 0.01)
+        assertEquals(42.0, summary.maxWindKmh, 0.01)
+        assertEquals(64.0, summary.maxGustKmh, 0.01)
+        assertEquals(4.8, summary.maxPrecipMmPerHour, 0.05)
+        assertEquals(1006.0, summary.minPressureHpa, 0.01)
+        assertEquals(1018.0, summary.maxPressureHpa, 0.01)
+        assertTrue("Viewport width in km must be positive", grid.viewportWidthKm() > 50.0)
     }
 
     private fun syncRealAppScreenshots(assetsDir: java.io.File) {

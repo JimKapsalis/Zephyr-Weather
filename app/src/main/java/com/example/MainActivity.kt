@@ -503,7 +503,16 @@ fun ZephyrWeatherApp(
         val sunriseTime = todayDaily?.sunriseTime ?: "06:42"
         val sunsetTime = todayDaily?.sunsetTime ?: "19:30"
         val activeDisplayClock = liveClock
-        val visualSpec = remember(activeBundle?.current?.weatherCode, activeBundle?.current?.isDay, liveClock, sunriseTime, sunsetTime, state.skyAtmospherePreset) {
+        val visualSpec = remember(
+            activeBundle?.current?.weatherCode,
+            activeBundle?.current?.isDay,
+            state.lastKnownWeatherCode,
+            state.lastKnownIsDay,
+            liveClock,
+            sunriseTime,
+            sunsetTime,
+            state.skyAtmospherePreset
+        ) {
             if (activeBundle != null) {
                 val isLiveNight = com.example.ui.screens.resolveIsNightForClock(
                     apiIsDay = activeBundle.current.isDay,
@@ -520,9 +529,9 @@ fun ZephyrWeatherApp(
                     liveIsSunrise = isLiveSunrise
                 )
             } else {
-                val isDefaultNight = WmoWeatherMapper.isNightHourLabel(liveClock)
+                val isDefaultNight = state.lastKnownIsDay?.let { !it } ?: WmoWeatherMapper.isNightHourLabel(liveClock)
                 state.skyAtmospherePreset.resolveVisualSpec(
-                    liveCode = 1,
+                    liveCode = state.lastKnownWeatherCode ?: 1,
                     liveIsDay = !isDefaultNight,
                     liveIsSunset = false,
                     liveIsSunrise = false
@@ -595,7 +604,7 @@ fun ZephyrWeatherApp(
                 visualSpec = visualSpec,
                 solarTransitionProgress = solarTransitionProgress,
                 showLiveParticles = state.activeTab == WeatherNavTab.FORECAST && !isSetupScreenVisible,
-                cloudCoverPercent = activeBundle?.current?.cloudCoverPercent,
+                cloudCoverPercent = activeBundle?.current?.cloudCoverPercent ?: state.lastKnownCloudCover,
                 windSpeedKmh = activeBundle?.current?.windSpeedKmh,
                 modifier = Modifier.fillMaxSize()
             )
@@ -851,6 +860,7 @@ fun ZephyrWeatherApp(
                                                 onToggleExpandDay = { viewModel.toggleExpandedDay(it) },
                                                 onNavigateToRadar = { viewModel.selectTab(WeatherNavTab.RADAR) },
                                                 onOpenCamerasTab = { viewModel.selectTab(WeatherNavTab.CAMERAS) },
+                                                onSelectProvider = { viewModel.setWeatherProvider(it) },
                                                 onScrollingChanged = onTabScrollingChanged
                                             )
                                         } else if (state.isInitialDbLoaded && state.savedCities.isEmpty()) {
@@ -938,6 +948,7 @@ fun ZephyrWeatherApp(
                                             onToggleExpandDay = { viewModel.toggleExpandedDay(it) },
                                             onNavigateToRadar = { viewModel.selectTab(WeatherNavTab.RADAR) },
                                             onOpenCamerasTab = { viewModel.selectTab(WeatherNavTab.CAMERAS) },
+                                            onSelectProvider = { viewModel.setWeatherProvider(it) },
                                             onScrollingChanged = onTabScrollingChanged
                                         )
                                     }
@@ -1086,12 +1097,6 @@ fun ZephyrWeatherApp(
                                     viewModel.openGitHubReleaseDownload(context, directApk)
                                 },
                                 onCheckForUpdates = { viewModel.checkForAppAndWeatherUpdates(context) },
-                                onSendFeedbackEmail = { category, rating, message ->
-                                    viewModel.sendFeedbackEmail(context, category, rating, message)
-                                },
-                                onJoinDiscord = { viewModel.openDiscordServer(context) },
-                                scrollToFeedbackPending = state.scrollToFeedbackPending,
-                                onFeedbackScrollHandled = { viewModel.clearFeedbackScrollPending() },
                                 onScrollingChanged = onTabScrollingChanged
                             )
                         }
@@ -1117,12 +1122,10 @@ fun ZephyrWeatherApp(
                             },
                             onDismiss = { viewModel.dismissUpcomingReleaseChangelogDialog() }
                         )
-                    } else if (state.showFeedbackNoticeDialog && state.isInitialDbLoaded && !state.isLocationSetupOpen) {
-                        com.example.ui.components.FeedbackNoticeDialog(
+                    } else if (state.showNewYearGreetingDialog && state.isInitialDbLoaded && !state.isLocationSetupOpen) {
+                        com.example.ui.components.NewYearOwnerGreetingDialog(
                             language = state.language,
-                            onJoinDiscord = { viewModel.openDiscordFromNotice(context) },
-                            onOpenFeedback = { viewModel.openFeedbackFromNotice() },
-                            onDismiss = { viewModel.dismissFeedbackNoticeDialog() }
+                            onDismiss = { viewModel.dismissNewYearGreetingDialog() }
                         )
                     }
 
